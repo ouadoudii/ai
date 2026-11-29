@@ -8,6 +8,8 @@ import { FoodMoment, ActiveTab, DailyCheckIn, TimeOfDayPhase } from "./types";
 import { Header } from "./components/Header";
 import { LanguageChoice } from "./components/LanguagePicker";
 import { VisualMealDialog } from "./components/VisualMealDialog";
+import { VisualCheckInDialog } from "./components/VisualCheckInDialog";
+import { getVisualCheckInSession, saveVisualCheckIn, type VisualCheckInSession } from "./utils/visualCheckIn";
 import { VisualMealToday } from "./components/VisualMealToday";
 import { visualMealImage, visualMealTitle } from "./utils/visualMealCatalog";
 import { MobileBottomNav } from "./components/MobileBottomNav";
@@ -125,6 +127,7 @@ export default function App({
   React.useEffect(() => {
     if (openFirstMeal) consumeFirstMeal?.();
   }, [openFirstMeal, consumeFirstMeal]);
+  const [visualCheckIn, setVisualCheckIn] = React.useState<VisualCheckInSession | null>(null);
   const [isCheckInModalOpen, setIsCheckInModalOpen] = React.useState(false);
   const [requestedPhase, setRequestedPhase] =
     React.useState<TimeOfDayPhase | null>(null);
@@ -590,7 +593,8 @@ export default function App({
       />
     ) : mealFirst ? (
       <VisualMealToday moments={localizedMoments} onCapture={openCapture}
-        onJournal={() => go("timeline")} onSelectMoment={setSelectedMomentDetail} />
+        onJournal={() => go("timeline")} onCheckIn={() => setVisualCheckIn(getVisualCheckInSession(new Date()))}
+        onSelectMoment={setSelectedMomentDetail} />
     ) : (
       <TodayHomeView
         moments={localizedMoments}
@@ -879,6 +883,22 @@ export default function App({
         phase={requestedPhase}
         targetDate={requestedCheckInDate}
       />
+      {mealFirst && visualCheckIn && (
+        <VisualCheckInDialog session={visualCheckIn} checkIns={checkIns} moments={localizedMoments}
+          onCancel={() => setVisualCheckIn(null)}
+          onSave={delta => {
+            try {
+              const result = saveVisualCheckIn(localStorage, { checkIns, moments }, delta, new Date());
+              if (result.ok === false) return result.reason;
+              setCheckIns(result.data.checkIns);
+              setMoments(result.data.moments);
+              return true;
+            } catch {
+              return "storage";
+            }
+          }}
+        />
+      )}
       {isVisualMealOpen && (
         <VisualMealDialog initialCategory={initialMealCategory} initialMoment={editingMoment}
           onSave={handleSaveMoment}
