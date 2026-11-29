@@ -623,25 +623,31 @@ export default function App({
           setIsProfileIntroOpen(true);
         }}
       />}
-      <Header
-        activeTab={activeTab}
-        setActiveTab={go}
-        onOpenAddModal={openCapture}
-      />
-      {momentPersistenceError && (
-        <div
-          role="alert"
-          data-testid="moment-persistence-error"
-          className="mx-auto mt-3 max-w-3xl rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950"
-        >
-          {getMomentPersistenceMessage(language, momentPersistenceError)}
+      <div className="rhythm-workspace">
+        <Header
+          activeTab={activeTab}
+          setActiveTab={go}
+          onOpenAddModal={openCapture}
+        />
+        <div className="rhythm-workspace-content min-w-0">
+          {momentPersistenceError && (
+            <div
+              role="alert"
+              data-testid="moment-persistence-error"
+              className="mx-auto mt-3 max-w-3xl rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950"
+            >
+              {getMomentPersistenceMessage(language, momentPersistenceError)}
+            </div>
+          )}
+          <main
+            id="rhythm-main"
+            tabIndex={-1}
+            className={`mx-auto ${activeTab === "today" ? "px-0 sm:px-4 lg:px-6 pt-0 sm:pt-5" : "px-3 sm:px-4 lg:px-6 py-4 sm:py-6"} max-w-7xl`}
+          >
+            {content}
+          </main>
         </div>
-      )}
-      <main
-        className={`mx-auto ${activeTab === "today" ? "px-0 sm:px-4 lg:px-6 pt-0 sm:pt-5" : "px-3 sm:px-4 lg:px-6 py-4 sm:py-6"} max-w-7xl`}
-      >
-        {content}
-      </main>
+      </div>
       {activeTab !== "coach" && (
         <button
           type="button"
