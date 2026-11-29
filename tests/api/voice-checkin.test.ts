@@ -149,3 +149,32 @@ describe('voice check-in endpoint', () => {
     expect(response.body.extractedData.mealItems).toEqual(['خبز بالجبن']);
   });
 });
+
+describe('regional voice portion review when semantic extraction returns a question', () => {
+  it.each([
+    ['أكلت ١٥٠ غرام كبسة دجاج', false, 'explicit', false],
+    ['أكلت كبسة دجاج', false, 'missing', true],
+    ['أكلت كبسة دجاج، الكمية مجهولة', false, 'uncertain', false],
+    ['أكلت كبسة دجاج وصحيت تعبان', true, 'missing', false],
+  ] as const)('uses the grounded one-question policy for %s', async (transcript, withSleep, status, asks) => {
+    delete process.env.GEMINI_API_KEY;
+    process.env.GROQ_API_KEY = 'test-key';
+    vi.stubGlobal('fetch', vi.fn(async () => groqResponse({
+      mealDetected:true, mealTitle:'كبسة دجاج', mealItems:['كبسة دجاج'], mealCategory:'lunch',
+      mealContext:'provider paraphrase', clarificationQuestion:'هل أكلتها بالزيت وكم أكلت؟',
+      meals:[], ...wellbeingEmpty, ...(withSleep ? { sleepQuality:3, wakeFeeling:'tired' } : {}),
+    })));
+    const response = createResponse();
+    await handler({method:'POST',headers:{},ip:'203.0.113.89',body:{transcript,language:'ar'}} as any,response.res);
+    expect(response.statusCode).toBe(200);
+    const result = response.body.extractedData;
+    expect(result.regionalMeal).toMatchObject({id:'kabsa',portion:{status}});
+    expect(result.mealContext).toBe(transcript);
+    if (asks) {
+      expect(result.clarificationKind).toBe('regional_portion');
+      expect(result.clarificationQuestion).toMatch(/شحال/u);
+      expect(result.clarificationQuestion).not.toMatch(/زيت/u);
+    } else expect(result.clarificationQuestion).toBe('');
+    if (withSleep) expect(result.wakeFeeling).toBe('tired');
+  });
+});

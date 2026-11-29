@@ -122,3 +122,72 @@ for (const id of ['moroccan-017', 'egyptian-047', 'levantine-046', 'arabizi_mixe
     }
   });
 }
+
+for (const fixture of [
+  { name: 'asks only for the missing portion and keeps the completed answer',
+    text: 'كليت tajine djaj avec citron confit بلا خبز', expected: 'طاجين دجاج بالليمون المصير',
+    state: 'missing', answer: 'نصف طبق تقريباً' },
+  { name: 'keeps an explicit code-switched serving without a second question',
+    text: 'j ai mangé un demi plat de koshary بلا شطة', expected: 'كشري',
+    state: 'explicit', answer: '' },
+  { name: 'respects a declared unknown amount without asking again',
+    text: 'أكلت كشري، بس مش فاكر الكمية', expected: 'كشري',
+    state: 'uncertain', answer: '' },
+] as const) {
+  test('regional meal ' + fixture.name, async ({page}) => {
+    let calls = 0;
+    let portion: unknown;
+    let question: unknown;
+    await page.context().route('**/*', async route => {
+      const host = new URL(route.request().url()).hostname;
+      if (host === '127.0.0.1' || host === 'localhost') await route.continue();
+      else await route.abort();
+    });
+    await page.route('**/api/voice-checkin', async route => {
+      calls++;
+      expect(route.request().postDataJSON().transcript).toBe(fixture.text);
+      const resp = await route.fetch({url: extractionUrl});
+      const {extractedData} = await resp.json();
+      expect(extractedData.extractionEngine).toBe('deterministic-fallback');
+      expect(extractedData.mealContext).toBe(fixture.text);
+      portion = extractedData.regionalMeal.portion;
+      question = extractedData.clarificationQuestion;
+      await route.fulfill({response: resp});
+    });
+    await useFixtureTranscript(page, fixture.text);
+    await page.goto('/');
+    await page.getByRole('button', {name: 'سجّل لحظة', exact: true}).filter({visible: true}).first().click();
+    await page.getByRole('dialog').getByRole('button', {name: /احكِ لي/u}).click();
+    await page.getByRole('button', {name: /ابدأ التسجيل/u}).click();
+    await page.getByRole('button', {name: /إيقاف التسجيل/u}).click();
+
+    const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') ?? '[]') as
+      Array<{title: string; notes?: string; nutrition?: unknown}>);
+    const card = page.getByTestId('meal-clarification-card');
+    if (fixture.state === 'missing') {
+      await expect(card).toBeVisible();
+      await expect(card).toContainText('شحال');
+      await expect(card).not.toContainText('خبز');
+      expect(await rows()).toHaveLength(0);
+      await page.getByTestId('meal-clarification-answer').fill(fixture.answer);
+      await page.getByRole('button', {name: 'إضافة الجواب', exact: true}).click();
+      await expect(page.getByTestId('meal-clarification-answer')).toHaveCount(0);
+      await page.getByTestId('meal-clarification-save').click();
+    }
+    await expect.poll(async () => (await rows()).length).toBe(1);
+    await expect(card).toHaveCount(0);
+    const [meal] = await rows();
+    expect(meal.title).toContain(fixture.expected);
+    expect(meal.notes).toContain(fixture.text);
+    if (fixture.answer) { expect(meal.notes).toContain(fixture.answer); expect(meal.title).not.toContain(fixture.answer); }
+    expect(Object.keys(meal.nutrition ?? {})).toEqual([]);
+    expect(calls).toBe(1);
+    expect(portion).toMatchObject({status: fixture.state});
+    if (fixture.state === 'explicit') expect(portion).toMatchObject({text: 'un demi plat', value: .5, unit: 'plate'});
+    if (fixture.state === 'uncertain') expect(portion).not.toHaveProperty('value');
+    if (!fixture.answer) expect(question).toBe('');
+    await page.reload();
+    expect(await rows()).toHaveLength(1);
+    expect((await rows())[0].notes).toContain(fixture.text);
+  });
+}

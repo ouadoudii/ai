@@ -25,7 +25,7 @@ import { acceptPhotoRecognition, createPhotoRecognitionState, resolveConfirmedMe
 import { findRememberedMealCorrection, loadPersonalMealVocabulary, rememberMealCorrection, savePersonalMealVocabulary, type PersonalMealVocabularyEntry } from '../personalMealVocabulary';
 import { clearCaptureDraft, loadCaptureDraft, saveCaptureDraft, type CaptureDraft } from '../captureDraft';
 
-interface AddMomentModalProps { isOpen:boolean; onClose:()=>void; onBack?:()=>void; onSave:(momentData:Omit<FoodMoment,'id'|'createdAt'>)=>void; editingMoment?:FoodMoment|null; initialCategory?:MomentCategory|null; initialText?:string; initialItems?:string[]; initialNotes?:string; initialVoiceTranscript?:string; clarificationQuestion?:string; voiceUnderstandingFailed?:boolean; completedMealCategories?:Set<MomentCategory>; moments?:FoodMoment[]; }
+interface AddMomentModalProps { isOpen:boolean; onClose:()=>void; onBack?:()=>void; onSave:(momentData:Omit<FoodMoment,'id'|'createdAt'>)=>void; editingMoment?:FoodMoment|null; initialCategory?:MomentCategory|null; initialText?:string; initialItems?:string[]; initialNotes?:string; initialVoiceTranscript?:string; clarificationQuestion?:string; isRegionalPortionQuestion?:boolean; voiceUnderstandingFailed?:boolean; completedMealCategories?:Set<MomentCategory>; moments?:FoodMoment[]; }
 const extraMomentCategories:MomentCategory[]=['snack','coffee','dessert'];
 const mainMealCategories:MomentCategory[]=['breakfast','lunch','dinner'];
 const FOCUSABLE_SELECTOR='button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -35,7 +35,7 @@ export const getMealEditorFocusDestination=(shiftKey:boolean,activeInside:boolea
   if(!shiftKey&&activeIsLast)return'first';
   return null;
 };
-export const AddMomentModal:React.FC<AddMomentModalProps>=({isOpen,onClose,onBack,onSave,editingMoment,initialCategory,initialText='',initialItems=[],initialNotes='',initialVoiceTranscript='',clarificationQuestion='',voiceUnderstandingFailed=false,completedMealCategories=new Set(),moments=[]})=>{
+export const AddMomentModal:React.FC<AddMomentModalProps>=({isOpen,onClose,onBack,onSave,editingMoment,initialCategory,initialText='',initialItems=[],initialNotes='',initialVoiceTranscript='',clarificationQuestion='',isRegionalPortionQuestion=false,voiceUnderstandingFailed=false,completedMealCategories=new Set(),moments=[]})=>{
   const {language}=useLanguage(); const ar=language==='ar'; const labels=mealLabels[language]; const copy=mealEditorCopy[language]; const hour=new Date().getHours();
   const [showMainMeals,setShowMainMeals]=React.useState(false);
   const availableMainMeals=getAvailableMealCategories(hour,mainMealCategories).filter(item=>!completedMealCategories.has(item));
@@ -212,7 +212,7 @@ export const AddMomentModal:React.FC<AddMomentModalProps>=({isOpen,onClose,onBac
   const chooseVisual=(visual:FoodVisual)=>{markDraftTitle();const name=localizeFoodVisualName(visual,language);const next=addMealItem(items,name);setItems(next);setTitle('');setFocused(false);setAiSuggestions([]);setImageUrl(visual.imageUrl);trackUx({eventName:'food_image_selected',surface:'meal_editor',language,metadata:{source:'image_matrix',category,count:next.length}})};
   const changeTitle=(value:string)=>{markDraftTitle();setTitle(value);setFocused(true);if(items.length===0){const photo=getDishPhoto(value,category);if(photo&&!editingMoment)setImageUrl(photo.url);else if(shouldClearAutoMatchedMealImage({isEditing:Boolean(editingMoment),currentImageUrl:imageUrl,matchedImageUrl:matchedPhoto?.url}))setImageUrl('')}};
   const confirmTitle=()=>{if(!title.trim())return;addItem(title,'typed')};
-  const confirmClarification=()=>{const answer=clarificationAnswer.trim();if(!answer)return;markDraftTitle();setItems(current=>addMealItem(current,answer));setClarificationAnswer('');setClarificationResolution('answered');trackUx({eventName:'autocomplete_confirmed',surface:'meal_editor',language,metadata:{source:'clarification',category}})};
+  const confirmClarification=()=>{const answer=clarificationAnswer.trim();if(!answer)return;if(isRegionalPortionQuestion){markDraftNote();setNotes(current=>[current.trim(),answer].filter(Boolean).join('\n'));setShowMore(true)}else{markDraftTitle();setItems(current=>addMealItem(current,answer))}setClarificationAnswer('');setClarificationResolution('answered');trackUx({eventName:'autocomplete_confirmed',surface:'meal_editor',language,metadata:{source:'clarification',category}})};
   const skipClarification=()=>{setClarificationAnswer('');setClarificationResolution('skipped');trackUx({eventName:'autocomplete_confirmed',surface:'meal_editor',language,metadata:{source:'clarification_skipped',category}})};
   const handleKeyDown=(e:React.KeyboardEvent<HTMLInputElement>)=>{if(e.key==='Enter'){e.preventDefault();confirmTitle()}else if(e.key==='Escape'&&focused&&Boolean(title.trim())){e.preventDefault();e.stopPropagation();setFocused(false)}};
   const handleDialogKeyDown=(event:React.KeyboardEvent<HTMLDivElement>)=>{

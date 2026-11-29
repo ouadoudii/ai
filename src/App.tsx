@@ -136,6 +136,7 @@ export default function App({
     React.useState("");
   const [mealClarificationQuestion, setMealClarificationQuestion] =
     React.useState("");
+  const [isRegionalPortionQuestion, setIsRegionalPortionQuestion] = React.useState(false);
   const [voiceUnderstandingFailed, setVoiceUnderstandingFailed] =
     React.useState(false);
   const [addModalHasBack, setAddModalHasBack] = React.useState(false);
@@ -224,6 +225,7 @@ export default function App({
       voiceTranscript = "",
       understandingFailed = false,
       clarificationQuestion = "",
+      regionalPortionQuestion = false,
     ) => {
       invalidateVoiceSubmission();
       mealStartedAt.current = Date.now();
@@ -233,6 +235,7 @@ export default function App({
       setInitialMealNotes(initialNotes);
       setInitialVoiceTranscript(voiceTranscript);
       setMealClarificationQuestion(clarificationQuestion);
+      setIsRegionalPortionQuestion(regionalPortionQuestion);
       setVoiceUnderstandingFailed(understandingFailed);
       setAddModalHasBack(fromCapture);
       trackUx({
@@ -448,6 +451,7 @@ export default function App({
     setInitialMealNotes("");
     setInitialVoiceTranscript("");
     setMealClarificationQuestion("");
+    setIsRegionalPortionQuestion(false);
     setVoiceUnderstandingFailed(false);
     setAddModalHasBack(false);
     if (mealStartedAt.current) {
@@ -471,6 +475,7 @@ export default function App({
     setInitialMealNotes("");
     setInitialVoiceTranscript("");
     setMealClarificationQuestion("");
+    setIsRegionalPortionQuestion(false);
     setVoiceUnderstandingFailed(false);
     setInitialMealCategory(null);
     setAddModalHasBack(false);
@@ -737,10 +742,11 @@ export default function App({
                 true,
                 "",
                 items,
-                data.mealContext || "",
+                data.clarificationKind === "regional_portion" ? text : data.mealContext || "",
                 text,
                 false,
                 language === "ar" ? arabicGeneratedCopy(clarification) ?? "راجع تفاصيل الوجبة وأضف ما ينقصها قبل الحفظ." : clarification,
+                data.clarificationKind === "regional_portion",
               );
             return;
           }
@@ -815,6 +821,7 @@ export default function App({
         initialNotes={initialMealNotes}
         initialVoiceTranscript={initialVoiceTranscript}
         clarificationQuestion={mealClarificationQuestion}
+        isRegionalPortionQuestion={isRegionalPortionQuestion}
         voiceUnderstandingFailed={voiceUnderstandingFailed}
         completedMealCategories={
           new Set(
