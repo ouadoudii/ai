@@ -1,3 +1,4 @@
+import { getKnownMealLocation } from './mealLocation';
 import type { FoodMoment, MomentCategory } from '../types';
 
 export interface PersonalLocationSuggestion {
@@ -25,7 +26,7 @@ export function derivePersonalFrequentLocation(
 ): PersonalLocationSuggestion | null {
   const candidates = moments
     .filter((moment) => moment.category === category && !isDemoLike(moment))
-    .map((moment) => ({ moment, key: normalizeLocation(moment.location ?? '') }))
+    .map((moment) => ({ moment, key: normalizeLocation(getKnownMealLocation(moment.location) ?? '') }))
     .filter(({ key }) => key.length > 0);
 
   const counts = new Map<string, number>();

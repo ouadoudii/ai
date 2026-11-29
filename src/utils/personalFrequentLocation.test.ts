@@ -39,6 +39,13 @@ describe('derivePersonalFrequentLocation', () => {
     expect(result).toBeNull();
   });
 
+  it('never proposes an unknown label accumulated from earlier saves', () => {
+    expect(derivePersonalFrequentLocation([
+      moment('1', 'غير محدد', 1), moment('2', 'غير محدد', 2), moment('3', 'غير محدد', 3),
+      moment('4', 'Not specified', 4), moment('5', 'Not specified', 5), moment('6', 'Not specified', 6),
+    ], 'lunch')).toBeNull();
+  });
+
   it('returns nothing for sparse history or a tie', () => {
     expect(derivePersonalFrequentLocation([moment('1', 'Home', 1), moment('2', 'Home', 2)], 'lunch')).toBeNull();
     expect(derivePersonalFrequentLocation([
