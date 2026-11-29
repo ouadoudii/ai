@@ -134,7 +134,10 @@ test('desktop legacy English sandwich input offers immediate save in Arabic UI a
   await record(page);
 
   const card=page.getByTestId('meal-clarification-card');
-  await expect(card).toContainText('Which sauce did you have, and was it a regular or large portion?');
+  await expect(card).toContainText('راجع تفاصيل الوجبة وأضف ما ينقصها قبل الحفظ.');
+  await expect(card).not.toContainText('Which sauce');
+  await expect(page.getByText('whole-grain bread',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'حفظ الوجبة'})).toBeDisabled();
   await expect(card).not.toContainText('turkey?');
   await page.getByTestId('meal-clarification-answer').fill('mustard, regular size');
   await page.getByRole('button',{name:'إضافة الجواب'}).click();
