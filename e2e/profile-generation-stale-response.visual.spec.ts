@@ -61,3 +61,22 @@ test('closing profile invalidates a late profile-generation response',async({pag
   await page.waitForTimeout(100);
   await expect(page.getByText('STALE PROFILE')).toHaveCount(0);
 });
+
+test('Arabic profile preview localizes generated plan without replacing a mixed-script draft',async({page})=>{
+  const transcript='بغيت نفهم rythme ديال الأكل.';
+  await installSpeech(page,transcript);
+  await page.route('**/api/voice-checkin',route=>route.fulfill({status:200,json:emptyVoiceResult}));
+  await page.route('**/api/voice-intent',route=>route.fulfill({status:200,json:{intent:'profile_goal',confidence:.99}}));
+  await page.route('**/api/coach-chat',route=>route.fulfill({status:200,json:{reply:JSON.stringify({
+    summary:transcript,priorities:[],preferences:[],
+    firstPlan:{title:'Régularité',rationale:'Un conseil',focusAreas:['Petit-déjeuner'],firstStep:'Note ton rythme',phase:'midday'},
+  })}}));
+  await speak(page);
+  const modal=page.getByTestId('profile-intro-modal');
+  await expect(modal.getByTestId('profile-summary')).toHaveValue(transcript);
+  const plan=modal.getByTestId('personal-first-plan');
+  await expect(plan).toBeVisible();
+  await expect(plan.getByRole('heading')).toHaveText(/\p{Script=Arabic}/u);
+  await expect(plan.getByTestId('personal-first-step')).toHaveText(/\p{Script=Arabic}/u);
+  await expect(plan).not.toContainText(/Régularité|Un conseil|Petit-déjeuner|Note ton rythme/);
+});

@@ -687,7 +687,7 @@ test('Arabic voice deliberately uses local Whisper even when Chrome speech recog
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
-    class BadChromeSpeech{start(){throw new Error('Arabic must not use Chrome speech recognition')} stop(){}}
+    class BadChromeSpeech{start(){document.documentElement.dataset.browserSpeechAttempted='true';throw new Error('Arabic must not use Chrome speech recognition')} stop(){}}
     (window as any).webkitSpeechRecognition=BadChromeSpeech;
     class FakeRecorder{
       static isTypeSupported(){return true}
@@ -703,5 +703,8 @@ test('Arabic voice deliberately uses local Whisper even when Chrome speech recog
   await openCapture(page);
   await page.getByRole('dialog').getByRole('button',{name:/احكِ لي/}).click();
   await page.getByRole('button',{name:/ابدأ التسجيل/}).click();
-  await expect(page.getByTestId('voice-diagnostic')).toContainText('Whisper');
+  await expect(page.getByTestId('voice-capture-status')).toHaveAttribute('data-recording-route','recorder');
+  await expect(page.getByTestId('voice-capture-status')).toContainText('التسجيل جارٍ');
+  expect(await page.locator('html').getAttribute('data-browser-speech-attempted')).toBeNull();
+  await expect(page.getByRole('dialog')).not.toContainText(/Whisper|Voice recognition|\d+s/);
 });
