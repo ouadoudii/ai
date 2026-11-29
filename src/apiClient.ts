@@ -2,6 +2,7 @@ import { FoodMoment, DailyCheckIn, NutritionTypeProfile, CoachFeedback, CoachCha
 import { analyzeNutritionType as fallbackAnalyze } from './utils/nutritionTypeEngine';
 import { getCoachChatResponse as fallbackChat } from './utils/coachEngine';
 import { readCoachSession } from './utils/coachSession';
+import type { RegionalMealKnowledge } from './domain/regional-meal-knowledge';
 
 export type VoiceLanguage = 'ar' | 'en' | 'de' | 'fr';
 export type VoiceIntent = 'profile_goal' | 'journal' | 'meal' | 'other';
@@ -11,7 +12,7 @@ export interface VoiceMealEntry { category: string; timeOfDay: string; time: str
 export interface VoiceWellbeingEntry { timeOfDay: string; energyLevel: number; mood: string; stressLevel: number; waterGlasses: number; note: string; explicitFields?: Array<'energyLevel'|'mood'|'stressLevel'|'waterGlasses'|'note'>; }
 export interface VoiceCheckInResult {
   coachFeedback: CoachFeedback;
-  extractedData?: { mealTitle?: string; mealItems?: string[]; mealCategory?: string; mealContext?: string; clarificationQuestion?: string; meals?: VoiceMealEntry[]; sleepHours?: number | null; sleepQuality?: number; wakeFeeling?: string; wakeCount?: number; awakeMinutes?: number; sleepExplicitFields?: Array<'durationHours'|'quality'|'wakeFeeling'|'wakeCount'|'awakeMinutes'>; wellbeingEntries?: VoiceWellbeingEntry[]; energyLevel?: number; mood?: string; hungerBefore?: number; fullnessAfter?: number; };
+  extractedData?: { mealTitle?: string; mealItems?: string[]; mealCategory?: string; mealContext?: string; clarificationQuestion?: string; clarificationKind?: 'regional_portion'; regionalMeal?: RegionalMealKnowledge; meals?: VoiceMealEntry[]; sleepHours?: number | null; sleepQuality?: number; wakeFeeling?: string; wakeCount?: number; awakeMinutes?: number; sleepExplicitFields?: Array<'durationHours'|'quality'|'wakeFeeling'|'wakeCount'|'awakeMinutes'>; wellbeingEntries?: VoiceWellbeingEntry[]; energyLevel?: number; mood?: string; hungerBefore?: number; fullnessAfter?: number; };
 }
 
 export async function transcribeRecordedAudio(blob:Blob,language:VoiceLanguage):Promise<string>{
