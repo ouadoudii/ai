@@ -1,12 +1,12 @@
 import React from 'react';
-import { ArrowUpRight, BookOpen, MoonStar } from 'lucide-react';
+import { ArrowUpRight, BookOpen, ChartNoAxesCombined, MoonStar } from 'lucide-react';
 import { useLanguage } from '../i18n';
 import type { FoodMoment } from '../types';
 import { dishPhotos } from '../utils/visualMealCatalog';
 
 const text = {
-  ar: { dateLocale: 'ar-MA', heading: 'مساحة لوجباتك', intro: 'اختر صورة للطبق وسجّل وجبتك دون كتابة.', capture: 'سجّل وجبة بالصور', journal: 'يومياتي', recent: 'آخر وجباتك', empty: 'ابدأ بوجبة واحدة. ستجدها هنا بعد حفظها.', check: 'اطمئنان سريع', checkHint: 'النوم، الطاقة، أو شعورك بعد وجبة (اختياري)' },
-  en: { dateLocale: 'en', heading: 'A place for your meals', intro: 'Choose a dish picture and log a meal without typing.', capture: 'Log a meal by picture', journal: 'My journal', recent: 'Recent meals', empty: 'Start with one meal. It will appear here after you save it.', check: 'Quick check-in', checkHint: 'Sleep, energy, or how a meal felt (optional)' },
+  ar: { dateLocale: 'ar-MA', heading: 'مساحة لوجباتك', intro: 'اختر صورة للطبق وسجّل وجبتك دون كتابة.', capture: 'سجّل وجبة بالصور', journal: 'يومياتي', recent: 'آخر وجباتك', empty: 'ابدأ بوجبة واحدة. ستجدها هنا بعد حفظها.', check: 'اطمئنان سريع', checkHint: 'النوم، الطاقة، أو شعورك بعد وجبة (اختياري)', discoveries: 'اكتشف ملاحظات عن النوم والطاقة' },
+  en: { dateLocale: 'en', heading: 'A place for your meals', intro: 'Choose a dish picture and log a meal without typing.', capture: 'Log a meal by picture', journal: 'My journal', recent: 'Recent meals', empty: 'Start with one meal. It will appear here after you save it.', check: 'Quick check-in', checkHint: 'Sleep, energy, or how a meal felt (optional)', discoveries: 'See your sleep and energy observations' },
 };
 
 type Props = {
@@ -14,10 +14,11 @@ type Props = {
   onCapture: () => void;
   onJournal: () => void;
   onCheckIn: () => void;
+  onDiscoveries: () => void;
   onSelectMoment: (moment: FoodMoment) => void;
 };
 
-export const VisualMealToday: React.FC<Props> = ({ moments, onCapture, onJournal, onCheckIn, onSelectMoment }) => {
+export const VisualMealToday: React.FC<Props> = ({ moments, onCapture, onJournal, onCheckIn, onDiscoveries, onSelectMoment }) => {
   const { language } = useLanguage();
   const copy = text[language === 'ar' ? 'ar' : 'en'];
   const today = new Intl.DateTimeFormat(copy.dateLocale, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
@@ -40,6 +41,10 @@ export const VisualMealToday: React.FC<Props> = ({ moments, onCapture, onJournal
         className="mt-5 flex min-h-16 w-full items-center gap-3 rounded-[24px] border border-[#D9E2D3] bg-[#E9F0E3] p-4 text-start text-[#273C31] hover:bg-[#DFE9D8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#344F40]">
         <MoonStar aria-hidden="true" size={21} className="shrink-0" />
         <span><strong className="block">{copy.check}</strong><span className="block text-sm">{copy.checkHint}</span></span>
+      </button>
+      <button type="button" data-testid="today-visual-discoveries" onClick={onDiscoveries}
+        className="mt-3 flex min-h-12 w-full items-center gap-2 rounded-[18px] border border-[#D9E2D3] bg-[#FFFDF8] px-4 py-2 text-start text-sm font-bold text-[#344F40] hover:bg-[#DFE9D8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#344F40]">
+        <ChartNoAxesCombined aria-hidden="true" size={20} className="shrink-0" />{copy.discoveries}
       </button>
       <section className="mt-5 rounded-[26px] border border-[#E5DAC6] bg-[#FFFDF8] p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">

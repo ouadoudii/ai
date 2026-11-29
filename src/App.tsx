@@ -8,6 +8,8 @@ import { FoodMoment, ActiveTab, DailyCheckIn, TimeOfDayPhase } from "./types";
 import { Header } from "./components/Header";
 import { LanguageChoice } from "./components/LanguagePicker";
 import { VisualMealDialog } from "./components/VisualMealDialog";
+import { VisualSleepEnergyDiscoveries } from "./components/VisualSleepEnergyDiscoveries";
+import { eligibleGuestSleepEnergyCheckIns, getGuestSleepEnergy } from "./utils/guestSleepEnergy";
 import { VisualCheckInDialog } from "./components/VisualCheckInDialog";
 import { getVisualCheckInSession, saveVisualCheckIn, type VisualCheckInSession } from "./utils/visualCheckIn";
 import { VisualMealToday } from "./components/VisualMealToday";
@@ -127,7 +129,13 @@ export default function App({
   React.useEffect(() => {
     if (openFirstMeal) consumeFirstMeal?.();
   }, [openFirstMeal, consumeFirstMeal]);
-  const [visualCheckIn, setVisualCheckIn] = React.useState<VisualCheckInSession | null>(null);
+  const [visualCheckIn, setVisualCheckIn] = React.useState<(VisualCheckInSession & { energyOnlyAt?: Date }) | null>(null);
+  const pendingGuestFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | null>(null);
+  React.useLayoutEffect(() => {
+    if (!pendingGuestFocus.current) return;
+    document.querySelector<HTMLElement>(`[data-testid="${pendingGuestFocus.current}"]`)?.focus();
+    pendingGuestFocus.current = null;
+  }, [activeTab]);
   const [isCheckInModalOpen, setIsCheckInModalOpen] = React.useState(false);
   const [requestedPhase, setRequestedPhase] =
     React.useState<TimeOfDayPhase | null>(null);
@@ -551,7 +559,9 @@ export default function App({
     invalidateVoiceSubmission();
     setCoachDraft("");
     if (mealFirst) {
-      setActiveTab(tab === "timeline" ? "timeline" : "today");
+      if (tab === "type_analysis" && activeTab !== "type_analysis") pendingGuestFocus.current = "guest-sleep-energy-heading";
+      if (tab === "today" && activeTab === "type_analysis") pendingGuestFocus.current = "today-visual-discoveries";
+      setActiveTab(tab === "timeline" || tab === "type_analysis" ? tab : "today");
       return;
     }
     setActiveTab(tab === "type_analysis" || tab === "timeline" || tab === "coach" ? tab : "today");
@@ -565,7 +575,15 @@ export default function App({
   };
 
   const content =
-    activeTab === "type_analysis" ? (
+    activeTab === "type_analysis" && mealFirst ? (
+      <VisualSleepEnergyDiscoveries checkIns={checkIns} onBack={() => go("today")}
+        onEnergy={() => {
+          const now = new Date();
+          if (getGuestSleepEnergy(checkIns, now).energyAction === "available")
+            setVisualCheckIn({ ...getVisualCheckInSession(now), energyOnlyAt: now });
+        }}
+      />
+    ) : activeTab === "type_analysis" ? (
       <NutritionTypeAnalysisView
         moments={localizedMoments}
         checkIns={checkIns}
@@ -593,7 +611,8 @@ export default function App({
       />
     ) : mealFirst ? (
       <VisualMealToday moments={localizedMoments} onCapture={openCapture}
-        onJournal={() => go("timeline")} onCheckIn={() => setVisualCheckIn(getVisualCheckInSession(new Date()))}
+        onJournal={() => go("timeline")} onDiscoveries={() => go("type_analysis")}
+        onCheckIn={() => setVisualCheckIn(getVisualCheckInSession(new Date()))}
         onSelectMoment={setSelectedMomentDetail} />
     ) : (
       <TodayHomeView
@@ -884,11 +903,14 @@ export default function App({
         targetDate={requestedCheckInDate}
       />
       {mealFirst && visualCheckIn && (
-        <VisualCheckInDialog session={visualCheckIn} checkIns={checkIns} moments={localizedMoments}
+        <VisualCheckInDialog session={visualCheckIn} energyOnly={Boolean(visualCheckIn.energyOnlyAt)}
+          checkIns={visualCheckIn.energyOnlyAt ? eligibleGuestSleepEnergyCheckIns(checkIns, visualCheckIn.energyOnlyAt) : checkIns}
+          moments={localizedMoments}
           onCancel={() => setVisualCheckIn(null)}
           onSave={delta => {
             try {
-              const result = saveVisualCheckIn(localStorage, { checkIns, moments }, delta, new Date());
+              const result = saveVisualCheckIn(localStorage, { checkIns, moments }, delta, new Date(),
+                { refreshEnergyClock: Boolean(visualCheckIn.energyOnlyAt) });
               if (result.ok === false) return result.reason;
               setCheckIns(result.data.checkIns);
               setMoments(result.data.moments);
