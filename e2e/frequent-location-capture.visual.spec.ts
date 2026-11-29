@@ -81,3 +81,31 @@ for (const viewport of [
     await page.screenshot({ path: testInfo.outputPath(`location-absent-${viewport.name}.png`), fullPage: true });
   });
 }
+
+test('the latest explicit location selection wins and meal category changes reset it', async ({ page }, info) => {
+  const mobile = info.project.name === 'android-arabic';
+  await prepare(page, 'ar');
+  await openTextCapture(page, mobile ? 'mobile' : 'desktop');
+  const editor = page.getByRole('dialog', { name: 'ماذا أكلت؟' });
+  const shortcut = editor.getByTestId('use-frequent-location');
+  await shortcut.click();
+  await editor.getByRole('button', { name: 'أضف ملاحظة' }).click();
+  const place = editor.getByRole('combobox', { name: 'مكان الوجبة (اختياري)' });
+  await expect(place).toHaveValue('suggested');
+  await place.selectOption('home');
+  await expect(shortcut).toHaveAttribute('aria-pressed', 'false');
+  await shortcut.click();
+  await expect(place).toHaveValue('suggested');
+  await place.selectOption('away');
+  await expect(shortcut).toHaveAttribute('aria-pressed', 'false');
+
+  await editor.getByRole('button', { name: 'قهوة', exact: true }).click();
+  await expect(place).toHaveValue('');
+  await editor.getByRole('button', { name: 'وجبة خفيفة', exact: true }).click();
+  await editor.getByPlaceholder('ابدأ بالكتابة… مثلاً طاجين').fill('حريرة');
+  await shortcut.click();
+  await place.selectOption('home');
+  await editor.getByRole('button', { name: 'حفظ الوجبة' }).click();
+  await expect.poll(() => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]')[0], key))
+    .toMatchObject({ title: 'حريرة', location: 'في المنزل', locationCategory: 'home' });
+});

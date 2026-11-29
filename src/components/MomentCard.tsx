@@ -1,3 +1,4 @@
+import { displayMealLocation } from '../utils/mealLocation';
 import React from 'react';
 import { useLanguage } from '../i18n';
 import { hasExplicitMealRating } from '../utils/mealRating';
@@ -112,7 +113,7 @@ export const MomentCard: React.FC<MomentCardProps> = ({
             <div className="flex items-center gap-1.5 text-stone-100 font-medium drop-shadow-xs truncate pr-2">
               <span>{dateFormatted}</span>
               <span>•</span>
-              <span className="truncate">{moment.location || copy.home}</span>
+              <span className="truncate">{displayMealLocation(moment.location,language)}</span>
             </div>
 
             {/* Mood Emoji Badge */}

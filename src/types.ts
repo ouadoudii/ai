@@ -49,7 +49,8 @@ export interface FoodMoment {
   date: string;
   time: string;
   location: string;
-  locationCategory: 'home' | 'restaurant' | 'cafe' | 'travel' | 'takeaway';
+  /** Present only when there is a recorded location category. */
+  locationCategory?: 'home' | 'away' | 'restaurant' | 'cafe' | 'travel' | 'takeaway';
   imageUrl: string;
   rating?: number;
   /** Only an explicitly reported feeling; an unreported mood stays absent. */
