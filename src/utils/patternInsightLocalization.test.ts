@@ -21,3 +21,15 @@ describe('localizePatternInsight', () => {
     expect(localizePatternInsight(lateLunch, 'en')).toEqual({ observation: lateLunch.observation, experiment: lateLunch.experiment });
   });
 });
+
+it('localizes paired sleep evidence structurally, including zero low readings and a non-causal caveat', () => {
+  const sleep: CaryPatternInsight = {
+    id: 'sleep-energy', title: 'Sleep and energy', observation: 'different English wording',
+    experiment: 'Optional action', confidence: 'Signal', evidenceCount: 2, lowEnergyDays: 0,
+  };
+  expect(localizePatternInsight(sleep, 'ar').observation).toContain('في 0 من أصل 2');
+  expect(localizePatternInsight(sleep, 'ar').observation).toContain('لا تُثبت أن النوم كان السبب');
+  expect(localizePatternInsight(sleep, 'ar').experiment).toContain('إذا أحببت');
+  expect(localizePatternInsight(sleep, 'fr').observation).toContain('Sur 0 des 2 jours');
+  expect(localizePatternInsight(sleep, 'de').observation).toContain('An 0 von 2 Tagen');
+});
