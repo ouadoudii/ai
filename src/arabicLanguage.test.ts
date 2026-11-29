@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
+import { UI_LANGUAGE_KEY, readUiLanguage } from './utils/uiLanguage';
 import { isSupportedUiLanguage, LanguageProvider, resolveInitialLanguage, useLanguage } from './i18n';
 
 describe('Arabic-first language initialization', () => {
@@ -11,11 +12,18 @@ describe('Arabic-first language initialization', () => {
     expect(resolveInitialLanguage(null, ['en-US', 'fr-MA', 'ar-MA'])).toBe('ar');
   });
 
-  it('rejects legacy runtime locale requests while allowing Arabic', () => {
+  it('allows explicitly selected Arabic and English, not unsupported locales', () => {
     expect(isSupportedUiLanguage('ar')).toBe(true);
-    for (const legacy of ['en', 'de', 'fr'] as const) {
+    expect(isSupportedUiLanguage('en')).toBe(true);
+    for (const legacy of ['de', 'fr'] as const) {
       expect(isSupportedUiLanguage(legacy)).toBe(false);
     }
+  });
+
+  it('uses the explicit language key and falls back safely', () => {
+    expect(readUiLanguage({ getItem: key => key === UI_LANGUAGE_KEY ? 'en' : 'fr' })).toBe('en');
+    expect(readUiLanguage({ getItem: () => 'de' })).toBe('ar');
+    expect(readUiLanguage({ getItem: () => { throw new Error('unavailable'); } })).toBe('ar');
   });
 
   it('keeps the context translation Arabic even with a legacy saved preference', () => {

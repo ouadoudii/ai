@@ -6,7 +6,8 @@ export type MomentCategory =
   | 'dessert'
   | 'coffee'
   | 'drinks'
-  | 'travel';
+  | 'travel'
+  | 'meal';
 
 export interface MomentLabelDefinition {
   key: MomentCategory;
@@ -41,9 +42,15 @@ export interface CoachFeedback {
   habitScore?: number;
 }
 
+/** Identifies what the guest picked, not what a picture analysis guessed. */
+export type MealFullness = 'not-full' | 'comfortably-full' | 'very-full';
+export type MealSelection = { kind: 'catalog'; id: string } | { kind: 'unlisted' } | { kind: 'own-photo' };
+
 export interface FoodMoment {
   id: string;
   title: string;
+  mealSelection?: MealSelection;
+  mealFullness?: MealFullness;
   label: string;
   category: MomentCategory;
   date: string;

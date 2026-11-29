@@ -16,13 +16,14 @@ import {
   ARABIC_FATAL_TITLE,
   buildFatalErrorMarkup,
 } from "./utils/fatalUi";
+import { getUiLanguage, uiDirection } from "./utils/uiLanguage";
 import "./index.css";
 
 const rootElement = document.getElementById("root");
 
 function showFatalError(_error: unknown) {
   if (!rootElement) return;
-  rootElement.innerHTML = buildFatalErrorMarkup();
+  rootElement.innerHTML = buildFatalErrorMarkup(getUiLanguage());
 }
 window.addEventListener("error", (event) =>
   showFatalError(event.error || event.message),
@@ -39,20 +40,22 @@ class RuntimeErrorBoundary extends React.Component<
     return { error };
   }
   render() {
-    if (this.state.error)
+    if (this.state.error) {
+      const language = getUiLanguage();
       return (
         <main
-          lang="ar"
-          dir="rtl"
+          lang={language}
+          dir={uiDirection(language)}
           role="alert"
           className="min-h-screen flex items-center justify-center p-6 bg-[#f7f2ea]"
         >
           <section className="max-w-xl w-full bg-white rounded-3xl p-7">
-            <h1 className="text-xl font-bold">{ARABIC_FATAL_TITLE}</h1>
-            <p className="mt-3 leading-8">{ARABIC_FATAL_MESSAGE}</p>
+            <h1 className="text-xl font-bold">{language === "en" ? "Rhythm could not open" : ARABIC_FATAL_TITLE}</h1>
+            <p className="mt-3 leading-8">{language === "en" ? "Something went wrong. Reload the page and try again." : ARABIC_FATAL_MESSAGE}</p>
           </section>
         </main>
       );
+    }
     return (this as any).props.children;
   }
 }
@@ -67,7 +70,7 @@ const AccountButton: React.FC<{
     <button
       type="button"
       onClick={openAccount}
-      className="fixed z-40 top-3 right-3 md:top-auto md:right-5 md:bottom-5 rounded-full border border-[#E5D6CB] bg-white/95 backdrop-blur-xl px-3.5 py-2 shadow-[0_8px_24px_rgba(72,49,38,.14)] text-[11px] font-bold text-[#5F4538]"
+      className="fixed z-40 top-3 end-3 md:top-auto md:end-5 md:bottom-5 rounded-full border border-[#E5D6CB] bg-white/95 backdrop-blur-xl px-3.5 py-2 shadow-[0_8px_24px_rgba(72,49,38,.14)] text-[11px] font-bold text-[#5F4538]"
       aria-label={language === "ar" ? "فتح الحساب" : "Open account"}
     >
       {accessMode === "account"

@@ -1,8 +1,11 @@
+import type { MealSelection } from './types';
+
 export type WeekdayMealMoment = {
   title: string;
   category: string;
   date: string;
   tags?: string[];
+  mealSelection?: MealSelection;
 };
 
 export type WeekdayMealShortcut = {
@@ -44,6 +47,8 @@ export function deriveWeekdayMealShortcut(
       candidateWeekday === weekday &&
       moment.date < targetDate &&
       moment.category === category &&
+      // This older action only knows how to prefill a text title.
+      !moment.mealSelection &&
       !isDemo(moment) &&
       normalizeTitle(moment.title).length > 0,
     );

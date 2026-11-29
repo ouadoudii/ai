@@ -1,4 +1,5 @@
 import type { FoodMoment } from './types';
+import { dishIdentity, isRepeatableDish } from './utils/dishIdentity';
 
 export const MAX_PINNED_MEALS = 5;
 export const PINNED_MEALS_STORAGE_KEY = 'moment_pinned_meals_v1';
@@ -10,7 +11,7 @@ type PinWriter = { setItem: (key: string, value: string) => void };
 const normalize = (value: string) => value.trim().normalize('NFKC').toLocaleLowerCase();
 
 export function isPinnableMeal(moment: FoodMoment): boolean {
-  if (!moment.title?.trim()) return false;
+  if (!moment.title?.trim() || !isRepeatableDish(moment)) return false;
   const id = normalize(String(moment.id ?? ''));
   const tags = (moment.tags ?? []).map(normalize);
   return !id.includes('demo') && !id.includes('seed') && !id.includes('sample') && !tags.some(tag => ['demo', 'seed', 'sample'].includes(tag));
@@ -24,7 +25,7 @@ export function derivePinnedMeals(moments: FoodMoment[], pinnedIds: string[], li
   for (const id of pinnedIds) {
     const moment = byId.get(String(id));
     if (!moment) continue;
-    const identity = `${moment.category}:${normalize(moment.title)}`;
+    const identity = moment.mealSelection ? dishIdentity(moment)! : `legacy:${moment.category}:${normalize(moment.title)}`;
     if (seenMeals.has(identity)) continue;
     seenMeals.add(identity);
     result.push(moment);

@@ -23,7 +23,7 @@ for (const legacyLanguage of legacyLanguages) {
     await expect(page.getByText('ريثم', { exact: true })).toBeVisible();
     await expect(page.locator('#account-language')).toHaveCount(0);
     await expect(page.getByText('Deutsch', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('English', { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('ui-language-choice').getByRole('button', { name: 'English' })).toBeVisible();
     await expect(page.getByText('Français', { exact: true })).toHaveCount(0);
     await expect(page.getByText('ابدأ على هذا الجهاز أو استخدم حساباً لمزامنة تسجيلاتك.')).toBeVisible();
     await expect(page.getByRole('button', { name: /ابدأ على هذا الجهاز/ })).toBeVisible();

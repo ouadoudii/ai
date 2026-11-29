@@ -1,0 +1,58 @@
+import React from 'react';
+import { ArrowUpRight, BookOpen } from 'lucide-react';
+import { useLanguage } from '../i18n';
+import type { FoodMoment } from '../types';
+import { dishPhotos } from '../utils/visualMealCatalog';
+
+const text = {
+  ar: { dateLocale: 'ar-MA', heading: 'مساحة لوجباتك', intro: 'اختر صورة للطبق وسجّل وجبتك دون كتابة.', capture: 'سجّل وجبة بالصور', journal: 'يومياتي', recent: 'آخر وجباتك', empty: 'ابدأ بوجبة واحدة. ستجدها هنا بعد حفظها.' },
+  en: { dateLocale: 'en', heading: 'A place for your meals', intro: 'Choose a dish picture and log a meal without typing.', capture: 'Log a meal by picture', journal: 'My journal', recent: 'Recent meals', empty: 'Start with one meal. It will appear here after you save it.' },
+};
+
+type Props = {
+  moments: FoodMoment[];
+  onCapture: () => void;
+  onJournal: () => void;
+  onSelectMoment: (moment: FoodMoment) => void;
+};
+
+export const VisualMealToday: React.FC<Props> = ({ moments, onCapture, onJournal, onSelectMoment }) => {
+  const { language } = useLanguage();
+  const copy = text[language === 'ar' ? 'ar' : 'en'];
+  const today = new Intl.DateTimeFormat(copy.dateLocale, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  const recent = [...moments].sort((a, b) => b.createdAt - a.createdAt).slice(0, 3);
+  return (
+    <div className="mx-auto max-w-4xl px-4 pb-10 sm:px-8">
+      <section className="overflow-hidden rounded-[32px] bg-[#344F40] p-4 text-white shadow-xl sm:p-8">
+        <p className="text-sm font-semibold text-[#EBE9CD]">{today}</p>
+        <h1 className="mt-3 text-3xl font-black sm:text-5xl">{copy.heading}</h1>
+        <p className="my-4 text-sm leading-relaxed text-[#F9F8F2] sm:text-base">{copy.intro}</p>
+        <button type="button" onClick={onCapture} data-testid="today-visual-meal"
+          className="group w-full overflow-hidden rounded-2xl bg-[#FFFCF5] text-start font-bold text-[#273C31] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+          <div className="grid grid-cols-2 gap-1 bg-[#344F40]">
+            {dishPhotos.slice(0, 2).map(dish => <img key={dish.id} src={dish.imageUrl} alt="" width={384} height={384} className="aspect-[4/3] w-full object-cover sm:aspect-[7/4]" />)}
+          </div>
+          <span className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:text-xl">{copy.capture}<ArrowUpRight aria-hidden="true" className="h-5 w-5 rtl:-scale-x-100" /></span>
+        </button>
+      </section>
+      <section className="mt-5 rounded-[26px] border border-[#E5DAC6] bg-[#FFFDF8] p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-black text-[#273C31]">{copy.recent}</h2>
+          <button type="button" onClick={onJournal} data-testid="today-visual-journal" className="flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-bold text-[#344F40] hover:bg-[#E6EFE0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#344F40]"><BookOpen aria-hidden="true" size={17} />{copy.journal}</button>
+        </div>
+        {recent.length === 0 ? <p className="mt-2 text-sm text-stone-600">{copy.empty}</p> : (
+          <ul className="mt-1 space-y-2">
+            {recent.map(moment => (
+              <li key={moment.id}>
+                <button type="button" data-visual-moment-id={moment.id} onClick={() => onSelectMoment(moment)} className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-stone-200 bg-white p-2 text-start font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#344F40]">
+                  {moment.imageUrl && <img src={moment.imageUrl} alt="" referrerPolicy="no-referrer" className="h-12 w-14 rounded-lg object-cover" />}
+                  <bdi>{moment.title}</bdi>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+};

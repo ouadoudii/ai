@@ -2,10 +2,10 @@ import type { AppLanguage } from '../i18n';
 import type { MomentCategory } from '../types';
 
 export const mealLabels: Record<AppLanguage, Record<MomentCategory, string>> = {
-  en:{breakfast:'Breakfast',lunch:'Lunch',dinner:'Dinner',snack:'Snack',coffee:'Coffee',dessert:'Dessert',drinks:'Drinks',travel:'Travel'},
-  ar:{breakfast:'الفطور',lunch:'الغداء',dinner:'العشاء',snack:'وجبة خفيفة',coffee:'قهوة',dessert:'حلويات',drinks:'مشروبات',travel:'سفر'},
-  de:{breakfast:'Frühstück',lunch:'Mittagessen',dinner:'Abendessen',snack:'Snack',coffee:'Kaffee',dessert:'Dessert',drinks:'Getränke',travel:'Unterwegs'},
-  fr:{breakfast:'Petit-déjeuner',lunch:'Déjeuner',dinner:'Dîner',snack:'En-cas',coffee:'Café',dessert:'Dessert',drinks:'Boissons',travel:'En déplacement'},
+  en:{meal:'Meal',breakfast:'Breakfast',lunch:'Lunch',dinner:'Dinner',snack:'Snack',coffee:'Coffee',dessert:'Dessert',drinks:'Drinks',travel:'Travel'},
+  ar:{meal:'وجبة',breakfast:'الفطور',lunch:'الغداء',dinner:'العشاء',snack:'وجبة خفيفة',coffee:'قهوة',dessert:'حلويات',drinks:'مشروبات',travel:'سفر'},
+  de:{meal:'Mahlzeit',breakfast:'Frühstück',lunch:'Mittagessen',dinner:'Abendessen',snack:'Snack',coffee:'Kaffee',dessert:'Dessert',drinks:'Getränke',travel:'Unterwegs'},
+  fr:{meal:'Repas',breakfast:'Petit-déjeuner',lunch:'Déjeuner',dinner:'Dîner',snack:'En-cas',coffee:'Café',dessert:'Dessert',drinks:'Boissons',travel:'En déplacement'},
 };
 
 type Copy = {

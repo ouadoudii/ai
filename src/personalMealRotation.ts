@@ -28,7 +28,8 @@ export function derivePersonalMealRotation(
   category: MomentCategory,
 ): PersonalMealRotationCandidate | null {
   const eligible = moments
-    .filter((moment) => moment.category === category && isRealMoment(moment))
+    // This older action prefills text only; it cannot carry a structured choice.
+    .filter((moment) => !moment.mealSelection && moment.category === category && isRealMoment(moment))
     .map((moment) => ({ moment, normalized: normalizeTitle(moment.title) }))
     .filter(({ normalized }) => normalized.length > 0)
     .sort((a, b) => recency(b.moment) - recency(a.moment));
