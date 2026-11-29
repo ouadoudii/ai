@@ -13,7 +13,7 @@ describe('pattern insights',()=>{
     const insight=buildPatternInsights([],checks).find(i=>i.id==='sleep-energy');
     expect(insight?.evidenceCount).toBe(2);
     expect(insight?.observation).toContain('2 of 2');
-    expect(insight?.observation).toContain('not proof that one caused the other');
+    expect(insight?.observation).toContain('do not show that sleep caused it');
     expect(insight?.observation.toLowerCase()).not.toMatch(/\bbecause\b|\btherefore\b/);
   });
 

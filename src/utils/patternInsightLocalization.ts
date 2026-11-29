@@ -10,23 +10,30 @@ const association = {
   en: 'This is an association in your entries, not proof that one caused the other.',
 } satisfies Record<AppLanguage, string>;
 
+// More paired self-reports do not prove a stronger association.
+export const localizePairedEvidenceBadge = (language: AppLanguage, confidence: CaryPatternInsight['confidence']) =>
+  confidence === 'Signal'
+    ? { ar: 'بداية ملاحظة', de: 'Erste Hinweise', fr: 'Premiers éléments', en: 'Early observations' }[language]
+    : { ar: 'ملاحظات من عدة أيام', de: 'Beobachtungen aus mehreren Tagen', fr: 'Observations sur plusieurs jours', en: 'Notes across several days' }[language];
+
 const numbers = (text: string) => [...text.matchAll(/\d+/g)].map(match => Number(match[0]));
 
 export function localizePatternInsight(item: CaryPatternInsight, language: AppLanguage): Copy {
   if (language === 'en' || item.id === 'learning') return { observation: item.observation, experiment: item.experiment };
   const [a = 0, b = item.evidenceCount] = numbers(item.observation);
 
-  if (item.id === 'sleep-energy') {
-    const hasAssociation = /low on \d+ of \d+/.test(item.observation);
+  if (item.id === 'sleep-energy' && item.lowEnergyDays !== undefined) {
+    const low = item.lowEnergyDays;
+    const paired = item.evidenceCount;
     return {
-      observation: hasAssociation
-        ? language === 'de' ? `Nach kürzeren Nächten war deine spätere Energie an ${a} von ${b} beobachteten Tagen niedrig. ${association.de}`
-        : language === 'fr' ? `Après des nuits plus courtes, ton énergie plus tard était basse ${a} jours sur ${b}. ${association.fr}`
-        : `بعد الليالي الأقصر، كانت طاقتك لاحقاً منخفضة في ${a} من ${b} أيام تمت ملاحظتها. ${association.ar}`
-        : language === 'de' ? `Du hast ${a} kürzere Nächte erfasst, aber danach zeigt sich noch kein stabiler Zusammenhang mit deiner Energie.`
-        : language === 'fr' ? `Tu as enregistré ${a} nuits plus courtes, mais aucun lien stable avec ton énergie n’apparaît encore ensuite.`
-        : `سجلت ${a} ليالٍ أقصر، لكن لا يظهر بعد ارتباط ثابت مع طاقتك لاحقاً.`,
-      experiment: language === 'de' ? 'Achte nach deiner nächsten kurzen Nacht besonders auf deine Energie am frühen Nachmittag.' : language === 'fr' ? 'Après ta prochaine nuit courte, observe particulièrement ton énergie en début d’après-midi.' : 'بعد ليلتك القصيرة القادمة، انتبه بشكل خاص إلى طاقتك في بداية فترة بعد الظهر.',
+      observation: language === 'de'
+        ? `An ${low} von ${paired} Tagen mit weniger als 7 Stunden Schlaf und einem späteren Energie-Eintrag hast du niedrige Energie gemeldet. Die Einträge zeigen nicht, dass der Schlaf die Ursache war.`
+        : language === 'fr'
+          ? `Sur ${low} des ${paired} jours incluant une nuit de moins de 7 heures et un relevé d’énergie plus tard dans la journée, tu as signalé une énergie basse. Ces entrées ne montrent pas que le sommeil en était la cause.`
+          : `من بين الأيام التي سجّلت فيها نومًا أقل من 7 ساعات وقيّمت طاقتك لاحقًا، كان تقييم طاقتك منخفضًا في ${low} من أصل ${paired}. هذه الإدخالات لا تُثبت أن النوم كان السبب.`,
+      experiment: language === 'de' ? 'Wenn du magst, halte einmal nachmittags fest, wie viel Energie du hast.'
+        : language === 'fr' ? 'Si tu en as envie, note ton énergie un après-midi et observe comment tu te sens.'
+          : 'إذا أحببت، سجّل كيف تشعر بطاقتك في أحد الأيام بعد الظهر.',
     };
   }
   if (item.id === 'pace-energy') return {
