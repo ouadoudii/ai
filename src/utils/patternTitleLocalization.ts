@@ -6,7 +6,7 @@ export const patternTitles: Record<AppLanguage, Record<string, string>> = {
     'pace-energy': 'Esstempo und dein Gefühl danach',
     'lunch-rhythm': 'Mittagszeit und dein Tagesrhythmus',
     'late-lunch-snacking': 'Spätes Mittagessen und Snacks am Abend',
-    'distraction-fullness': 'Aufmerksamkeit beim Essen und Sattheit',
+    'distraction-fullness': 'Essensumfeld und Sättigung',
     learning: 'Wir lernen dich kennen',
   },
   en: {
@@ -14,7 +14,7 @@ export const patternTitles: Record<AppLanguage, Record<string, string>> = {
     'pace-energy': 'Eating pace ↔ how you feel',
     'lunch-rhythm': 'Lunch ↔ daily rhythm',
     'late-lunch-snacking': 'Late lunch ↔ evening snacking',
-    'distraction-fullness': 'Distraction ↔ fullness',
+    'distraction-fullness': 'Meal context ↔ fullness',
     learning: 'We’re getting to know you',
   },
   fr: {
@@ -22,7 +22,7 @@ export const patternTitles: Record<AppLanguage, Record<string, string>> = {
     'pace-energy': 'Ton rythme alimentaire et ton ressenti',
     'lunch-rhythm': 'Le déjeuner et ton rythme quotidien',
     'late-lunch-snacking': 'Déjeuner tardif et grignotage le soir',
-    'distraction-fullness': 'L’attention pendant le repas et la satiété',
+    'distraction-fullness': 'Le contexte du repas et la satiété',
     learning: 'Nous apprenons à te connaître',
   },
   ar: {
@@ -30,7 +30,7 @@ export const patternTitles: Record<AppLanguage, Record<string, string>> = {
     'pace-energy': 'سرعة الأكل وشعورك بعده',
     'lunch-rhythm': 'موعد الغداء وإيقاع يومك',
     'late-lunch-snacking': 'الغداء المتأخر والوجبات الخفيفة مساءً',
-    'distraction-fullness': 'التركيز أثناء الأكل والشبع',
+    'distraction-fullness': 'ما كان حاضرًا أثناء الأكل والشبع',
     learning: 'نحن نتعرّف عليك',
   },
 };
