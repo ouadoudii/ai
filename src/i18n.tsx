@@ -1,4 +1,5 @@
 import React from 'react';
+import { getUiLanguage, isUiLanguage, UI_LANGUAGE_KEY, uiDirection, type UiLanguage } from './utils/uiLanguage';
 
 export type AppLanguage = 'en' | 'ar' | 'de' | 'fr';
 type Dictionary = Record<string, { en: string; ar: string }>;
@@ -22,14 +23,28 @@ const dictionary: Dictionary = {
 };
 const fallbackT=(key:string)=>dictionary[key]?.ar??key;
 
-// Arabic is the product UI language. Legacy stored locales are migrated on read;
-// user-authored mixed-script meal content and its storage are not changed.
+// The old preference is legacy input, not a deliberate bilingual opt-in.
 export const resolveInitialLanguage=(_saved:string|null,_locales:string[]):AppLanguage=>'ar';
-
-// Preserve legacy language identifiers for stored records and food parsing, but
-// never allow an old caller to switch the visible product away from Arabic.
-export const isSupportedUiLanguage=(language:AppLanguage):boolean=>language==='ar';
+export const isSupportedUiLanguage=(language:AppLanguage):language is UiLanguage=>isUiLanguage(language);
 
 const LanguageContext=React.createContext<{language:AppLanguage;setLanguage:(lang:AppLanguage)=>void;t:(key:string)=>string}>({language:'ar',setLanguage:()=>{},t:fallbackT});
-export const LanguageProvider:React.FC<React.PropsWithChildren>=({children})=>{const [language,setLanguageState]=React.useState<AppLanguage>(()=>{try{const saved=localStorage.getItem('rhythm_language_v1');const locales=typeof navigator!=='undefined'?(navigator.languages?.length?[...navigator.languages]:[navigator.language]):[];return resolveInitialLanguage(saved,locales)}catch{return'ar'}});const setLanguage=React.useCallback((lang:AppLanguage)=>{if(!isSupportedUiLanguage(lang))return;setLanguageState('ar');try{localStorage.setItem('rhythm_language_v1','ar')}catch{}},[]);React.useEffect(()=>{document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';document.body.dir=language==='ar'?'rtl':'ltr'},[language]);const t=React.useCallback((key:string)=>dictionary[key]?.ar??key,[]);return <LanguageContext.Provider value={{language,setLanguage,t}}>{children}</LanguageContext.Provider>};
+
+export const LanguageProvider:React.FC<React.PropsWithChildren>=({children})=>{
+  const [language,setLanguageState]=React.useState<UiLanguage>(getUiLanguage);
+  const setLanguage=React.useCallback((lang:AppLanguage)=>{
+    if(!isSupportedUiLanguage(lang))return;
+    setLanguageState(lang);
+    try { localStorage.setItem(UI_LANGUAGE_KEY, lang); } catch { /* in-memory choice still works */ }
+  },[]);
+  React.useEffect(()=>{
+    const direction=uiDirection(language);
+    document.documentElement.lang=language;
+    document.documentElement.dir=direction;
+    document.body.dir=direction;
+    document.title=language==='en'?'Rhythm — Food, sleep and your everyday rhythm':'ريثم — الطعام والنوم وإيقاع الحياة اليومية';
+  },[language]);
+  const t=React.useCallback((key:string)=>dictionary[key]?.[language]??key,[language]);
+  return <LanguageContext.Provider value={{language,setLanguage,t}}>{children}</LanguageContext.Provider>;
+};
+
 export const useLanguage=()=>React.useContext(LanguageContext);

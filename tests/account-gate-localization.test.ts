@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 const component=fs.readFileSync(path.join(process.cwd(),'src/components/CaryAccountGate.tsx'),'utf8');
 const copy=fs.readFileSync(path.join(process.cwd(),'src/components/CaryAccountGateCopy.ts'),'utf8');
 
-describe('Arabic-only account gate',()=>{
+describe('Arabic-first bilingual account gate',()=>{
   it('does not expose historical language choices',()=>{
     expect(component).not.toContain('account-language');
     expect(component).not.toContain('<select');
@@ -14,7 +14,7 @@ describe('Arabic-only account gate',()=>{
     expect(component).not.toContain('AppLanguage');
   });
 
-  it('keeps account, login and confirmation copy Arabic-only',()=>{
+  it('keeps existing Arabic copy and never reveals raw provider errors',()=>{
     expect(copy).toContain("back:'رجوع'");
     expect(copy).toContain("created:'تم إنشاء الحساب. أكّد بريدك الإلكتروني ثم سجّل الدخول.'");
     expect(copy).not.toContain("en:{");
@@ -28,9 +28,10 @@ describe('Arabic-only account gate',()=>{
   });
 
   it('uses the Arabic product brand and RTL account flow',()=>{
-    expect(component).toContain('>ريثم</strong>');
+    expect(component).toContain("{ar?'ريثم':'Rhythm'}</strong>");
+    expect(component).toContain('<LanguageChoice/>');
     expect(component).not.toContain('>Moment</strong>');
-    expect(component).toContain('const c=accountGateCopy');
+    expect(component).toContain('const c=ar?accountGateCopy:englishAccountGateCopy');
     expect(component).toContain('rotate-180');
     for(const key of ['c.title','c.intro','c.signin','c.create','c.back','c.email','c.password']) expect(component).toContain(key);
   });

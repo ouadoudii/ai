@@ -8,7 +8,8 @@ const timeValue = (time: string | undefined): number | null => {
   return hours * 60 + minutes;
 };
 
-const categoryTimeValue: Record<FoodMoment['category'], number> = {
+const categoryTimeValue: Record<FoodMoment['category'], number | null> = {
+  meal: null,
   breakfast: 8 * 60,
   coffee: 10 * 60,
   travel: 12 * 60,
@@ -29,7 +30,11 @@ export const sortJournalMoments = (
     if (dateCompare !== 0) return dateCompare * direction;
     const aTime = timeValue(a.time) ?? categoryTimeValue[a.category];
     const bTime = timeValue(b.time) ?? categoryTimeValue[b.category];
-    if (aTime !== bTime) return (aTime - bTime) * direction;
+    if (aTime !== bTime) {
+      if (aTime === null) return 1;
+      if (bTime === null) return -1;
+      return (aTime - bTime) * direction;
+    }
     if (a.createdAt !== b.createdAt) return (a.createdAt - b.createdAt) * direction;
     return a.id.localeCompare(b.id) * direction;
   });

@@ -7,12 +7,15 @@ import { useLanguage } from '../i18n';
 import { isPinnableMeal, readPinnedMealIds, togglePinnedMealId, writePinnedMealIds } from '../pinnedMeals';
 import { repeatMeal } from '../utils/repeatMeal';
 import { persistMoments } from '../utils/momentPersistence';
+import { isRepeatableDish } from '../utils/dishIdentity';
+import { mealFullnessLabels } from '../utils/visualMealCatalog';
 import { getMomentDetailCopy } from './momentDetailCopy';
 
 interface Props {
   moment: FoodMoment | null;
   onClose: () => void;
-  onEdit: (m: FoodMoment) => void;
+  selectionOnly?: boolean;
+  onEdit?: (m: FoodMoment) => void;
   onDelete: (id: string) => void;
   onToggleFavorite: (id: string) => void;
   onRepeat?: (m: FoodMoment) => void;
@@ -59,7 +62,7 @@ const repeatFromDetail = (moment: FoodMoment, onRepeat?: Props['onRepeat']) => {
   } catch (error) { console.error('Failed to repeat moment', error); }
 };
 
-export const MomentDetailModal: React.FC<Props> = ({ moment, onClose, onEdit, onDelete, onToggleFavorite, onRepeat }) => {
+export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, onClose, onEdit, onDelete, onToggleFavorite, onRepeat }) => {
   const { language } = useLanguage();
   const copy = getMomentDetailCopy(language);
   const ar = language === 'ar';
@@ -152,7 +155,7 @@ export const MomentDetailModal: React.FC<Props> = ({ moment, onClose, onEdit, on
         <button ref={closeButtonRef} type="button" onClick={requestClose} className={`absolute top-4 ${ar ? 'left-4' : 'right-4'} w-10 h-10 rounded-full bg-black/35 text-white flex items-center justify-center`} aria-label={copy.close}><X className="w-5 h-5" /></button>
         <div className="absolute bottom-4 left-4 right-4 text-white">
           <p data-testid="moment-detail-category" className="text-xs font-bold text-white/70">{cat}</p>
-          <h1 id={titleId} className="mt-1 text-2xl font-display font-black">{moment.title}</h1>
+          <h1 id={titleId} className="mt-1 text-2xl font-display font-black"><bdi>{moment.title}</bdi></h1>
           <div className="mt-2 flex gap-3 text-xs text-white/70"><span className="flex gap-1"><Calendar className="w-3.5 h-3.5" />{moment.date}</span><span className="flex gap-1"><Clock className="w-3.5 h-3.5" />{moment.time}</span></div>
         </div>
       </div>
@@ -161,22 +164,23 @@ export const MomentDetailModal: React.FC<Props> = ({ moment, onClose, onEdit, on
           <div className="rounded-[18px] bg-white border p-3"><span className="text-[10px] font-bold text-[#99958C]">{copy.location}</span><p data-testid="moment-detail-location" className="mt-1 flex gap-1 text-xs font-bold"><MapPin className="w-3.5 h-3.5" />{displayMealLocation(moment.location,language)}</p></div>
           <div className="rounded-[18px] bg-white border p-3"><span className="text-[10px] font-bold text-[#99958C]">{copy.rating}</span><p data-testid="moment-detail-rating" className="mt-1 text-xs font-bold">{hasExplicitMealRating(moment.rating) ? `${moment.rating}/5` : copy.unspecified}</p></div>
         </div>
-        {(moment.hungerLevel || moment.fullnessLevel || moment.energyAfter) && <div className="rounded-[22px] bg-white border p-4"><h2 className="text-sm font-black">{copy.body}</h2><div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+        {(moment.hungerLevel || moment.fullnessLevel || moment.mealFullness || moment.energyAfter) && <div className="rounded-[22px] bg-white border p-4"><h2 className="text-sm font-black">{copy.body}</h2><div className="mt-3 grid grid-cols-2 gap-3 text-xs">
           {moment.hungerLevel && <div><span className="text-[#8C8880]">{copy.hunger}</span><strong className="block mt-1">{moment.hungerLevel}/5</strong></div>}
           {moment.fullnessLevel && <div><span className="text-[#8C8880]">{copy.fullness}</span><strong className="block mt-1">{moment.fullnessLevel}/5</strong></div>}
+          {moment.mealFullness && <div><span className="text-[#8C8880]">{copy.fullness}</span><strong className="block mt-1">{mealFullnessLabels[ar ? 'ar' : 'en'][moment.mealFullness]}</strong></div>}
           {moment.energyAfter && <div><span className="text-[#8C8880]">{copy.energy}</span><strong className="block mt-1">{copy.energyValues[moment.energyAfter] || moment.energyAfter}</strong></div>}
         </div></div>}
-        {moment.notes && <div className="rounded-[22px] bg-[#EFE9DE] p-4"><span className="text-[10px] font-black">{copy.note}</span><p className="mt-2 text-sm">{moment.notes}</p></div>}
+        {moment.notes && <div className="rounded-[22px] bg-[#EFE9DE] p-4"><span className="text-[10px] font-black">{copy.note}</span><p className="mt-2 text-sm"><bdi>{moment.notes}</bdi></p></div>}
       </div>
       <footer className="p-4 border-t bg-white flex justify-between gap-3">
         <div className="flex gap-2">
           <button type="button" onClick={() => onToggleFavorite(moment.id)} className="w-10 h-10 rounded-full border flex items-center justify-center" aria-label={copy.favorite} aria-pressed={Boolean(moment.isFavorite)}><Bookmark className={`w-4 h-4 ${moment.isFavorite ? 'fill-current' : ''}`} /></button>
-          {pinnable && <button type="button" data-testid="pin-meal-button" onClick={togglePin} className={`rounded-full border px-3 text-xs font-bold flex items-center gap-1.5 ${pinned ? 'bg-[#526B48] text-white border-[#526B48]' : ''}`} aria-label={pinned ? pinCopy[lang].unpin : pinCopy[lang].pin} aria-pressed={pinned}><Pin className={`w-3.5 h-3.5 ${pinned ? 'fill-current' : ''}`} /><span className="hidden sm:inline">{pinned ? pinCopy[lang].unpin : pinCopy[lang].pin}</span></button>}
-          <button type="button" onClick={share} className="rounded-full border px-4 text-xs font-bold flex items-center gap-1.5" aria-live="polite">{copied ? <><Check className="w-3.5 h-3.5" />{copy.copied}</> : shareFailed ? <>{copy.copyFailed}</> : <><Share2 className="w-3.5 h-3.5" />{copy.share}</>}</button>
+          {!selectionOnly && pinnable && <button type="button" data-testid="pin-meal-button" onClick={togglePin} className={`rounded-full border px-3 text-xs font-bold flex items-center gap-1.5 ${pinned ? 'bg-[#526B48] text-white border-[#526B48]' : ''}`} aria-label={pinned ? pinCopy[lang].unpin : pinCopy[lang].pin} aria-pressed={pinned}><Pin className={`w-3.5 h-3.5 ${pinned ? 'fill-current' : ''}`} /><span className="hidden sm:inline">{pinned ? pinCopy[lang].unpin : pinCopy[lang].pin}</span></button>}
+          {!selectionOnly && <button type="button" onClick={share} className="rounded-full border px-4 text-xs font-bold flex items-center gap-1.5" aria-live="polite">{copied ? <><Check className="w-3.5 h-3.5" />{copy.copied}</> : shareFailed ? <>{copy.copyFailed}</> : <><Share2 className="w-3.5 h-3.5" />{copy.share}</>}</button>}
         </div>
         <div className="flex gap-2">
-          <button type="button" data-testid="moment-detail-repeat" onClick={() => repeatFromDetail(moment, onRepeat)} className="rounded-full border px-4 py-2.5 text-xs font-black flex gap-1.5"><Repeat2 className="w-3.5 h-3.5" />{repeatLabel}</button>
-          <button type="button" onClick={() => { skipFocusRestoreRef.current = true; onClose(); onEdit(moment); }} className="rounded-full bg-[#EFE9DE] px-4 py-2.5 text-xs font-black flex gap-1.5"><Edit3 className="w-3.5 h-3.5" />{copy.edit}</button>
+          {!selectionOnly && isRepeatableDish(moment) && <button type="button" data-testid="moment-detail-repeat" onClick={() => repeatFromDetail(moment, onRepeat)} className="rounded-full border px-4 py-2.5 text-xs font-black flex gap-1.5"><Repeat2 className="w-3.5 h-3.5" />{repeatLabel}</button>}
+          {onEdit && <button type="button" onClick={() => { skipFocusRestoreRef.current = true; onClose(); onEdit(moment); }} className="rounded-full bg-[#EFE9DE] px-4 py-2.5 text-xs font-black flex gap-1.5"><Edit3 className="w-3.5 h-3.5" />{copy.edit}</button>}
           <button type="button" onClick={remove} className="w-10 h-10 rounded-full text-rose-600 flex items-center justify-center" aria-label={copy.delete}><Trash2 className="w-4 h-4" /></button>
         </div>
       </footer>

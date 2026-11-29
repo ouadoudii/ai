@@ -9,10 +9,10 @@ import { Star, Utensils, Heart, Sparkles, Repeat2 } from 'lucide-react';
 
 interface FoodStatsViewProps { moments:FoodMoment[]; onSelectCategory:(category:MomentCategory)=>void; }
 const varietyCopy:Record<AppLanguage,{title:string;body:(distinct:number,total:number)=>string;note:string}>={
- en:{title:'Your recent meal variety',body:(d,t)=>`You logged ${d} different meals across your last ${t} real meals.`,note:'An observation from your journal, not a nutrition judgement.'},
- de:{title:'Deine Mahlzeitenvielfalt zuletzt',body:(d,t)=>`Du hast ${d} verschiedene Mahlzeiten unter deinen letzten ${t} echten Mahlzeiten erfasst.`,note:'Eine Beobachtung aus deinem Tagebuch, keine Ernährungsbewertung.'},
- fr:{title:'La variété récente de tes repas',body:(d,t)=>`Tu as enregistré ${d} repas différents parmi tes ${t} derniers repas réels.`,note:'Une observation de ton journal, pas un jugement nutritionnel.'},
- ar:{title:'تنوع وجباتك مؤخراً',body:(d,t)=>`سجّلت ${d} وجبات مختلفة ضمن آخر ${t} وجبات حقيقية.`,note:'ملاحظة من سجلك فقط، وليست تقييماً غذائياً.'}
+ en:{title:'Your recent meal variety',body:(d,t)=>`You logged ${d} different meals across your last ${t} entries with a known dish.`,note:'An observation from your journal, not a nutrition judgement.'},
+ de:{title:'Deine Mahlzeitenvielfalt zuletzt',body:(d,t)=>`Du hast ${d} verschiedene Mahlzeiten unter deinen letzten ${t} Mahlzeiten mit bekanntem Gericht erfasst.`,note:'Eine Beobachtung aus deinem Tagebuch, keine Ernährungsbewertung.'},
+ fr:{title:'La variété récente de tes repas',body:(d,t)=>`Tu as enregistré ${d} repas différents parmi tes ${t} dernières entrées avec un plat identifié.`,note:'Une observation de ton journal, pas un jugement nutritionnel.'},
+ ar:{title:'تنوع وجباتك مؤخراً',body:(d,t)=>`سجّلت ${d} وجبات مختلفة ضمن آخر ${t} تدوينات لأطباق معروفة.`,note:'ملاحظة من سجلك فقط، وليست تقييماً غذائياً.'}
 };
 
 export const FoodStatsView:React.FC<FoodStatsViewProps>=({moments,onSelectCategory})=>{

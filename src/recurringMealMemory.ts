@@ -1,4 +1,5 @@
 import type { FoodMoment } from './types';
+import { dishIdentity } from './utils/dishIdentity';
 
 export interface RecurringMealMemory {
   key: string;
@@ -26,7 +27,7 @@ export function deriveRecurringMealMemory(moments: FoodMoment[]): RecurringMealM
 
   for (const moment of moments) {
     if (isDemoMoment(moment)) continue;
-    const key = mealIdentityKey(moment.title);
+    const key = dishIdentity(moment, mealIdentityKey);
     if (!key) continue;
     const group = groups.get(key) ?? [];
     group.push(moment);
@@ -38,7 +39,7 @@ export function deriveRecurringMealMemory(moments: FoodMoment[]): RecurringMealM
     .map(([key, group]) => {
       const newest = [...group].sort((a, b) => b.createdAt - a.createdAt)[0];
       return {
-        key,
+        key: key.startsWith('legacy:') ? key.slice('legacy:'.length) : key,
         displayTitle: newest.title,
         occurrenceCount: group.length,
         lastSeenAt: newest.createdAt,

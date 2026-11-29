@@ -17,7 +17,7 @@ async function seedReturningGuest(page: any, language: LegacyLanguage) {
 }
 
 for (const legacyLanguage of ["en", "fr", "de", "ar"] as const) {
-  test(`legacy ${legacyLanguage} exposes no language menu and keeps direct data export`, async ({
+  test(`legacy ${legacyLanguage} defaults to Arabic and keeps bilingual choice plus direct data export`, async ({
     page,
   }) => {
     await seedReturningGuest(page, legacyLanguage);
@@ -30,7 +30,9 @@ for (const legacyLanguage of ["en", "fr", "de", "ar"] as const) {
     await expect(page.getByRole("dialog", { name: "اختر اللغة" })).toHaveCount(
       0,
     );
-    await expect(page.getByText("English", { exact: true })).toHaveCount(0);
+    const choices = page.getByTestId("ui-language-choice").filter({ visible: true });
+    await expect(choices.getByRole("button", {name: "English"})).toBeVisible();
+    await expect(choices.getByRole("button", {name: "العربية"})).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText("Deutsch", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Français", { exact: true })).toHaveCount(0);
     await expect(

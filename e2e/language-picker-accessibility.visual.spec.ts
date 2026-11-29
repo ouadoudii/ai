@@ -11,7 +11,7 @@ async function seedReturningGuest(page: any) {
   });
 }
 
-test("Arabic-only shell removes the language dialog without losing accessible data export", async ({
+test("the bilingual shell keeps language and data export independently accessible", async ({
   page,
 }) => {
   await seedReturningGuest(page);
@@ -24,6 +24,16 @@ test("Arabic-only shell removes the language dialog without losing accessible da
     .getByTestId("personal-data-export")
     .filter({ visible: true });
   await expect(exportButton).toHaveCount(1);
+  await expect(exportButton).toHaveAccessibleName("تصدير بياناتي");
+  const picker = page.getByTestId("ui-language-choice").filter({ visible: true });
+  const english = picker.getByRole("button", { name: "English" });
+  await english.focus();
+  await english.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(english).toHaveAttribute("aria-pressed", "true");
+  await expect(exportButton).toHaveAccessibleName("Export my data");
+  await picker.getByRole("button", { name: "العربية" }).click();
   await expect(exportButton).toHaveAccessibleName("تصدير بياناتي");
   await exportButton.focus();
   await expect(exportButton).toBeFocused();
