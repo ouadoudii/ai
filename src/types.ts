@@ -83,6 +83,8 @@ export type VoiceExplicitField =
   | 'sleep.durationHours' | 'sleep.quality' | 'sleep.wakeFeeling' | 'sleep.wakeCount' | 'sleep.awakeMinutes'
   | 'wellbeing.energyLevel' | 'wellbeing.mood' | 'wellbeing.stressLevel' | 'wellbeing.waterGlasses';
 
+export type VisualObservationField = 'sleep.durationHours' | 'sleep.wakeFeeling' | 'wellbeing.energyLevel';
+
 export interface DailyCheckIn {
   id: string;
   date: string;
@@ -116,6 +118,8 @@ export interface DailyCheckIn {
   coachSummary?: string;
   /** Fields the latest voice transcript explicitly stated; never inferred defaults. */
   voiceExplicitFields?: VoiceExplicitField[];
+  /** Per-answer timestamps on visual guest check-ins, so a changed answer never retimes another. */
+  visualObservedAt?: Partial<Record<VisualObservationField, number>>;
   createdAt: number;
 }
 

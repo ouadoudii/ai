@@ -1,22 +1,23 @@
 import React from 'react';
-import { ArrowUpRight, BookOpen } from 'lucide-react';
+import { ArrowUpRight, BookOpen, MoonStar } from 'lucide-react';
 import { useLanguage } from '../i18n';
 import type { FoodMoment } from '../types';
 import { dishPhotos } from '../utils/visualMealCatalog';
 
 const text = {
-  ar: { dateLocale: 'ar-MA', heading: 'مساحة لوجباتك', intro: 'اختر صورة للطبق وسجّل وجبتك دون كتابة.', capture: 'سجّل وجبة بالصور', journal: 'يومياتي', recent: 'آخر وجباتك', empty: 'ابدأ بوجبة واحدة. ستجدها هنا بعد حفظها.' },
-  en: { dateLocale: 'en', heading: 'A place for your meals', intro: 'Choose a dish picture and log a meal without typing.', capture: 'Log a meal by picture', journal: 'My journal', recent: 'Recent meals', empty: 'Start with one meal. It will appear here after you save it.' },
+  ar: { dateLocale: 'ar-MA', heading: 'مساحة لوجباتك', intro: 'اختر صورة للطبق وسجّل وجبتك دون كتابة.', capture: 'سجّل وجبة بالصور', journal: 'يومياتي', recent: 'آخر وجباتك', empty: 'ابدأ بوجبة واحدة. ستجدها هنا بعد حفظها.', check: 'اطمئنان سريع', checkHint: 'النوم، الطاقة، أو شعورك بعد وجبة (اختياري)' },
+  en: { dateLocale: 'en', heading: 'A place for your meals', intro: 'Choose a dish picture and log a meal without typing.', capture: 'Log a meal by picture', journal: 'My journal', recent: 'Recent meals', empty: 'Start with one meal. It will appear here after you save it.', check: 'Quick check-in', checkHint: 'Sleep, energy, or how a meal felt (optional)' },
 };
 
 type Props = {
   moments: FoodMoment[];
   onCapture: () => void;
   onJournal: () => void;
+  onCheckIn: () => void;
   onSelectMoment: (moment: FoodMoment) => void;
 };
 
-export const VisualMealToday: React.FC<Props> = ({ moments, onCapture, onJournal, onSelectMoment }) => {
+export const VisualMealToday: React.FC<Props> = ({ moments, onCapture, onJournal, onCheckIn, onSelectMoment }) => {
   const { language } = useLanguage();
   const copy = text[language === 'ar' ? 'ar' : 'en'];
   const today = new Intl.DateTimeFormat(copy.dateLocale, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
@@ -35,6 +36,11 @@ export const VisualMealToday: React.FC<Props> = ({ moments, onCapture, onJournal
           <span className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:text-xl">{copy.capture}<ArrowUpRight aria-hidden="true" className="h-5 w-5 rtl:-scale-x-100" /></span>
         </button>
       </section>
+      <button type="button" data-testid="today-visual-check-in" onClick={onCheckIn}
+        className="mt-5 flex min-h-16 w-full items-center gap-3 rounded-[24px] border border-[#D9E2D3] bg-[#E9F0E3] p-4 text-start text-[#273C31] hover:bg-[#DFE9D8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#344F40]">
+        <MoonStar aria-hidden="true" size={21} className="shrink-0" />
+        <span><strong className="block">{copy.check}</strong><span className="block text-sm">{copy.checkHint}</span></span>
+      </button>
       <section className="mt-5 rounded-[26px] border border-[#E5DAC6] bg-[#FFFDF8] p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-black text-[#273C31]">{copy.recent}</h2>
