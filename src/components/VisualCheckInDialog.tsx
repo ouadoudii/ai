@@ -8,7 +8,7 @@ import { mealFullnessLabels } from '../utils/visualMealCatalog';
 
 const labels = {
   ar: {
-    title: 'اطمئنان سريع', intro: 'اختر ما تعرفه فقط. يمكنك ترك أي سؤال بلا إجابة.',
+    title: 'اطمئنان سريع', energyTitle: 'تسجيل الطاقة', intro: 'اختر ما تعرفه فقط. يمكنك ترك أي سؤال بلا إجابة.',
     sleep: 'نوم الليلة الماضية', duration: 'كم ساعة نمت؟ (اختياري)', exact: 'اختر المدة فقط إذا كنت تعرفها.',
     wake: 'كيف شعرت عند الاستيقاظ؟ (اختياري)',
     wakeChoices: { refreshed: 'منتعش', normal: 'عادي', tired: 'متعب', exhausted: 'مرهق' },
@@ -25,7 +25,7 @@ const labels = {
     empty: 'لم تتم إضافة إجابات جديدة.', storage: 'لم تُحفظ الإجابات على هذا الجهاز. حاول مرة أخرى.',
   },
   en: {
-    title: 'Quick check-in', intro: 'Choose what you know. Any question can stay unanswered.',
+    title: 'Quick check-in', energyTitle: 'Energy check-in', intro: 'Choose what you know. Any question can stay unanswered.',
     sleep: 'Last night’s sleep', duration: 'How long did you sleep? (optional)', exact: 'Choose a duration only if you know it.',
     wake: 'How did you feel when you woke up? (optional)',
     wakeChoices: { refreshed: 'Refreshed', normal: 'As usual', tired: 'Tired', exhausted: 'Exhausted' },
@@ -83,13 +83,14 @@ function Answer<T extends string | number>({ caption, choices, previous, own, va
 type SaveError = 'expired' | 'changed' | 'empty' | 'storage';
 type Props = {
   session: VisualCheckInSession;
+  energyOnly?: boolean;
   checkIns: DailyCheckIn[];
   moments: FoodMoment[];
   onCancel: () => void;
   onSave: (delta: VisualCheckInDelta) => true | SaveError;
 };
 
-export const VisualCheckInDialog: React.FC<Props> = ({ session, checkIns, moments, onCancel, onSave }) => {
+export const VisualCheckInDialog: React.FC<Props> = ({ session, energyOnly = false, checkIns, moments, onCancel, onSave }) => {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const copy = labels[locale];
@@ -113,9 +114,15 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, checkIns, moment
     return () => {
       if (element?.open) element.close();
       if (previous instanceof HTMLElement && previous.isConnected && previous !== document.body) previous.focus();
-      else document.querySelector<HTMLElement>('[data-testid="today-visual-check-in"]')?.focus();
+      else {
+        const target = energyOnly
+          ? document.querySelector<HTMLElement>('[data-testid="discoveries-energy-check-in"]') ??
+            document.querySelector<HTMLElement>('[data-testid="guest-sleep-energy-heading"]')
+          : document.querySelector<HTMLElement>('[data-testid="today-visual-check-in"]');
+        target?.focus();
+      }
     };
-  }, []);
+  }, [energyOnly]);
 
   const previousSleep = readVisualObservation(checkIns, session.date, 'morning', 'sleep.durationHours');
   const previousWake = readVisualObservation(checkIns, session.date, 'morning', 'sleep.wakeFeeling');
@@ -138,11 +145,11 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, checkIns, moment
     <dialog ref={dialog} data-testid="visual-check-in-dialog" aria-labelledby={id} onCancel={event => { event.preventDefault(); onCancel(); }}
       className="m-auto max-h-[calc(100dvh_-_1rem)] w-[min(calc(100%_-_1rem),38rem)] overflow-auto rounded-[22px] border border-stone-200 bg-[#FFFDF8] p-0 text-stone-900 shadow-2xl backdrop:bg-[#202A24]/65">
       <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-4 py-4 sm:px-6">
-        <div><h2 id={id} className="text-2xl font-black">{copy.title}</h2><p className="mt-1 text-sm text-stone-600">{copy.intro}</p></div>
+        <div><h2 id={id} className="text-2xl font-black">{energyOnly ? copy.energyTitle : copy.title}</h2><p className="mt-1 text-sm text-stone-600">{copy.intro}</p></div>
         <button ref={close} type="button" aria-label={copy.close} className={choiceClass} onClick={onCancel}><X size={19} aria-hidden="true" /></button>
       </div>
       <div className="space-y-5 px-4 py-4 sm:px-6">
-        {session.sleepAvailable && <section className="space-y-3 rounded-2xl bg-[#F1ECE5] p-3" data-testid="visual-sleep-check-in">
+        {!energyOnly && session.sleepAvailable && <section className="space-y-3 rounded-2xl bg-[#F1ECE5] p-3" data-testid="visual-sleep-check-in">
           <h3 className="flex items-center gap-2 font-black"><MoonStar aria-hidden="true" size={19} />{copy.sleep}</h3>
           <p className="text-sm text-stone-600">{copy.exact}</p>
           <Answer dropdown caption={copy.duration} choices={durations.sort((a,b) => a-b).map(value => ({ value, name: hourLabel(value) }))}
@@ -158,7 +165,7 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, checkIns, moment
                 value={energy} onChange={setEnergy} copy={copy} />
             : <p className="text-sm text-[#344539]">{copy.energyLater}</p>}
         </section>
-        <section className="space-y-3 rounded-2xl bg-[#F1ECE5] p-3" data-testid="visual-meal-check-in">
+        {!energyOnly && <section className="space-y-3 rounded-2xl bg-[#F1ECE5] p-3" data-testid="visual-meal-check-in">
           <h3 className="flex items-center gap-2 font-black"><Utensils aria-hidden="true" size={19} />{copy.meal}</h3>
           {eligibleMeals.length ? <fieldset>
             <legend className="mb-2 text-sm">{copy.chooseMeal}</legend>
@@ -177,7 +184,7 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, checkIns, moment
             <Answer caption={copy.fullness} choices={visualMealFullnessChoices.map(value => ({ value, name: mealFullnessLabels[locale][value] }))}
               previous={pickedMeal.mealFullness} own value={meal?.fullness} onChange={fullness => setMeal(current => ({ ...current!, fullness }))} copy={copy} />
           </div>}
-        </section>
+        </section>}
         {error && <p role="alert" className="text-sm font-semibold text-amber-950">{copy[error]}</p>}
       </div>
       <div className="sticky bottom-0 flex justify-end gap-2 border-t border-stone-200 bg-[#FFFDF8] p-3 sm:px-6">

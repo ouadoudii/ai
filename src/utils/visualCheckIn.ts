@@ -36,10 +36,11 @@ const isMealFullness = (value: unknown): value is MealFullness =>
 const recordedClock = (now: Date) => `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
 type Update = { checkIns: DailyCheckIn[]; moments: FoodMoment[] };
+type SaveOptions = { refreshEnergyClock?: boolean };
 type VisualResult = { ok: true; data: Update } | { ok: false; reason: 'expired' | 'changed' | 'empty' | 'storage' };
 
 export function applyVisualCheckIn(
-  source: Update, delta: VisualCheckInDelta, now: Date,
+  source: Update, delta: VisualCheckInDelta, now: Date, options: SaveOptions = {},
 ): VisualResult {
   const session = getVisualCheckInSession(now);
   if (session.date !== delta.date || (delta.energy !== undefined && session.energyPhase !== delta.energyPhase)) return { ok: false, reason: 'expired' };
@@ -98,7 +99,12 @@ export function applyVisualCheckIn(
     updatePhase(session.energyPhase, (row, stamp) => {
       if (delta.energy === null && row.wellbeing.energyLevel === undefined) return false;
       if (delta.energy === null) delete row.wellbeing.energyLevel;
-      else row.wellbeing.energyLevel = delta.energy;
+      else {
+        row.wellbeing.energyLevel = delta.energy;
+        // The Discoveries action records energy now; a malformed/future clock
+        // on a stale visual row must not invalidate today's new explicit answer.
+        if (options.refreshEnergyClock) row.time = recordedClock(now);
+      }
       stamp('wellbeing.energyLevel', delta.energy !== null);
       return true;
     });
@@ -121,9 +127,10 @@ export function applyVisualCheckIn(
 }
 
 export function saveVisualCheckIn(
-  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, source: Update, delta: VisualCheckInDelta, now: Date,
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+  source: Update, delta: VisualCheckInDelta, now: Date, options?: SaveOptions,
 ): VisualResult {
-  const result = applyVisualCheckIn(source, delta, now);
+  const result = applyVisualCheckIn(source, delta, now, options);
   if (!result.ok) return result;
   const changes: Array<[string, DailyCheckIn[] | FoodMoment[]]> = [];
   if (source.moments !== result.data.moments) changes.push([VISUAL_MEALS_STORAGE_KEY, result.data.moments]);
