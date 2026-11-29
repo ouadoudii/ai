@@ -52,7 +52,8 @@ test('mobile legacy German input asks only the missing Döner details in Arabic 
   await record(page);
 
   const card=page.getByTestId('meal-clarification-card');
-  await expect(card).toContainText('War er im Brot oder als Teller, und wie groß war die Portion?');
+  await expect(card).toContainText('راجع تفاصيل الوجبة وأضف ما ينقصها قبل الحفظ.');
+  await expect(card).not.toContainText('War er im Brot');
   const pendingHeight=(await card.boundingBox())?.height||0;
   await expect(card).not.toContainText('Hähnchen?');
   await expect(page.getByText('Hähnchen',{exact:true})).toBeVisible();
@@ -111,8 +112,10 @@ test('desktop legacy French input requires an answer or explicit unknown choice 
 
   const save=page.getByRole('button',{name:'حفظ الوجبة'});
   await expect(save).toBeDisabled();
-  await page.getByTestId('meal-clarification-skip').click();
   const card=page.getByTestId('meal-clarification-card');
+  await expect(card).toContainText('راجع تفاصيل الوجبة وأضف ما ينقصها قبل الحفظ.');
+  await expect(card).not.toContainText('Quelle taille');
+  await page.getByTestId('meal-clarification-skip').click();
   await expect(card).toContainText('بدون تفاصيل إضافية');
   expect((await card.boundingBox())?.height||0).toBeLessThanOrEqual(60);
   await expect(save).toBeEnabled();
@@ -131,7 +134,10 @@ test('desktop legacy English sandwich input offers immediate save in Arabic UI a
   await record(page);
 
   const card=page.getByTestId('meal-clarification-card');
-  await expect(card).toContainText('Which sauce did you have, and was it a regular or large portion?');
+  await expect(card).toContainText('راجع تفاصيل الوجبة وأضف ما ينقصها قبل الحفظ.');
+  await expect(card).not.toContainText('Which sauce');
+  await expect(page.getByText('whole-grain bread',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'حفظ الوجبة'})).toBeDisabled();
   await expect(card).not.toContainText('turkey?');
   await page.getByTestId('meal-clarification-answer').fill('mustard, regular size');
   await page.getByRole('button',{name:'إضافة الجواب'}).click();

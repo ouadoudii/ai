@@ -2,6 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
+import { arabicGeneratedCopy } from "./utils/momentCardCopy";
 import React from "react";
 import { FoodMoment, ActiveTab, DailyCheckIn, TimeOfDayPhase } from "./types";
 import { Header } from "./components/Header";
@@ -739,7 +740,7 @@ export default function App({
                 data.mealContext || "",
                 text,
                 false,
-                clarification,
+                language === "ar" ? arabicGeneratedCopy(clarification) ?? "راجع تفاصيل الوجبة وأضف ما ينقصها قبل الحفظ." : clarification,
               );
             return;
           }

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 
 async function openArabicToday(page: import('@playwright/test').Page) {
   // Exercise the Today layout after the existing guest gate; separate tests cover the gate itself.
@@ -15,20 +15,30 @@ async function openArabicToday(page: import('@playwright/test').Page) {
   await expect(page.locator('html')).toHaveAttribute('lang', /^ar(?:-|$)/);
 }
 
+// Read all boxes in one browser task. Separate boundingBox calls can straddle
+// a font or content layout shift above the grid and compare different frames.
+async function readGridLayout(grid: Locator) {
+  return grid.evaluate(element => {
+    const cells = Array.from(element.children, cell => {
+      const {left, top, bottom, width} = cell.getBoundingClientRect();
+      return {left, top, bottom, width};
+    });
+    return {cells, documentWidth: document.documentElement.scrollWidth, viewportWidth: window.innerWidth};
+  });
+}
+
 test('desktop insights form two readable columns below the voice action', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openArabicToday(page);
   await expect(page.getByTestId('voice-home-mic')).toBeVisible();
   const grid = page.getByTestId('today-insights-grid');
   await expect(grid).toBeVisible();
-  const cells = grid.locator(':scope > div');
-  await expect(cells).toHaveCount(4);
-  const first = await cells.nth(0).boundingBox();
-  const second = await cells.nth(1).boundingBox();
-  expect(first).not.toBeNull();
-  expect(second).not.toBeNull();
-  expect(Math.abs(first!.y - second!.y)).toBeLessThan(3);
-  expect(Math.abs(first!.x - second!.x)).toBeGreaterThan(100);
+  await expect(grid.locator(':scope > div')).toHaveCount(4);
+  const {cells: [first, second]} = await readGridLayout(grid);
+  expect(first.width).toBeGreaterThan(0);
+  expect(second.width).toBeGreaterThan(0);
+  expect(Math.abs(first.top - second.top)).toBeLessThan(3);
+  expect(Math.abs(first.left - second.left)).toBeGreaterThan(100);
 });
 
 test('mobile insights remain stacked with no horizontal overflow', async ({ page }) => {
@@ -36,11 +46,12 @@ test('mobile insights remain stacked with no horizontal overflow', async ({ page
   await openArabicToday(page);
   const grid = page.getByTestId('today-insights-grid');
   await expect(grid).toBeVisible();
-  const cells = grid.locator(':scope > div');
-  const first = await cells.nth(0).boundingBox();
-  const second = await cells.nth(1).boundingBox();
-  expect(first).not.toBeNull();
-  expect(second).not.toBeNull();
-  expect(second!.y).toBeGreaterThan(first!.y);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expect(grid.locator(':scope > div')).toHaveCount(4);
+  const {cells, documentWidth, viewportWidth} = await readGridLayout(grid);
+  for (const [index, cell] of cells.entries()) {
+    expect(cell.width).toBeGreaterThan(0);
+    expect(Math.abs(cell.left - cells[0].left)).toBeLessThan(1);
+    if (index > 0) expect(cell.top).toBeGreaterThan(cells[index - 1].bottom);
+  }
+  expect(documentWidth).toBeLessThanOrEqual(viewportWidth);
 });

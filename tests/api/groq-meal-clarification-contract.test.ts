@@ -41,6 +41,7 @@ describe('semantic variable-meal clarification contract', () => {
     expect(prompt).toContain('already stated');
     expect(prompt).toContain('nutritionally relevant missing');
     expect(prompt).toContain('one short natural follow-up');
+    expect(prompt).toContain('in the specified UI language, even when the transcript is in a different language');
     expect(prompt).toContain('Do not use dish-specific keyword rules');
   });
 

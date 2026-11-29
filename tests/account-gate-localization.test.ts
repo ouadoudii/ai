@@ -47,10 +47,13 @@ describe('Arabic-only account gate',()=>{
   it('labels both fields, announces errors and clears stale feedback when changing screens',()=>{
     expect(component).toContain('aria-label={c.email}');
     expect(component).toContain('aria-label={c.password}');
-    expect(component).toContain('aria-describedby={error ? "account-form-feedback" : undefined}');
+    expect(component).toContain('aria-describedby={emailError?"account-email-feedback":error?"account-form-feedback":undefined}');
+    expect(component).toContain('aria-describedby={passwordError?"account-password-feedback":error?"account-form-feedback":undefined}');
+    expect(component).toContain('aria-invalid={emailError?true:undefined}');
+    expect(component).toContain('aria-invalid={passwordError?true:undefined}');
     expect(component).toContain('autoComplete="email"');
     expect(component).toContain("autoComplete={screen==='login'?'current-password':'new-password'}");
-    expect(component).toContain("const showScreen=(next:'choice'|'login'|'signup')=>{setError('');setMessage('');setScreen(next)}");
+    expect(component).toContain("const showScreen=(next:'choice'|'login'|'signup')=>{setError('');setMessage('');setEmailError('');setPasswordError('');setScreen(next)}");
     expect(component).toContain('aria-busy={busy}');
     expect(component).toContain('focus-visible:outline');
   });
