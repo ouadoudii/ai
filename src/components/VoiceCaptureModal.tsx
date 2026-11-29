@@ -34,10 +34,13 @@ export const VoiceCaptureModal:React.FC<Props>=({isOpen,onClose,onBack,onTranscr
     const opener=markedOpener??activeOpener;
     const previousOverflow=document.body.style.overflow;
     const siblings:Element[]=dialog?.parentElement?Array.from(dialog.parentElement.children as HTMLCollectionOf<Element>).filter(element=>element!==dialog):[];
-    const siblingState=siblings.map(element=>({element,hadInert:element.hasAttribute('inert'),ariaHidden:element.getAttribute('aria-hidden')}));
+    // The desktop workspace groups the navigation and main landmark. Keep the
+    // whole background inert and preserve explicit landmark hiding and cleanup.
+    const background=[...new Set(siblings.flatMap(element=>[element,...Array.from(element.querySelectorAll('main, header.rhythm-navigation'))]))];
+    const siblingState=background.map(element=>({element,hadInert:element.hasAttribute('inert'),ariaHidden:element.getAttribute('aria-hidden')}));
     restoreFocusRef.current=true;
     document.body.style.overflow='hidden';
-    siblings.forEach(element=>{element.setAttribute('inert','');element.setAttribute('aria-hidden','true')});
+    background.forEach(element=>{element.setAttribute('inert','');element.setAttribute('aria-hidden','true')});
     const frame=window.requestAnimationFrame(()=>closeButtonRef.current?.focus({preventScroll:true}));
     const handleKeyDown=(event:KeyboardEvent)=>{
       if(event.key==='Escape'){

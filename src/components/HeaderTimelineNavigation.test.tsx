@@ -1,6 +1,7 @@
 import React from "react";
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
+import { readFileSync } from "node:fs";
 import { Header } from "./Header";
 import { LanguageProvider } from "../i18n";
 
@@ -38,6 +39,21 @@ describe("desktop Header timeline navigation", () => {
     expect(html).toContain("bg-[#A15E3D] text-white");
     expect(html).toContain("rounded-2xl p-1.5");
     expect(html).toContain("التنقل الرئيسي");
+  });
+
+  it("renders one Arabic keyboard skip link targeting the focusable main landmark", () => {
+    const html = renderToString(
+      <LanguageProvider>
+        <Header activeTab="type_analysis" setActiveTab={() => undefined} onOpenAddModal={() => undefined} />
+      </LanguageProvider>,
+    );
+    expect(html.match(/<nav\b/g)).toHaveLength(1);
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(html.match(/href="#rhythm-main"/g)).toHaveLength(1);
+    expect(html).toContain("انتقل إلى المحتوى الرئيسي");
+    expect(html.indexOf('href="#rhythm-main"')).toBeLessThan(html.indexOf("<nav"));
+    const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
+    expect(app).toMatch(/<main\s+id="rhythm-main"\s+tabIndex=\{-1\}/);
   });
 
   it("removes the obsolete language picker while retaining direct data export", () => {

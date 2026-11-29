@@ -23,12 +23,15 @@ export const Header: React.FC<HeaderProps> = ({
   const { language, t } = useLanguage();
   const ar = language === "ar";
   return (
-    <header className="hidden md:block sticky top-0 z-30 bg-[#FFFCF6]/95 backdrop-blur-xl border-b border-[#E7DDCD] shadow-[0_8px_30px_rgba(50,61,47,.035)]">
-      <div className="max-w-[1280px] mx-auto px-6 xl:px-10 h-20 flex items-center justify-between gap-6">
+    <header data-testid="rhythm-navigation-shell" className="rhythm-navigation hidden md:block sticky top-0 z-30 bg-[#FFFCF6]/95 backdrop-blur-xl border-b border-[#E7DDCD] shadow-[0_8px_30px_rgba(50,61,47,.035)]">
+      <a className="rhythm-skip-link" href="#rhythm-main">
+        {ar ? "انتقل إلى المحتوى الرئيسي" : "Skip to main content"}
+      </a>
+      <div className="rhythm-navigation-body max-w-[1280px] mx-auto px-6 xl:px-10 h-20 flex items-center justify-between gap-6">
         <button
           type="button"
-            onClick={() => setActiveTab("today")}
-          className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#315F4F] flex shrink-0 items-center gap-3 font-display font-black text-2xl tracking-tight text-[#2D3B31]"
+          onClick={() => setActiveTab("today")}
+          className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#315F4F] rhythm-navigation-brand flex shrink-0 items-center gap-3 font-display font-black text-2xl tracking-tight text-[#2D3B31]"
         >
           <span className="w-11 h-11 rounded-2xl bg-[#315F4F] text-white grid place-items-center shadow-[0_8px_20px_rgba(49,95,79,.18)]">
             <Sprout className="w-4 h-4" />
@@ -86,7 +89,7 @@ export const Header: React.FC<HeaderProps> = ({
             {t("patterns")}
           </button>
         </nav>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="rhythm-navigation-utilities flex shrink-0 items-center gap-2">
           <PersonalDataExportButton
             surface="header"
             compact
