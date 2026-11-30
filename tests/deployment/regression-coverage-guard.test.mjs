@@ -55,4 +55,16 @@ describe('regression coverage guard', () => {
     const result = validateChanges(parseNameStatus('M\tsrc/utils/todayPriorities.ts\nM\ttests/helpers.ts'));
     expect(result.errors.join('\n')).toContain('without a regression test change');
   });
+
+  it('does not count a deleted E2E test as coverage for a UI change', () => {
+    const result = validateChanges(parseNameStatus([
+      'M\tsrc/components/TodayHomeView.tsx',
+      'M\ttests/unit/components/TodaySnapshot.test.tsx',
+      'D\te2e/today-priorities.visual.spec.ts',
+    ].join('\n')));
+    expect(result.ok).toBe(false);
+    expect(result.errors.join('\n')).toContain('may not be deleted');
+    expect(result.errors.join('\n')).toContain('without an E2E change');
+    expect(result.changedE2E).toHaveLength(0);
+  });
 });
