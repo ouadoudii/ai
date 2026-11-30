@@ -2,6 +2,7 @@ import React from "react";
 import { Download } from "lucide-react";
 import type { DailyCheckIn, FoodMoment } from "../types";
 import { downloadPersonalDataExport } from "../utils/personalDataExport";
+import { useLanguage } from "../i18n";
 import { trackUx } from "../utils/uxAnalytics";
 
 interface Props {
@@ -21,14 +22,14 @@ const readArray = <T,>(key: string, legacyKey: string): T[] => {
   }
 };
 
-// Arabic is the only product UI language. Keep data export directly accessible
-// without exposing a redundant language-selection dialog.
 export const PersonalDataExportButton: React.FC<Props> = ({
   surface,
   className = "",
   iconClassName = "h-4 w-4",
   compact = false,
 }) => {
+  const { language } = useLanguage();
+  const ar = language === 'ar';
   const exportData = () => {
     const moments = readArray<FoodMoment>(
       "nimmapp_moments_v1",
@@ -42,7 +43,7 @@ export const PersonalDataExportButton: React.FC<Props> = ({
     trackUx({
       eventName: "personal_data_exported",
       surface,
-      language: "ar",
+      language,
       metadata: { moments: moments.length, checkins: checkIns.length },
     });
   };
@@ -50,12 +51,27 @@ export const PersonalDataExportButton: React.FC<Props> = ({
     <button
       type="button"
       data-testid="personal-data-export"
-      aria-label="تصدير بياناتي"
+      aria-label={ar ? "تصدير بياناتي" : "Export my data"}
       onClick={exportData}
       className={className}
     >
       <Download className={iconClassName} aria-hidden="true" />
-      <span>{compact ? "بياناتي" : "تصدير بياناتي"}</span>
+      <span>{ar ? (compact ? "بياناتي" : "تصدير بياناتي") : (compact ? "My data" : "Export my data")}</span>
     </button>
+  );
+};
+
+export const LanguageChoice: React.FC = () => {
+  const { language, setLanguage, t } = useLanguage();
+  return (
+    <div role="group" aria-label={t('chooseLanguage')} data-testid="ui-language-choice" className="inline-flex items-center gap-1 rounded-full border border-[#D8CFBE] bg-[#FFFCF6] p-1">
+      {(['ar', 'en'] as const).map(locale => (
+        <button key={locale} type="button" lang={locale} aria-pressed={language === locale}
+          className="min-h-10 shrink-0 rounded-full px-3 text-xs font-bold text-[#34453C] aria-pressed:bg-[#344F40] aria-pressed:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315F4F]"
+          onClick={() => setLanguage(locale)}>
+          {locale === 'ar' ? 'العربية' : 'English'}
+        </button>
+      ))}
+    </div>
   );
 };

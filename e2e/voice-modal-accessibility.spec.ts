@@ -35,7 +35,13 @@ for (const viewport of [
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveAttribute('aria-modal', 'true');
     await expect(dialog.getByRole('button', { name: 'إغلاق' })).toBeFocused();
-    await expect(page.locator('main')).toHaveAttribute('inert', '');
+    const main = page.locator('main');
+    const desktopNav = page.getByTestId('rhythm-navigation-shell');
+    await expect(main).toHaveAttribute('inert', '');
+    await expect(main).toHaveAttribute('aria-hidden', 'true');
+    await expect(desktopNav).toHaveAttribute('inert', '');
+    await main.evaluate(element => element.focus());
+    await expect(dialog.getByRole('button', { name: 'إغلاق' })).toBeFocused();
 
     const first = dialog.getByRole('button', { name: 'رجوع' });
     const last = dialog.getByRole('button', { name: 'ابدأ التسجيل' });
@@ -48,6 +54,9 @@ for (const viewport of [
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(opener).toBeFocused();
+    await expect(main).not.toHaveAttribute('inert');
+    await expect(main).not.toHaveAttribute('aria-hidden');
+    await expect(desktopNav).not.toHaveAttribute('inert');
   });
 }
 

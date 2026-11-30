@@ -1,4 +1,5 @@
 import type { FoodMoment } from '../types';
+import { dishIdentity } from './dishIdentity';
 
 export interface RecurringMealInsight {
   title: string;
@@ -7,14 +8,14 @@ export interface RecurringMealInsight {
 }
 
 const isDemoMoment = (moment: FoodMoment) => /^moment-\d{1,2}$/.test(moment.id);
-const mealKey = (title: string) => title.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
 export function getRecurringMeals(moments: FoodMoment[], limit = 3): RecurringMealInsight[] {
   const groups = new Map<string, RecurringMealInsight>();
 
   moments.forEach((moment) => {
-    if (isDemoMoment(moment) || !moment.title.trim()) return;
-    const key = mealKey(moment.title);
+    if (isDemoMoment(moment)) return;
+    const key = dishIdentity(moment);
+    if (!key) return;
     const createdAt = moment.createdAt || 0;
     const current = groups.get(key);
     if (!current) {

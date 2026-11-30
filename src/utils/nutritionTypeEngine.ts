@@ -1,4 +1,5 @@
 import { FoodMoment, DailyCheckIn, NutritionTypeProfile, NutritionArchetype } from '../types';
+import { checkInsForEvidenceProgress } from './visualObservation';
 
 /** Seeded showcase entries must never count as real user evidence. */
 export function isSeedDemoMoment(moment: FoodMoment): boolean {
@@ -21,10 +22,11 @@ export function analyzeNutritionType(
   const realMoments = moments.filter((m) => !isSeedDemoMoment(m));
   const realCheckIns = checkIns.filter((c) => !isSeedDemoCheckIn(c));
 
-  const totalDataPoints = realMoments.length + realCheckIns.length;
+  const progressCheckIns = checkInsForEvidenceProgress(realCheckIns);
+  const totalDataPoints = realMoments.length + progressCheckIns.length;
   const uniqueDays = new Set([
     ...realMoments.map((m) => m.date).filter(Boolean),
-    ...realCheckIns.map((c) => c.date).filter(Boolean),
+    ...progressCheckIns.map((c) => c.date).filter(Boolean),
   ]).size;
   const targetDataPoints = 12;
   const targetDays = 5;

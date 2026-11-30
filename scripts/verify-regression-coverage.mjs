@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 const TEST_FILE_RE = /(^|\/)([^/]+\.)?(test|spec)\.[cm]?[jt]sx?$/;
 
 export function isUnitOrIntegrationTest(path) {
-  return path.startsWith('tests/') || (path.startsWith('src/') && TEST_FILE_RE.test(path));
+  return (path.startsWith('tests/') || path.startsWith('src/')) && TEST_FILE_RE.test(path);
 }
 
 export function isE2E(path) {
@@ -24,7 +24,11 @@ export function parseNameStatus(text) {
   return text.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
     const parts = line.split('\t');
     const status = parts[0] || '';
-    return { status, path: (status.startsWith('R') || status.startsWith('C')) ? (parts[2] || parts[1] || '') : (parts[1] || '') };
+    const [sourcePath = '', destinationPath] = parts.slice(1);
+    if (status.startsWith('R') || status.startsWith('C')) {
+      return { status, path: destinationPath || sourcePath, sourcePath };
+    }
+    return { status, path: sourcePath };
   }).filter(change => change.path);
 }
 
@@ -33,9 +37,17 @@ export function validateChanges(changes) {
   const uiChanges = productChanges.filter(change => isUserVisibleFlow(change.path));
   const changedTests = changes.filter(change => isUnitOrIntegrationTest(change.path) && !change.status.startsWith('D'));
   const changedE2E = changes.filter(change => isE2E(change.path) && !change.status.startsWith('D'));
-  const deletedTests = changes.filter(change => (isUnitOrIntegrationTest(change.path) || isE2E(change.path)) && change.status.startsWith('D'));
+  const isTest = path => isUnitOrIntegrationTest(path) || isE2E(path);
+  const deletedTests = changes.filter(change =>
+    (change.status.startsWith('D') && isTest(change.path)) ||
+    (change.status.startsWith('R') && isTest(change.sourcePath) && !isTest(change.path)),
+  );
+  const sourceTests = changes.filter(change =>
+    !change.status.startsWith('D') && change.path.startsWith('src/') && TEST_FILE_RE.test(change.path),
+  );
   const errors = [];
-  if (deletedTests.length) errors.push(`Test files may not be deleted in a normal product PR: ${deletedTests.map(change => change.path).join(', ')}`);
+  if (deletedTests.length) errors.push(`Test files may not be deleted in a normal product PR: ${deletedTests.map(change => change.sourcePath || change.path).join(', ')}`);
+  if (sourceTests.length) errors.push(`Keep regression tests in tests/ or e2e/, outside src/: ${sourceTests.map(change => change.path).join(', ')}`);
   if (productChanges.length && changedTests.length === 0) errors.push(`Product code changed without a regression test change. Product files: ${productChanges.map(change => change.path).join(', ')}`);
   if (uiChanges.length && changedE2E.length === 0) errors.push(`User-visible UI/flow changed without an E2E change. UI files: ${uiChanges.map(change => change.path).join(', ')}`);
   return { ok: errors.length === 0, errors, productChanges, uiChanges, changedTests, changedE2E, deletedTests };

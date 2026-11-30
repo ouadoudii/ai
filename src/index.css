@@ -59,3 +59,138 @@ body{background-color:var(--moment-bg);background-image:radial-gradient(ellipse 
   .rhythm-organic-hero h1 { letter-spacing: -.025em; line-height: 1.2; }
   .rhythm-organic-hero [data-testid="voice-home-mic"] { border-radius: 26px; }
 }
+
+/* The desktop rail is one navigation tree. Narrow screens keep their existing
+   top/bottom navigation and mobile Today layout, including at browser zoom. */
+.rhythm-skip-link {
+  position: absolute;
+  inset-block-start: .5rem;
+  inset-inline-start: .5rem;
+  z-index: 1;
+  padding: .625rem .875rem;
+  border-radius: .75rem;
+  color: #fff;
+  background: #315f4f;
+  font-weight: 700;
+}
+.rhythm-skip-link:not(:focus-visible) { clip-path: inset(50%); }
+
+@media (min-width: 1200px) {
+  .rhythm-workspace {
+    display: grid;
+    grid-template-columns: minmax(12.5rem, 15rem) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(1.25rem, 3vw, 3rem);
+    max-inline-size: 96rem;
+    margin-inline: auto;
+    padding: clamp(1.375rem, 2.5vw, 2.5rem) clamp(1.5rem, 3vw, 3rem) 0;
+  }
+  .rhythm-navigation {
+    inset-block-start: 1.5rem;
+    border: 1px solid #e7ddcd;
+    border-radius: 1.625rem;
+    background: #fffcf6;
+  }
+  .rhythm-navigation-body {
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.125rem;
+    padding: 1.125rem;
+  }
+  .rhythm-navigation-brand { padding: .125rem .375rem; }
+  .rhythm-navigation nav {
+    border: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .375rem;
+  }
+  .rhythm-navigation nav button {
+    min-block-size: 2.875rem;
+    text-align: start;
+    line-height: 1.6;
+  }
+  .rhythm-navigation nav button svg { flex-shrink: 0; }
+  .rhythm-navigation nav button:not([aria-current]):not([data-testid="desktop-capture-button"]):hover {
+    background: #f2ede3;
+  }
+  .rhythm-navigation nav [aria-current="page"] { box-shadow: none; }
+  .rhythm-navigation-utilities {
+    padding-block-start: .875rem;
+    border-block-start: 1px solid #e7ddcd;
+  }
+  .rhythm-workspace-content > main { padding: 0 0 2.5rem; }
+  .rhythm-today { padding-block-start: 0; }
+  .rhythm-today .rhythm-organic-hero {
+    border-radius: 2rem;
+    background-image: radial-gradient(ellipse at 92% 5%,#55715a 0%, transparent 52%),linear-gradient(130deg,#264439,#304c41 72%,#554c39) !important;
+    box-shadow: 0 16px 42px #23463720;
+  }
+  .rhythm-today .rhythm-organic-hero > div.relative {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    align-items: start;
+    gap: 1rem 1.5rem;
+    padding: clamp(1.375rem, 2.75vw, 2.5rem);
+  }
+  .rhythm-today .rhythm-organic-hero > div.relative > .rhythm-today-date {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+    min-inline-size: 0;
+  }
+  .rhythm-today-date > span:last-child { display: none; }
+  .rhythm-today .rhythm-organic-hero > div.relative > .rhythm-today-greeting {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0 0 .25rem;
+    max-inline-size: none;
+  }
+  .rhythm-today .rhythm-organic-hero h1 {
+    font-size: clamp(2.375rem, 3.3vw, 3.625rem);
+    line-height: 1.26;
+    letter-spacing: 0;
+  }
+  .rhythm-today .rhythm-today-greeting p { margin-block-start: .25rem; font-size: 1rem; }
+  .rhythm-today .rhythm-organic-hero [data-testid="daily-heart-note"] {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: stretch;
+    margin: 0;
+    padding: 1.125rem 1.25rem;
+    border-radius: 1.5rem;
+    background: #f6edda;
+    box-shadow: none;
+  }
+  .rhythm-today [data-testid="daily-heart-note"] blockquote { font-size: 1.2rem; margin-block-start: .5rem; }
+  .rhythm-today .rhythm-organic-hero [data-testid="voice-home-mic"] {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: stretch;
+    margin: 0;
+    min-block-size: 9rem;
+    border-radius: 1.5rem;
+    background: #fffaf0;
+    box-shadow: 0 4px 16px #19392d40;
+  }
+  .rhythm-today .rhythm-organic-hero [data-testid="voice-home-mic"]:focus-visible {
+    outline-color: #ffdfac;
+  }
+  .rhythm-today .rhythm-organic-hero [data-testid="voice-home-mic"] > span:first-child {
+    width: 4.25rem;
+    height: 4.25rem;
+  }
+  .rhythm-today .rhythm-organic-hero > div.relative > p,
+  .rhythm-today .rhythm-today-plan,
+  .rhythm-today .rhythm-today-phases { margin-block-start: 0; }
+  .rhythm-today .rhythm-today-phases button { min-block-size: 6rem; }
+  .rhythm-today .rhythm-today-phases button > div:first-child { width: 3.5rem; height: 3.5rem; }
+  .rhythm-today .rhythm-today-phases button > div:last-child { width: 2.75rem; height: 2.75rem; }
+  .rhythm-today [data-testid="late-night-evening-catch-up"] { grid-column: 1 / -1; margin-block-start: 0; }
+}
+
+@media (min-width: 1200px) and (max-height: 520px) {
+  .rhythm-navigation { position: relative; inset-block-start: auto; }
+}

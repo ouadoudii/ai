@@ -1,3 +1,5 @@
+import { regionalExtractionInput, regionalDisplayItem } from '../src/domain/regional-meal-knowledge.js';
+
 export type MealExtraction = {
   mealDetected: boolean;
   mealTitle: string;
@@ -299,10 +301,12 @@ function detectMealCategory(normalized: string): string {
 }
 
 export function extractMealItemsDeterministic(transcript: string): MealExtraction {
-  const normalized = normalize(transcript || '');
-  if (!normalized) return { mealDetected: false, mealTitle: '', mealItems: [], mealCategory: '', mealContext: '' };
+  const original = normalize(transcript || '');
+  if (!original) return { mealDetected: false, mealTitle: '', mealItems: [], mealCategory: '', mealContext: '' };
+  const regional = regionalExtractionInput(transcript);
+  const normalized = normalize(regional.unclaimed);
 
-  let items: string[] = [];
+  let items: string[] = regional.meals.map(regionalDisplayItem);
   for (const rule of FOOD_RULES) {
     const alias = rule.aliases.find((candidate) => includesAlias(normalized, candidate));
     if (!alias || isNegated(normalized, alias)) continue;
@@ -313,6 +317,8 @@ export function extractMealItemsDeterministic(transcript: string): MealExtractio
     const item = [quantity, rule.label, prep, addition].filter(Boolean).join(' ');
     if (item && !items.includes(item)) items.push(item);
   }
+
+  items = [...new Set(items)];
 
   if (items.some((item) => item === 'قهوة بالحليب' || item === 'شاي بالحليب')) {
     items = items.filter((item) => item !== 'حليب');
@@ -325,7 +331,7 @@ export function extractMealItemsDeterministic(transcript: string): MealExtractio
     mealDetected: items.length > 0,
     mealTitle: items.join(' · '),
     mealItems: items,
-    mealCategory: detectMealCategory(normalized),
+    mealCategory: detectMealCategory(original),
     mealContext: items.length ? transcript.slice(0, 500) : '',
   };
 }

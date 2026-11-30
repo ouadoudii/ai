@@ -30,6 +30,7 @@ import { askGeminiCoach } from '../apiClient';
 import { buildCoachFollowUps } from '../utils/coachFollowUps';
 import { useLanguage } from '../i18n';
 import { getLocalDateKey } from '../utils/dateKey';
+import { arabicGeneratedCopy, getMomentCategoryLabel } from '../utils/momentCardCopy';
 import { scopeGuardianEvaluationInputs } from '../utils/guardianDemoIsolation';
 import { getGuardianEvaluationTime } from '../utils/guardianDemoTime';
 import { ARABIC_COACH_SUGGESTIONS, ARABIC_COACH_UNAVAILABLE, getArabicCoachWelcome, getArabicCoachSummary, getArabicCoachFocus, getArabicGoalCopy, formatObservedMealSignals } from '../utils/coachArabicPresentation';
@@ -226,7 +227,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
       id: `user-${Date.now()}`,
       sender: 'user',
       text: query,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      timestamp: new Date().toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit', hour12: false }),
     };
 
     setChatMessages((prev) => [...prev, userMsg]);
@@ -239,7 +240,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
           id: `coach-${Date.now()}`,
           sender: 'coach',
           text: reply,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          timestamp: new Date().toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit', hour12: false }),
           suggestions: buildCoachFollowUps(query, reply, language),
         };
         setChatMessages((prev) => [...prev, coachMsg]);
@@ -251,7 +252,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
           id: `coach-${Date.now()}`,
           sender: 'coach',
           text: fallbackReply,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          timestamp: new Date().toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit', hour12: false }),
           suggestions: buildCoachFollowUps(query, fallbackReply, language),
         };
         setChatMessages((prev) => [...prev, coachMsg]);
@@ -524,6 +525,11 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
         <div className="bg-stone-50 rounded-2xl p-4 max-h-80 overflow-y-auto space-y-3.5 border border-stone-200/60 no-scrollbar">
           {chatMessages.map((msg) => {
             const isCoach = msg.sender === 'coach';
+            const chatText = !isCoach ? msg.text : msg.id === 'msg-1' ? welcomeMessage : arabicGeneratedCopy(msg.text) ?? 'هذه الرسالة السابقة غير متاحة بالعربية.';
+            const suggestions = msg.id === 'msg-1' ? ARABIC_COACH_SUGGESTIONS : (Array.isArray(msg.suggestions) ? msg.suggestions : []).flatMap(suggestion => {
+              const label = arabicGeneratedCopy(suggestion);
+              return label ? [label] : [];
+            });
             return (
               <div
                 key={msg.id}
@@ -536,17 +542,17 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
                       : 'bg-amber-500 text-white shadow-xs'
                   }`}
                 >
-                  <p data-testid={isCoach ? 'coach-chat-coach-message' : 'coach-chat-user-message'} className="whitespace-pre-line">{msg.id === 'msg-1' && isCoach ? welcomeMessage : msg.text}</p>
+                  <p data-testid={isCoach ? 'coach-chat-coach-message' : 'coach-chat-user-message'} dir={isCoach?'rtl':'auto'} className="whitespace-pre-line">{chatText}</p>
                 </div>
 
                 <span className="text-[10px] text-stone-400 px-1">
-                  {msg.timestamp}
+                  {arabicGeneratedCopy(msg.timestamp) ?? (/^[\p{Number}:\s]+$/u.test(msg.timestamp) ? msg.timestamp : null)}
                 </span>
 
                 {/* Suggestions Pills if provided */}
-                {isCoach && (msg.id === 'msg-1' ? ARABIC_COACH_SUGGESTIONS : msg.suggestions ?? []).length > 0 && (
+                {isCoach && suggestions.length > 0 && (
                   <div data-testid={msg.id === 'msg-1' ? undefined : 'cary-contextual-followups'} className="flex flex-wrap gap-1.5 pt-1 max-w-full">
-                    {(msg.id === 'msg-1' ? ARABIC_COACH_SUGGESTIONS : msg.suggestions ?? []).map((sug, i) => (
+                    {suggestions.map((sug, i) => (
                       <button
                         key={i}
                         type="button"
@@ -623,26 +629,29 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {moments.slice(0, 4).map((moment) => {
-            const feedback = moment.coachFeedback;
+            const badge = arabicGeneratedCopy(moment.coachFeedback?.badge);
+            const detail = arabicGeneratedCopy(moment.coachFeedback?.message);
             return (
-              <div
+              <button
+                type="button"
                 key={moment.id}
+                data-testid={`coach-recent-meal-${moment.id}`}
                 onClick={() => onSelectMoment(moment)}
-                className="p-3.5 rounded-2xl bg-stone-50 hover:bg-amber-50/30 border border-stone-200/80 hover:border-amber-300 transition-all cursor-pointer flex gap-3 group"
+                className="text-start p-3.5 rounded-2xl bg-stone-50 hover:bg-amber-50/30 border border-stone-200/80 hover:border-amber-300 transition-all cursor-pointer flex gap-3 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]"
               >
                 <img
                   src={moment.imageUrl}
-                  alt={moment.title}
+                  alt=""
                   className="w-16 h-16 rounded-xl object-cover shrink-0 border border-stone-200"
                 />
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md bg-white border border-stone-200 text-stone-700">
-                      {moment.label}
+                      {getMomentCategoryLabel(moment.category, 'ar')}
                     </span>
-                    {feedback?.badge && (
+                    {badge && (
                       <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
-                        {feedback.badge}
+                        {badge}
                       </span>
                     )}
                   </div>
@@ -652,13 +661,13 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
                   <p data-testid={`coach-recent-signals-${moment.id}`} className="text-[11px] text-stone-600" dir="rtl">
                     {formatObservedMealSignals(moment)}
                   </p>
-                  {feedback?.message && (
+                  {detail && (
                     <p className="text-[11px] text-stone-600 line-clamp-2 leading-relaxed" dir="rtl">
-                      💬 {feedback.message}
+                      💬 {detail}
                     </p>
                   )}
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

@@ -2,9 +2,18 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
+import { arabicGeneratedCopy } from "./utils/momentCardCopy";
 import React from "react";
 import { FoodMoment, ActiveTab, DailyCheckIn, TimeOfDayPhase } from "./types";
 import { Header } from "./components/Header";
+import { LanguageChoice } from "./components/LanguagePicker";
+import { VisualMealDialog } from "./components/VisualMealDialog";
+import { VisualSleepEnergyDiscoveries } from "./components/VisualSleepEnergyDiscoveries";
+import { eligibleGuestSleepEnergyCheckIns, getGuestSleepEnergy } from "./utils/guestSleepEnergy";
+import { VisualCheckInDialog } from "./components/VisualCheckInDialog";
+import { getVisualCheckInSession, saveVisualCheckIn, type VisualCheckInSession } from "./utils/visualCheckIn";
+import { VisualMealToday } from "./components/VisualMealToday";
+import { visualMealImage, visualMealTitle } from "./utils/visualMealCatalog";
 import { MobileBottomNav } from "./components/MobileBottomNav";
 import { AddMomentModal } from "./components/AddMomentModal";
 import { MomentDetailModal } from "./components/MomentDetailModal";
@@ -50,7 +59,15 @@ const STORAGE_KEY = "nimmapp_moments_v1";
 const STORAGE_KEY_CHECKINS = "nimmapp_checkins_v1";
 const SEEDED_CHECKIN_IDS = new Set(["checkin-1", "checkin-2", "checkin-3"]);
 
-export default function App() {
+export default function App({
+  mealFirst = false,
+  openFirstMeal = false,
+  consumeFirstMeal,
+}: {
+  mealFirst?: boolean;
+  openFirstMeal?: boolean;
+  consumeFirstMeal?: () => void;
+} = {}) {
   const { language, t } = useLanguage();
   const [moments, setMoments] = React.useState<FoodMoment[]>(() => {
     try {
@@ -92,7 +109,9 @@ export default function App() {
     }
   }, [checkIns]);
   const localizedMoments = React.useMemo(
-    () => moments.map((moment) => localizeCheckInMoment(moment, language)),
+    () => moments.map((moment) => moment.mealSelection
+      ? { ...moment, title: visualMealTitle(moment, language), imageUrl: visualMealImage(moment) }
+      : localizeCheckInMoment(moment, language)),
     [moments, language],
   );
 
@@ -105,7 +124,18 @@ export default function App() {
   const [isProfileIntroOpen, setIsProfileIntroOpen] = React.useState(false);
   const [profileIntroTranscript, setProfileIntroTranscript] =
     React.useState("");
-  const [isAddModalOpen, setIsAddModalOpen] = React.useState(false);
+  const [isAddModalOpen, setIsAddModalOpen] = React.useState(openFirstMeal && !mealFirst);
+  const [isVisualMealOpen, setIsVisualMealOpen] = React.useState(openFirstMeal && mealFirst);
+  React.useEffect(() => {
+    if (openFirstMeal) consumeFirstMeal?.();
+  }, [openFirstMeal, consumeFirstMeal]);
+  const [visualCheckIn, setVisualCheckIn] = React.useState<(VisualCheckInSession & { energyOnlyAt?: Date }) | null>(null);
+  const pendingGuestFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | null>(null);
+  React.useLayoutEffect(() => {
+    if (!pendingGuestFocus.current) return;
+    document.querySelector<HTMLElement>(`[data-testid="${pendingGuestFocus.current}"]`)?.focus();
+    pendingGuestFocus.current = null;
+  }, [activeTab]);
   const [isCheckInModalOpen, setIsCheckInModalOpen] = React.useState(false);
   const [requestedPhase, setRequestedPhase] =
     React.useState<TimeOfDayPhase | null>(null);
@@ -124,6 +154,7 @@ export default function App() {
     React.useState("");
   const [mealClarificationQuestion, setMealClarificationQuestion] =
     React.useState("");
+  const [isRegionalPortionQuestion, setIsRegionalPortionQuestion] = React.useState(false);
   const [voiceUnderstandingFailed, setVoiceUnderstandingFailed] =
     React.useState(false);
   const [addModalHasBack, setAddModalHasBack] = React.useState(false);
@@ -141,6 +172,7 @@ export default function App() {
     voiceSubmissionSession.current.invalidate();
 
   React.useEffect(() => {
+    if (mealFirst) return;
     trackUx({
       eventName: "app_opened",
       surface: "app",
@@ -212,6 +244,7 @@ export default function App() {
       voiceTranscript = "",
       understandingFailed = false,
       clarificationQuestion = "",
+      regionalPortionQuestion = false,
     ) => {
       invalidateVoiceSubmission();
       mealStartedAt.current = Date.now();
@@ -221,6 +254,7 @@ export default function App() {
       setInitialMealNotes(initialNotes);
       setInitialVoiceTranscript(voiceTranscript);
       setMealClarificationQuestion(clarificationQuestion);
+      setIsRegionalPortionQuestion(regionalPortionQuestion);
       setVoiceUnderstandingFailed(understandingFailed);
       setAddModalHasBack(fromCapture);
       trackUx({
@@ -236,13 +270,19 @@ export default function App() {
   );
   const openCapture = React.useCallback(() => {
     invalidateVoiceSubmission();
+    if (mealFirst) {
+      setEditingMoment(null);
+      setInitialMealCategory(null);
+      setIsVisualMealOpen(true);
+      return;
+    }
     trackUx({
       eventName: "capture_opened",
       surface: "capture_choice",
       language,
     });
     setIsCaptureOpen(true);
-  }, [language]);
+  }, [language, mealFirst]);
   const openVoiceJournal = React.useCallback(
     (source = "today_voice") => {
       invalidateVoiceSubmission();
@@ -282,7 +322,7 @@ export default function App() {
     const persistence = persistMoments(nextMoments);
     if (persistence.ok === false) {
       setMomentPersistenceError(persistence.reason);
-      return;
+      return persistence.reason;
     }
     setMomentPersistenceError(null);
     setMoments(nextMoments);
@@ -290,7 +330,7 @@ export default function App() {
       setCheckIns((prev) =>
         reconcileCheckInFromMomentEdit(prev, editingMoment, editedMoment),
       );
-    if (mealStartedAt.current) {
+    if (!mealFirst && mealStartedAt.current) {
       trackUx({
         eventName: "flow_finished",
         surface: "meal_editor",
@@ -305,6 +345,7 @@ export default function App() {
       mealStartedAt.current = null;
     }
     if (editingMoment) setEditingMoment(null);
+    return true as const;
   };
 
   const handleSaveCheckIn = (
@@ -436,6 +477,7 @@ export default function App() {
     setInitialMealNotes("");
     setInitialVoiceTranscript("");
     setMealClarificationQuestion("");
+    setIsRegionalPortionQuestion(false);
     setVoiceUnderstandingFailed(false);
     setAddModalHasBack(false);
     if (mealStartedAt.current) {
@@ -459,6 +501,7 @@ export default function App() {
     setInitialMealNotes("");
     setInitialVoiceTranscript("");
     setMealClarificationQuestion("");
+    setIsRegionalPortionQuestion(false);
     setVoiceUnderstandingFailed(false);
     setInitialMealCategory(null);
     setAddModalHasBack(false);
@@ -515,11 +558,13 @@ export default function App() {
   const go = (tab: ActiveTab) => {
     invalidateVoiceSubmission();
     setCoachDraft("");
-    setActiveTab(
-      tab === "type_analysis" || tab === "timeline" || tab === "coach"
-        ? tab
-        : "today",
-    );
+    if (mealFirst) {
+      if (tab === "type_analysis" && activeTab !== "type_analysis") pendingGuestFocus.current = "guest-sleep-energy-heading";
+      if (tab === "today" && activeTab === "type_analysis") pendingGuestFocus.current = "today-visual-discoveries";
+      setActiveTab(tab === "timeline" || tab === "type_analysis" ? tab : "today");
+      return;
+    }
+    setActiveTab(tab === "type_analysis" || tab === "timeline" || tab === "coach" ? tab : "today");
   };
   const askCoachFromDiscovery = (observation: string) => {
     invalidateVoiceSubmission();
@@ -530,7 +575,15 @@ export default function App() {
   };
 
   const content =
-    activeTab === "type_analysis" ? (
+    activeTab === "type_analysis" && mealFirst ? (
+      <VisualSleepEnergyDiscoveries checkIns={checkIns} onBack={() => go("today")}
+        onEnergy={() => {
+          const now = new Date();
+          if (getGuestSleepEnergy(checkIns, now).energyAction === "available")
+            setVisualCheckIn({ ...getVisualCheckInSession(now), energyOnlyAt: now });
+        }}
+      />
+    ) : activeTab === "type_analysis" ? (
       <NutritionTypeAnalysisView
         moments={localizedMoments}
         checkIns={checkIns}
@@ -543,6 +596,7 @@ export default function App() {
         moments={localizedMoments}
         onSelectMoment={setSelectedMomentDetail}
         onOpenAddModal={openCapture}
+        selectionOnly={mealFirst}
       />
     ) : activeTab === "coach" ? (
       <FoodCoachView
@@ -555,6 +609,11 @@ export default function App() {
         onNavigateToTypeAnalysis={() => go("type_analysis")}
         prefillQuestion={coachDraft}
       />
+    ) : mealFirst ? (
+      <VisualMealToday moments={localizedMoments} onCapture={openCapture}
+        onJournal={() => go("timeline")} onDiscoveries={() => go("type_analysis")}
+        onCheckIn={() => setVisualCheckIn(getVisualCheckInSession(new Date()))}
+        onSelectMoment={setSelectedMomentDetail} />
     ) : (
       <TodayHomeView
         moments={localizedMoments}
@@ -582,7 +641,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F4EEE4] text-stone-900 pb-28 md:pb-0">
-      <VoiceFirstEntryOverlay
+      {!mealFirst && <VoiceFirstEntryOverlay
         onStart={() => {
           invalidateVoiceSubmission();
           trackUx({
@@ -605,27 +664,37 @@ export default function App() {
           setProfileIntroTranscript("");
           setIsProfileIntroOpen(true);
         }}
-      />
-      <Header
-        activeTab={activeTab}
-        setActiveTab={go}
-        onOpenAddModal={openCapture}
-      />
-      {momentPersistenceError && (
-        <div
-          role="alert"
-          data-testid="moment-persistence-error"
-          className="mx-auto mt-3 max-w-3xl rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950"
-        >
-          {getMomentPersistenceMessage(language, momentPersistenceError)}
+      />}
+      <div className={`md:hidden ${mealFirst ? "relative flex items-center px-4 py-3" : "fixed z-40 top-3 start-3"}`}>
+        <LanguageChoice />
+      </div>
+      <div className="rhythm-workspace">
+        <Header
+          activeTab={activeTab}
+          setActiveTab={go}
+          onOpenAddModal={openCapture}
+          selectionOnly={mealFirst}
+        />
+        <div className="rhythm-workspace-content min-w-0">
+          {momentPersistenceError && (
+            <div
+              role="alert"
+              data-testid="moment-persistence-error"
+              className="mx-auto mt-3 max-w-3xl rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950"
+            >
+              {getMomentPersistenceMessage(language, momentPersistenceError)}
+            </div>
+          )}
+          <main
+            id="rhythm-main"
+            tabIndex={-1}
+            className={`mx-auto ${activeTab === "today" ? "px-0 sm:px-4 lg:px-6 pt-0 sm:pt-5" : "px-3 sm:px-4 lg:px-6 py-4 sm:py-6"} max-w-7xl`}
+          >
+            {content}
+          </main>
         </div>
-      )}
-      <main
-        className={`mx-auto ${activeTab === "today" ? "px-0 sm:px-4 lg:px-6 pt-0 sm:pt-5" : "px-3 sm:px-4 lg:px-6 py-4 sm:py-6"} max-w-7xl`}
-      >
-        {content}
-      </main>
-      {activeTab !== "coach" && (
+      </div>
+      {!mealFirst && activeTab !== "coach" && (
         <button
           type="button"
           data-testid="mobile-coach-nav"
@@ -640,6 +709,7 @@ export default function App() {
         setActiveTab={go}
         onCapture={openCapture}
         favoriteCount={0}
+        selectionOnly={mealFirst}
       />
       <CaptureChoiceModal
         isOpen={isCaptureOpen}
@@ -725,10 +795,11 @@ export default function App() {
                 true,
                 "",
                 items,
-                data.mealContext || "",
+                data.clarificationKind === "regional_portion" ? text : data.mealContext || "",
                 text,
                 false,
-                clarification,
+                language === "ar" ? arabicGeneratedCopy(clarification) ?? "راجع تفاصيل الوجبة وأضف ما ينقصها قبل الحفظ." : clarification,
+                data.clarificationKind === "regional_portion",
               );
             return;
           }
@@ -803,6 +874,7 @@ export default function App() {
         initialNotes={initialMealNotes}
         initialVoiceTranscript={initialVoiceTranscript}
         clarificationQuestion={mealClarificationQuestion}
+        isRegionalPortionQuestion={isRegionalPortionQuestion}
         voiceUnderstandingFailed={voiceUnderstandingFailed}
         completedMealCategories={
           new Set(
@@ -830,21 +902,49 @@ export default function App() {
         phase={requestedPhase}
         targetDate={requestedCheckInDate}
       />
+      {mealFirst && visualCheckIn && (
+        <VisualCheckInDialog session={visualCheckIn} energyOnly={Boolean(visualCheckIn.energyOnlyAt)}
+          checkIns={visualCheckIn.energyOnlyAt ? eligibleGuestSleepEnergyCheckIns(checkIns, visualCheckIn.energyOnlyAt) : checkIns}
+          moments={localizedMoments}
+          onCancel={() => setVisualCheckIn(null)}
+          onSave={delta => {
+            try {
+              const result = saveVisualCheckIn(localStorage, { checkIns, moments }, delta, new Date(),
+                { refreshEnergyClock: Boolean(visualCheckIn.energyOnlyAt) });
+              if (result.ok === false) return result.reason;
+              setCheckIns(result.data.checkIns);
+              setMoments(result.data.moments);
+              return true;
+            } catch {
+              return "storage";
+            }
+          }}
+        />
+      )}
+      {isVisualMealOpen && (
+        <VisualMealDialog initialCategory={initialMealCategory} initialMoment={editingMoment}
+          onSave={handleSaveMoment}
+          onClose={() => { setIsVisualMealOpen(false); setEditingMoment(null); mealStartedAt.current = null; }} />
+      )}
       <MomentDetailModal
         moment={selectedMomentDetail}
+        selectionOnly={mealFirst}
         onClose={() => setSelectedMomentDetail(null)}
-        onEdit={(m) => {
+        onEdit={mealFirst && !selectedMomentDetail?.mealSelection ? undefined : (m) => {
           invalidateVoiceSubmission();
           setSelectedMomentDetail(null);
           setEditingMoment(moments.find((moment) => moment.id === m.id) ?? m);
           mealStartedAt.current = Date.now();
-          trackUx({
+          if (!mealFirst) trackUx({
             eventName: "flow_started",
             surface: "meal_editor",
             language,
             metadata: { source: "edit" },
           });
-          setIsAddModalOpen(true);
+          if (mealFirst || m.mealSelection) {
+            setInitialMealCategory(null);
+            setIsVisualMealOpen(true);
+          } else setIsAddModalOpen(true);
         }}
         onDelete={handleDeleteMoment}
         onToggleFavorite={handleToggleFavorite}

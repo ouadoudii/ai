@@ -22,19 +22,19 @@ test('Arabic editorial home keeps its primary voice action on desktop', async ({
   const voice = hero.getByTestId('voice-home-mic');
   await expect(hero).toBeVisible();
   await expect(voice).toBeVisible();
-  await expect(hero).toHaveCSS('border-top-left-radius', '48px');
-  await expect(voice).toHaveCSS('min-height', '200px');
-  // Assert real grid placement, not merely a two-column template that children span.
-  const gridPlacement = await hero.locator(':scope > div.relative > div').evaluateAll(nodes =>
-    nodes.slice(0, 2).map(node => {
-      const style = getComputedStyle(node);
-      const rect = node.getBoundingClientRect();
-      return { column: style.gridColumnStart, x: rect.x, width: rect.width };
-    })
-  );
-  expect(gridPlacement).toHaveLength(2);
-  expect(gridPlacement.map(item => item.column)).toEqual(['1', '2']);
-  expect(gridPlacement[0].x).not.toBe(gridPlacement[1].x);
+  await expect(hero).toHaveCSS('border-top-left-radius', '32px');
+  const layout = await hero.evaluate(root => {
+    const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect().toJSON();
+    return { greeting: box('h1'), voice: box('[data-testid="voice-home-mic"]'),
+      note: box('[data-testid="daily-heart-note"]'), phases: box('.rhythm-today-phases') };
+  });
+  expect(layout.greeting.right).toBeGreaterThan(layout.voice.left);
+  expect(layout.voice.width).toBeGreaterThan(300);
+  expect(layout.voice.height).toBeGreaterThanOrEqual(144);
+  expect(layout.voice.right).toBeGreaterThan(layout.note.right);
+  expect(Math.abs(layout.voice.top - layout.note.top)).toBeLessThan(2);
+  expect(layout.voice.top).toBeLessThan(350);
+  expect(layout.phases.top).toBeLessThan(900);
   await expect(voice).toHaveAccessibleName(/\S/);
   // Keyboard users must be able to reach and see the main action, not only see it visually.
   // Traverse the real keyboard sequence from the beginning of the document.

@@ -6,7 +6,8 @@ export type MomentCategory =
   | 'dessert'
   | 'coffee'
   | 'drinks'
-  | 'travel';
+  | 'travel'
+  | 'meal';
 
 export interface MomentLabelDefinition {
   key: MomentCategory;
@@ -41,15 +42,22 @@ export interface CoachFeedback {
   habitScore?: number;
 }
 
+/** Identifies what the guest picked, not what a picture analysis guessed. */
+export type MealFullness = 'not-full' | 'comfortably-full' | 'very-full';
+export type MealSelection = { kind: 'catalog'; id: string } | { kind: 'unlisted' } | { kind: 'own-photo' };
+
 export interface FoodMoment {
   id: string;
   title: string;
+  mealSelection?: MealSelection;
+  mealFullness?: MealFullness;
   label: string;
   category: MomentCategory;
   date: string;
   time: string;
   location: string;
-  locationCategory: 'home' | 'restaurant' | 'cafe' | 'travel' | 'takeaway';
+  /** Present only when there is a recorded location category. */
+  locationCategory?: 'home' | 'away' | 'restaurant' | 'cafe' | 'travel' | 'takeaway';
   imageUrl: string;
   rating?: number;
   /** Only an explicitly reported feeling; an unreported mood stays absent. */
@@ -74,6 +82,8 @@ export type TimeOfDayPhase = 'morning' | 'midday' | 'evening';
 export type VoiceExplicitField =
   | 'sleep.durationHours' | 'sleep.quality' | 'sleep.wakeFeeling' | 'sleep.wakeCount' | 'sleep.awakeMinutes'
   | 'wellbeing.energyLevel' | 'wellbeing.mood' | 'wellbeing.stressLevel' | 'wellbeing.waterGlasses';
+
+export type VisualObservationField = 'sleep.durationHours' | 'sleep.wakeFeeling' | 'wellbeing.energyLevel';
 
 export interface DailyCheckIn {
   id: string;
@@ -108,6 +118,8 @@ export interface DailyCheckIn {
   coachSummary?: string;
   /** Fields the latest voice transcript explicitly stated; never inferred defaults. */
   voiceExplicitFields?: VoiceExplicitField[];
+  /** Per-answer timestamps on visual guest check-ins, so a changed answer never retimes another. */
+  visualObservedAt?: Partial<Record<VisualObservationField, number>>;
   createdAt: number;
 }
 

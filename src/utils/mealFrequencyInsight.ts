@@ -1,4 +1,7 @@
-type MealLike={id:string;title?:string;date?:string;time?:string};
+import type { MealSelection } from '../types';
+import { dishIdentity } from './dishIdentity';
+
+type MealLike={id:string;title?:string;date?:string;time?:string;mealSelection?:MealSelection};
 
 export type MealFrequencyInsight={title:string;count:number};
 
@@ -30,7 +33,7 @@ export const deriveMealFrequencyInsight=(moments:MealLike[],referenceDate:string
     const title=moment.title?.trim();
     const day=moment.date?dayNumber(moment.date):null;
     if(!title||day===null||day>referenceDay||referenceDay-day>6)continue;
-    const key=normalizeTitle(title);
+    const key=dishIdentity(moment, normalizeTitle);
     if(!key)continue;
     const stamp=`${moment.date}T${moment.time||'00:00'}`;
     const current=groups.get(key);

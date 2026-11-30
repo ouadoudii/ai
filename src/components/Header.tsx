@@ -9,8 +9,9 @@ import {
 } from "lucide-react";
 import { ActiveTab } from "../types";
 import { useLanguage } from "../i18n";
-import { PersonalDataExportButton } from "./LanguagePicker";
+import { LanguageChoice, PersonalDataExportButton } from "./LanguagePicker";
 interface HeaderProps {
+  selectionOnly?: boolean;
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
   onOpenAddModal: () => void;
@@ -19,16 +20,20 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab,
   setActiveTab,
   onOpenAddModal,
+  selectionOnly,
 }) => {
   const { language, t } = useLanguage();
   const ar = language === "ar";
   return (
-    <header className="hidden md:block sticky top-0 z-30 bg-[#FFFCF6]/95 backdrop-blur-xl border-b border-[#E7DDCD] shadow-[0_8px_30px_rgba(50,61,47,.035)]">
-      <div className="max-w-[1280px] mx-auto px-6 xl:px-10 h-20 flex items-center justify-between gap-6">
+    <header data-testid="rhythm-navigation-shell" className="rhythm-navigation hidden md:block sticky top-0 z-30 bg-[#FFFCF6]/95 backdrop-blur-xl border-b border-[#E7DDCD] shadow-[0_8px_30px_rgba(50,61,47,.035)]">
+      <a className="rhythm-skip-link" href="#rhythm-main">
+        {ar ? "انتقل إلى المحتوى الرئيسي" : "Skip to main content"}
+      </a>
+      <div className="rhythm-navigation-body max-w-[1280px] mx-auto px-2 lg:px-6 xl:px-10 min-h-20 py-1 flex items-center justify-between gap-2 xl:gap-6">
         <button
           type="button"
-            onClick={() => setActiveTab("today")}
-          className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#315F4F] flex shrink-0 items-center gap-3 font-display font-black text-2xl tracking-tight text-[#2D3B31]"
+          onClick={() => setActiveTab("today")}
+          className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#315F4F] rhythm-navigation-brand flex shrink-0 items-center gap-3 font-display font-black text-2xl tracking-tight text-[#2D3B31]"
         >
           <span className="w-11 h-11 rounded-2xl bg-[#315F4F] text-white grid place-items-center shadow-[0_8px_20px_rgba(49,95,79,.18)]">
             <Sprout className="w-4 h-4" />
@@ -43,7 +48,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => setActiveTab("today")}
             aria-current={activeTab === "today" ? "page" : undefined}
-            className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A15E3D] rounded-xl px-4 py-3 text-sm font-bold flex gap-2 items-center transition-colors ${activeTab === "today" ? "bg-[#315F4F] text-white shadow-sm" : "text-[#706F68]"}`}
+            className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A15E3D] rounded-xl px-2 xl:px-4 py-3 text-sm font-bold flex gap-2 items-center transition-colors ${activeTab === "today" ? "bg-[#315F4F] text-white shadow-sm" : "text-[#706F68]"}`}
           >
             <Home className="w-3.5 h-3.5" />
             {t("today")}
@@ -52,7 +57,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => setActiveTab("timeline")}
             aria-current={activeTab === "timeline" ? "page" : undefined}
-            className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A15E3D] rounded-xl px-4 py-3 text-sm font-bold flex gap-2 items-center transition-colors ${activeTab === "timeline" ? "bg-[#315F4F] text-white shadow-sm" : "text-[#706F68]"}`}
+            className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A15E3D] rounded-xl px-2 xl:px-4 py-3 text-sm font-bold flex gap-2 items-center transition-colors ${activeTab === "timeline" ? "bg-[#315F4F] text-white shadow-sm" : "text-[#706F68]"}`}
           >
             <CalendarDays className="w-3.5 h-3.5" />
             {t("entries")}
@@ -61,17 +66,18 @@ export const Header: React.FC<HeaderProps> = ({
             data-testid="desktop-capture-button"
             type="button"
             onClick={onOpenAddModal}
-            className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315F4F] rounded-xl px-4 py-3 text-sm font-bold flex gap-2 items-center transition-colors bg-[#A15E3D] text-white shadow-[0_5px_14px_rgba(161,94,61,.16)] hover:bg-[#87492D]"
+            className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315F4F] rounded-xl px-2 xl:px-4 py-3 text-sm font-bold flex gap-2 items-center transition-colors bg-[#A15E3D] text-white shadow-[0_5px_14px_rgba(161,94,61,.16)] hover:bg-[#87492D]"
           >
             <Plus className="w-3.5 h-3.5" />
             {t("add")}
           </button>
+          {!selectionOnly && <>
           <button
             type="button"
             onClick={() => setActiveTab("coach")}
             aria-current={activeTab === "coach" ? "page" : undefined}
             data-testid="desktop-coach-nav"
-            className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A15E3D] rounded-xl px-4 py-3 text-sm font-bold flex gap-2 items-center transition-colors ${activeTab === "coach" ? "bg-[#315F4F] text-white shadow-sm" : "text-[#706F68]"}`}
+            className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A15E3D] rounded-xl px-2 xl:px-4 py-3 text-sm font-bold flex gap-2 items-center transition-colors ${activeTab === "coach" ? "bg-[#315F4F] text-white shadow-sm" : "text-[#706F68]"}`}
           >
             <MessageSquare className="w-3.5 h-3.5" />
             {t("navCoach")}
@@ -80,13 +86,15 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => setActiveTab("type_analysis")}
             aria-current={activeTab === "type_analysis" ? "page" : undefined}
-            className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A15E3D] rounded-xl px-4 py-3 text-sm font-bold flex gap-2 items-center transition-colors ${activeTab === "type_analysis" ? "bg-[#315F4F] text-white shadow-sm" : "text-[#706F68]"}`}
+            className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A15E3D] rounded-xl px-2 xl:px-4 py-3 text-sm font-bold flex gap-2 items-center transition-colors ${activeTab === "type_analysis" ? "bg-[#315F4F] text-white shadow-sm" : "text-[#706F68]"}`}
           >
             <Activity className="w-3.5 h-3.5" />
             {t("patterns")}
           </button>
+          </>}
         </nav>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="rhythm-navigation-utilities flex shrink-0 flex-wrap items-center gap-2">
+          <LanguageChoice />
           <PersonalDataExportButton
             surface="header"
             compact

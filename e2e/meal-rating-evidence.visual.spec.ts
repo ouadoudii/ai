@@ -32,7 +32,7 @@ async function openTimeline(page: Page, mobile: boolean) {
 }
 
 for (const method of ['text', 'photo'] as const) {
-  test(`#157 ${method} route: no invented stars or mood after Arabic save, detail and reload`, async ({ page }, info) => {
+  test(`#157 ${method} route: no invented stars, mood or location after Arabic save, detail and reload`, async ({ page }, info) => {
     const mobile = info.project.name === 'android-arabic';
     await seed(page);
     await page.goto('/');
@@ -49,18 +49,26 @@ for (const method of ['text', 'photo'] as const) {
     expect(stored[0].title).toBe('كسكس بالخضر و atay');
     expect(Object.hasOwn(stored[0], 'rating')).toBe(false);
     expect(Object.hasOwn(stored[0], 'mood')).toBe(false);
+    expect(stored[0]).not.toHaveProperty('locationCategory');
+    expect(stored[0].location).toBe('');
     const id = stored[0].id as string;
 
     await openTimeline(page, mobile);
+    await expect(page.getByTestId(`timeline-moment-${id}`)).toContainText('غير محدد');
     await page.getByTestId(`timeline-moment-${id}`).click();
+    await expect(page.getByTestId('moment-detail-location')).toHaveText('غير محدد');
     await expect(page.getByTestId('moment-detail-rating')).toHaveText('غير محدد');
     await page.reload();
     await openTimeline(page, mobile);
+    await expect(page.getByTestId(`timeline-moment-${id}`)).toContainText('غير محدد');
     await page.getByTestId(`timeline-moment-${id}`).click();
+    await expect(page.getByTestId('moment-detail-location')).toHaveText('غير محدد');
     await expect(page.getByTestId('moment-detail-rating')).toHaveText('غير محدد');
     stored = await getStored();
     expect(Object.hasOwn(stored[0], 'rating')).toBe(false);
     expect(Object.hasOwn(stored[0], 'mood')).toBe(false);
+    expect(stored[0]).not.toHaveProperty('locationCategory');
+    expect(stored[0].location).toBe('');
   });
 }
 
@@ -79,6 +87,7 @@ test('#157 editing a genuinely rated Arabic meal preserves its 4/5 rating', asyn
   const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key) || '[]'), STORAGE_KEY);
   expect(stored).toHaveLength(1);
   expect(stored[0].rating).toBe(4);
+  expect(stored[0]).toMatchObject({ location: 'البيت', locationCategory: 'home' });
   await page.reload();
   await openTimeline(page, mobile);
   await page.getByTestId('timeline-moment-explicit-rating').click();
@@ -120,10 +129,14 @@ test('#157 actual photo upload and confirmed recognition preserve unknown opinio
   expect(stored.imageUrl).toMatch(/^data:image\/png;base64,/);
   expect(stored).not.toHaveProperty('rating');
   expect(stored).not.toHaveProperty('mood');
+  expect(stored).not.toHaveProperty('locationCategory');
+  expect(stored.location).toBe('');
   await page.reload();
   const persisted = await read();
   expect(persisted).not.toHaveProperty('rating');
   expect(persisted).not.toHaveProperty('mood');
+  expect(persisted).not.toHaveProperty('locationCategory');
+  expect(persisted.location).toBe('');
 });
 
 test('#155 check-in-generated meal has no invented stars, mood or post-meal energy', async ({ page }, info) => {
@@ -176,4 +189,39 @@ test('#155 check-in-generated meal has no invented stars, mood or post-meal ener
   await openTimeline(page, mobile);
   await page.getByTestId(`timeline-moment-${persisted.id}`).click();
   await expect(page.getByTestId('moment-detail-rating')).toHaveText('غير محدد');
+});
+
+test('an explicitly chosen away location survives Arabic capture, edit and reload', async ({ page }, info) => {
+  const mobile = info.project.name === 'android-arabic';
+  await seed(page);
+  await page.goto('/');
+  await page.getByTestId(mobile ? 'primary-capture-button' : 'desktop-capture-button').click();
+  await page.locator('[data-capture-method="text"]').click();
+  const editor = page.getByRole('dialog', { name: 'ماذا أكلت؟' });
+  await editor.getByPlaceholder('ابدأ بالكتابة… مثلاً طاجين').fill('حريرة');
+  await editor.getByRole('button', { name: 'أضف ملاحظة' }).click();
+  const location = editor.getByRole('combobox', { name: 'مكان الوجبة (اختياري)' });
+  await expect(location).toHaveValue('');
+  await location.selectOption('away');
+  await editor.getByRole('button', { name: 'حفظ الوجبة' }).click();
+  await expect(editor).toHaveCount(0);
+
+  const getStored = () => page.evaluate(key => JSON.parse(localStorage.getItem(key) || '[]')[0], STORAGE_KEY);
+  const saved = await getStored();
+  expect(saved).toMatchObject({ location: 'خارج المنزل', locationCategory: 'away' });
+  await openTimeline(page, mobile);
+  await page.getByTestId(`timeline-moment-${saved.id}`).click();
+  await expect(page.getByTestId('moment-detail-location')).toHaveText('خارج المنزل');
+  await page.getByRole('button', { name: 'تعديل' }).click();
+  await editor.getByRole('button', { name: 'أضف ملاحظة' }).click();
+  await editor.getByPlaceholder('معلومة إضافية اختيارية…').fill('ملاحظة اختبار');
+  await editor.getByRole('button', { name: 'حفظ التغييرات' }).click();
+  await expect(editor).toHaveCount(0);
+
+  await page.reload();
+  const persisted = await getStored();
+  expect(persisted).toMatchObject({ id: saved.id, title: 'حريرة', notes: 'ملاحظة اختبار', location: 'خارج المنزل', locationCategory: 'away' });
+  await openTimeline(page, mobile);
+  await page.getByTestId(`timeline-moment-${saved.id}`).click();
+  await expect(page.getByTestId('moment-detail-location')).toHaveText('خارج المنزل');
 });

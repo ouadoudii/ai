@@ -44,7 +44,19 @@ test.describe('Rhythm desktop navigation visual hierarchy', () => {
     expect(nav).not.toBeNull();
     expect(nav!.x).toBeGreaterThanOrEqual(0);
     expect(nav!.x + nav!.width).toBeLessThanOrEqual(1440);
-    await expect(header.locator(':scope > div').first()).toHaveCSS('height', '80px');
+    await expect(header.getByRole('navigation')).toHaveCSS('flex-direction', 'column');
+    const rail = (await header.boundingBox())!;
+    const content = (await page.locator('main').boundingBox())!;
+    expect(rail.width).toBeGreaterThanOrEqual(200);
+    expect(rail.width).toBeLessThanOrEqual(260);
+    expect(rail.x).toBeGreaterThan(content.x + content.width);
+    expect(Math.abs(rail.y - content.y)).toBeLessThan(2);
+    expect(rail.y + rail.height).toBeLessThan(900);
+    const skip = header.getByRole('link', { name: 'انتقل إلى المحتوى الرئيسي' });
+    await page.keyboard.press('Tab');
+    await expect(skip).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('main')).toBeFocused();
   });
 
   test('mobile retains its dedicated navigation without horizontal overflow', async ({ page }) => {

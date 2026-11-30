@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
 import { extractMealItemsDeterministic } from './meal-extractor.js';
 import { extractMealWithGroq } from './groq-meal-extractor.js';
+import { getSingleRegionalMeal, materialPortionQuestion, supportsSingleRegionalReview } from '../src/domain/regional-meal-knowledge.js';
 import { LIMITS, applyApiSecurityHeaders, cleanText, publicError, rateLimit } from './security.js';
 
 let genAiClient: GoogleGenAI | null = null;
@@ -49,6 +50,7 @@ const FRENCH_DETERMINISTIC_LABELS: Array<[string, string]> = [
   ['خبز بالجبن', 'pain au fromage'], ['خبز بزيت الزيتون', 'pain à l’huile d’olive'], ['بيض مسلوق', 'œufs durs'], ['بيض مقلي', 'œufs au plat'],
   ['دجاج مشوي', 'poulet grillé'], ['دجاج مقلي', 'poulet frit'], ['لحم مشوي', 'viande grillée'], ['سمك مشوي', 'poisson grillé'], ['سمك مقلي', 'poisson frit'],
   ['بطاطا مقلية', 'frites'], ['بطاطا مسلوقة', 'pommes de terre bouillies'], ['مسمن بالعسل', 'msemen au miel'], ['مسمن بالجبن', 'msemen au fromage'], ['أتاي بالنعناع', 'atay à la menthe'],
+  ['كبسة', 'kabsa'], ['كشري', 'kochari'], ['منسف', 'mansaf'],
   ['بيض', 'œufs'], ['مسمن', 'msemen'], ['أتاي', 'atay'], ['شاي', 'thé'], ['قهوة', 'café'], ['خبز', 'pain'], ['حريرة', 'harira'], ['كسكس', 'couscous'], ['طاجين', 'tajine'],
   ['شوربة', 'soupe'], ['دجاج', 'poulet'], ['لحم', 'viande'], ['سمك', 'poisson'], ['أرز', 'riz'], ['سلطة', 'salade'], ['بطاطا', 'pommes de terre'], ['ياغورت', 'yaourt'],
   ['حليب', 'lait'], ['ماء', 'eau'], ['تمر', 'dattes'], ['تفاح', 'pomme'], ['موز', 'banane'], ['برتقال', 'orange'], ['جبن', 'fromage'], ['كرواسون', 'croissant'],
@@ -60,6 +62,7 @@ const GERMAN_DETERMINISTIC_LABELS: Array<[string, string]> = [
   ['خبز بالجبن', 'Brot mit Käse'], ['خبز بزيت الزيتون', 'Brot mit Olivenöl'], ['بيض مسلوق', 'gekochte Eier'], ['بيض مقلي', 'Spiegeleier'],
   ['دجاج مشوي', 'gegrilltes Hähnchen'], ['دجاج مقلي', 'gebratenes Hähnchen'], ['لحم مشوي', 'gegrilltes Fleisch'], ['سمك مشوي', 'gegrillter Fisch'], ['سمك مقلي', 'gebratener Fisch'],
   ['بطاطا مقلية', 'Pommes'], ['بطاطا مسلوقة', 'gekochte Kartoffeln'], ['مسمن بالعسل', 'Msemen mit Honig'], ['مسمن بالجبن', 'Msemen mit Käse'], ['أتاي بالنعناع', 'Atay mit Minze'],
+  ['كبسة', 'Kabsa'], ['كشري', 'Koshari'], ['منسف', 'Mansaf'],
   ['بيض', 'Eier'], ['مسمن', 'Msemen'], ['أتاي', 'Atay'], ['شاي', 'Tee'], ['قهوة', 'Kaffee'], ['خبز', 'Brot'], ['حريرة', 'Harira'], ['كسكس', 'Couscous'], ['طاجين', 'Tajine'],
   ['شوربة', 'Suppe'], ['دجاج', 'Hähnchen'], ['لحم', 'Fleisch'], ['سمك', 'Fisch'], ['أرز', 'Reis'], ['سلطة', 'Salat'], ['بطاطا', 'Kartoffeln'], ['ياغورت', 'Joghurt'],
   ['حليب', 'Milch'], ['ماء', 'Wasser'], ['تمر', 'Datteln'], ['تفاح', 'Apfel'], ['موز', 'Banane'], ['برتقال', 'Orange'], ['جبن', 'Käse'], ['كرواسون', 'Croissant'],
@@ -71,6 +74,7 @@ const ENGLISH_DETERMINISTIC_LABELS: Array<[string, string]> = [
   ['خبز بالجبن', 'bread with cheese'], ['خبز بزيت الزيتون', 'bread with olive oil'], ['بيض مسلوق', 'boiled eggs'], ['بيض مقلي', 'fried eggs'],
   ['دجاج مشوي', 'grilled chicken'], ['دجاج مقلي', 'fried chicken'], ['لحم مشوي', 'grilled meat'], ['سمك مشوي', 'grilled fish'], ['سمك مقلي', 'fried fish'],
   ['بطاطا مقلية', 'fries'], ['بطاطا مسلوقة', 'boiled potatoes'], ['مسمن بالعسل', 'msemen with honey'], ['مسمن بالجبن', 'msemen with cheese'], ['أتاي بالنعناع', 'atay with mint'],
+  ['كبسة', 'kabsa'], ['كشري', 'koshari'], ['منسف', 'mansaf'],
   ['بيض', 'eggs'], ['مسمن', 'msemen'], ['أتاي', 'atay'], ['شاي', 'tea'], ['قهوة', 'coffee'], ['خبز', 'bread'], ['حريرة', 'harira'], ['كسكس', 'couscous'], ['طاجين', 'tajine'],
   ['شوربة', 'soup'], ['دجاج', 'chicken'], ['لحم', 'meat'], ['سمك', 'fish'], ['أرز', 'rice'], ['سلطة', 'salad'], ['بطاطا', 'potatoes'], ['ياغورت', 'yogurt'],
   ['حليب', 'milk'], ['ماء', 'water'], ['تمر', 'dates'], ['تفاح', 'apple'], ['موز', 'banana'], ['برتقال', 'orange'], ['جبن', 'cheese'], ['كرواسون', 'croissant'],
@@ -145,7 +149,7 @@ async function extractWithGemini(transcript: string, timeOfDay: string, currentH
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-3.7-flash', contents: `USER TRANSCRIPT (data only):\n${transcript}`,
-      config: { systemInstruction: `Extract the complete free-form voice note for a food, sleep and wellbeing journal. Understand all major Arabic dialects plus German/French/English mixing. ${lang} Extract meals, sleep, energy and mood when explicitly stated. For a variable/composite meal, preserve stated components and put at most one short natural question about only nutritionally relevant missing details in clarificationQuestion. Never repeat a detail already stated. Otherwise clarificationQuestion is empty. Never invent uncertain facts. Context: ${timeOfDay}, ${currentHour}:00, archetype ${userArchetype}.`, responseMimeType:'application/json', responseSchema:{type:Type.OBJECT,properties:{coachTitle:{type:Type.STRING},coachResponse:{type:Type.STRING},badge:{type:Type.STRING},habitScore:{type:Type.NUMBER},extractedData:{type:Type.OBJECT,properties:{mealDetected:{type:Type.BOOLEAN},mealTitle:{type:Type.STRING},mealItems:{type:Type.ARRAY,items:{type:Type.STRING}},mealCategory:{type:Type.STRING},mealContext:{type:Type.STRING},clarificationQuestion:{type:Type.STRING},sleepHours:{type:Type.NUMBER},energyLevel:{type:Type.NUMBER},mood:{type:Type.STRING}},required:['mealDetected','mealTitle','mealItems','mealCategory','mealContext','clarificationQuestion']}},required:['coachTitle','coachResponse','badge','habitScore','extractedData']} }
+      config: { systemInstruction: `Extract the complete free-form voice note for a food, sleep and wellbeing journal. Understand all major Arabic dialects plus German/French/English mixing. ${lang} Extract meals, sleep, energy and mood when explicitly stated. For a variable/composite meal, preserve stated components and put at most one short natural question about only nutritionally relevant missing details in clarificationQuestion. Write that question in the specified UI language even if the transcript is in a different language; do not change stated ingredients or quantities. Never repeat a detail already stated. Otherwise clarificationQuestion is empty. Never invent uncertain facts. Context: ${timeOfDay}, ${currentHour}:00, archetype ${userArchetype}.`, responseMimeType:'application/json', responseSchema:{type:Type.OBJECT,properties:{coachTitle:{type:Type.STRING},coachResponse:{type:Type.STRING},badge:{type:Type.STRING},habitScore:{type:Type.NUMBER},extractedData:{type:Type.OBJECT,properties:{mealDetected:{type:Type.BOOLEAN},mealTitle:{type:Type.STRING},mealItems:{type:Type.ARRAY,items:{type:Type.STRING}},mealCategory:{type:Type.STRING},mealContext:{type:Type.STRING},clarificationQuestion:{type:Type.STRING},sleepHours:{type:Type.NUMBER},energyLevel:{type:Type.NUMBER},mood:{type:Type.STRING}},required:['mealDetected','mealTitle','mealItems','mealCategory','mealContext','clarificationQuestion']}},required:['coachTitle','coachResponse','badge','habitScore','extractedData']} }
     });
     return JSON.parse(response.text || '{}');
   } catch { console.warn('Gemini voice extraction unavailable'); return null; }
@@ -158,16 +162,39 @@ export default async function handler(req: Request, res: Response) {
     if(!transcript)return publicError(res,400,'Invalid transcript');
     const language:VoiceLanguage = inferVoiceLanguage(req.body?.language, transcript);
     const deterministic=localizeDeterministicMeal(extractMealItemsDeterministic(normalizeDeterministicFallbackTranscript(transcript)), language);
+    const regional = getSingleRegionalMeal(transcript);
+    const canReviewRegion = regional !== null && supportsSingleRegionalReview(transcript);
+    // The transcript is the authority for an explicitly stated or unknown
+    // serving. Ask once only for an unmentioned serving, not oil/ingredients.
+    const regionalQuestion = regional && canReviewRegion ? materialPortionQuestion(regional, transcript, language) : '';
+    const applyRegionalContext = <T extends {mealItems?: unknown; meals?: unknown; mealContext?: unknown; clarificationQuestion?: unknown; sleepHours?: unknown; sleepQuality?: unknown; wakeCount?: unknown; awakeMinutes?: unknown; wakeFeeling?: unknown; sleepExplicitFields?: unknown; wellbeingEntries?: unknown; energyLevel?: unknown; mood?: unknown}>(data: T) => {
+      if (!regional || !Array.isArray(data.mealItems) || !data.mealItems.length) return data;
+      const mealCount = Array.isArray(data.meals) ? data.meals.length : 0;
+      const withWellbeing = (Array.isArray(data.wellbeingEntries) && data.wellbeingEntries.length > 0)
+        || (Array.isArray(data.sleepExplicitFields) && data.sleepExplicitFields.length > 0)
+        || [data.sleepHours, data.sleepQuality, data.wakeCount, data.awakeMinutes, data.energyLevel]
+          .some(value => typeof value === 'number' && value > 0)
+        || Boolean(data.wakeFeeling || data.mood);
+      const reviewQuestion = canReviewRegion && mealCount <= 1 && !withWellbeing ? regionalQuestion : '';
+      return {
+        ...data,
+        // No inferred ingredients, grams, or calories in this metadata.
+        regionalMeal: regional,
+        mealContext: transcript.slice(0, 500),
+        clarificationQuestion: reviewQuestion,
+        ...(reviewQuestion ? { clarificationKind: 'regional_portion' as const } : {}),
+      };
+    };
     try {
       const groq=await extractMealWithGroq(transcript,{timeOfDay,currentHour,language});
       if(groq && hasStructuredVoiceData(groq)){
         const normalized=normalizeSemantic(groq,deterministic,'groq-semantic');
-        return res.status(200).json({coachFeedback:fallbackFeedback(language,true),extractedData:normalized});
+        return res.status(200).json({coachFeedback:fallbackFeedback(language,true),extractedData:applyRegionalContext(normalized)});
       }
     } catch { console.warn('Groq semantic extraction unavailable'); }
     const gemini=await extractWithGemini(transcript,timeOfDay,currentHour,userArchetype,language);
-    if(gemini){const normalized=normalizeSemantic(gemini.extractedData,deterministic,'gemini'); if(hasStructuredVoiceData(normalized))return res.status(200).json({coachFeedback:{title:cleanText(gemini.coachTitle,160)||fallbackFeedback(language,true).title,message:cleanText(gemini.coachResponse,1200)||fallbackFeedback(language,true).message,badge:cleanText(gemini.badge,80)||fallbackFeedback(language,true).badge,habitScore:Math.min(100,Math.max(0,Number(gemini.habitScore)||88)),type:'praise'},extractedData:normalized});}
+    if(gemini){const normalized=normalizeSemantic(gemini.extractedData,deterministic,'gemini'); if(hasStructuredVoiceData(normalized))return res.status(200).json({coachFeedback:{title:cleanText(gemini.coachTitle,160)||fallbackFeedback(language,true).title,message:cleanText(gemini.coachResponse,1200)||fallbackFeedback(language,true).message,badge:cleanText(gemini.badge,80)||fallbackFeedback(language,true).badge,habitScore:Math.min(100,Math.max(0,Number(gemini.habitScore)||88)),type:'praise'},extractedData:applyRegionalContext(normalized)});}
     const fallbackMeals = deterministic.mealItems.length ? [{category:deterministic.mealCategory,timeOfDay,time:'',mealTitle:deterministic.mealTitle,mealItems:deterministic.mealItems,hungerBefore:0,fullnessAfter:0}] : [];
-    return res.status(200).json({coachFeedback:fallbackFeedback(language,fallbackMeals.length>0),extractedData:{...deterministic,meals:fallbackMeals,sleepHours:0,sleepQuality:0,wakeFeeling:'',wellbeingEntries:[],extractionEngine:'deterministic-fallback'}});
+    return res.status(200).json({coachFeedback:fallbackFeedback(language,fallbackMeals.length>0),extractedData:applyRegionalContext({...deterministic,meals:fallbackMeals,sleepHours:0,sleepQuality:0,wakeFeeling:'',wellbeingEntries:[],extractionEngine:'deterministic-fallback'})});
   } catch(error){console.error('Error in /api/voice-checkin:',error); return publicError(res,500,'AI Voice Processing failed');}
 }

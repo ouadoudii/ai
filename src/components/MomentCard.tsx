@@ -1,11 +1,12 @@
+import { displayMealLocation } from '../utils/mealLocation';
 import React from 'react';
 import { useLanguage } from '../i18n';
 import { hasExplicitMealRating } from '../utils/mealRating';
-import { momentCardCopy, momentCardDate, momentCategoryLabels, momentMoodLabels } from '../utils/momentCardCopy';
+import { arabicGeneratedCopy, getMomentCategoryLabel, momentCardCopy, momentCardDate, momentMoodLabels } from '../utils/momentCardCopy';
 import { 
   FoodMoment 
 } from '../types';
-import { MOMENT_LABELS, MOODS } from '../data/momentsData';
+import { MOODS } from '../data/momentsData';
 import { 
   MapPin, 
   Clock, 
@@ -37,7 +38,10 @@ export const MomentCard: React.FC<MomentCardProps> = ({
   const [showMenu, setShowMenu] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement>(null);
 
-  const categoryDef = MOMENT_LABELS[moment.category] || MOMENT_LABELS.lunch;
+  const generated = moment.coachFeedback;
+  const feedbackTitle = language === 'ar' ? arabicGeneratedCopy(generated?.title) : generated?.title;
+  const feedbackBadge = language === 'ar' ? arabicGeneratedCopy(generated?.badge) : generated?.badge;
+  const feedbackMessage = language === 'ar' ? arabicGeneratedCopy(generated?.message) : generated?.message;
   const moodDef = moment.mood ? MOODS[moment.mood] : undefined;
   const moodLabel = moment.mood ? momentMoodLabels[language][moment.mood] || moodDef?.label : undefined;
 
@@ -82,7 +86,7 @@ export const MomentCard: React.FC<MomentCardProps> = ({
           {/* Top Floating Badge: Category */}
           <div className="absolute top-3 left-3 flex items-center gap-1.5">
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/95 text-stone-800 shadow-xs backdrop-blur-xs">
-              {moment.label || momentCategoryLabels[language][moment.category] || categoryDef.label}
+              {getMomentCategoryLabel(moment.category, language)}
             </span>
           </div>
 
@@ -109,7 +113,7 @@ export const MomentCard: React.FC<MomentCardProps> = ({
             <div className="flex items-center gap-1.5 text-stone-100 font-medium drop-shadow-xs truncate pr-2">
               <span>{dateFormatted}</span>
               <span>•</span>
-              <span className="truncate">{moment.location || copy.home}</span>
+              <span className="truncate">{displayMealLocation(moment.location,language)}</span>
             </div>
 
             {/* Mood Emoji Badge */}
@@ -160,7 +164,7 @@ export const MomentCard: React.FC<MomentCardProps> = ({
           </h3>
 
           {/* Coach Feedback Box */}
-          {moment.coachFeedback ? (
+          {feedbackMessage ? (
             <div 
               onClick={() => onSelect(moment)}
               className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/60 text-xs cursor-pointer hover:bg-amber-100/60 transition-colors space-y-0.5"
@@ -168,14 +172,14 @@ export const MomentCard: React.FC<MomentCardProps> = ({
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-amber-900 flex items-center gap-1 text-[11px]">
                   <span>💡</span>
-                  <span>{moment.coachFeedback.title}</span>
+                  <span>{feedbackTitle}</span>
                 </span>
                 <span className="text-[10px] font-medium text-amber-800 bg-white/80 px-1.5 py-0.2 rounded-md">
-                  {moment.coachFeedback.badge}
+                  {feedbackBadge}
                 </span>
               </div>
               <p className="text-[11px] text-stone-600 line-clamp-2 leading-relaxed">
-                {moment.coachFeedback.message}
+                {feedbackMessage}
               </p>
             </div>
           ) : moment.notes ? (

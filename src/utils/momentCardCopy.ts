@@ -19,6 +19,26 @@ export const momentCategoryLabels: Record<AppLanguage,Record<string,string>> = {
  fr:{breakfast:'Petit-déjeuner',lunch:'Déjeuner',dinner:'Dîner',snack:'En-cas',coffee:'Café et gâteau',dessert:'Dessert',drinks:'Boissons et bar',travel:'Voyage culinaire'},
  ar:{breakfast:'فطور',lunch:'غداء',dinner:'عشاء',snack:'وجبة خفيفة',coffee:'قهوة وحلوى',dessert:'حلوى',drinks:'مشروبات',travel:'رحلة طعام'}
 };
+const uncategorizedLabel: Record<AppLanguage, string> = {
+  ar: 'وجبة', de: 'Mahlzeit', fr: 'Repas', en: 'Meal',
+};
+
+// A category label is UI, not user-authored text. Never render old stored labels
+// or enum values on the Arabic surface, and do not change the underlying record.
+export function getMomentCategoryLabel(category: string, language: AppLanguage): string {
+  const labels = momentCategoryLabels[language];
+  return Object.hasOwn(labels, category) ? labels[category] : uncategorizedLabel[language];
+}
+
+// Feedback is generated product text, unlike meal titles, notes and tags.
+// Keep Arabic-led feedback that includes a Latin dish name; replace older
+// non-Arabic product messages with the observed information shown beside it.
+export function arabicGeneratedCopy(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const firstLetter = value.match(/\p{Letter}/u)?.[0];
+  return firstLetter && /\p{Script=Arabic}/u.test(firstLetter) ? value : undefined;
+}
+
 export const momentMoodLabels: Record<AppLanguage,Record<string,string>> = {
  de:{energized:'Energiegeladen',satisfied:'Satt & Zufrieden',light:'Leicht & Bekömmlich',indulgent:'Genuss pur',comfort:'Wohlfühl-Essen',joyful:'Feierlich / Gesellig'},
  en:{energized:'Energized',satisfied:'Satisfied',light:'Light',indulgent:'Indulgent',comfort:'Comfort food',joyful:'Joyful'},
