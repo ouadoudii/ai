@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
     "security": "npm audit --audit-level=moderate",
-    "quality:arab-users": "vitest run src/arabUserScenarios.test.tsx src/uxUserJourney.test.tsx src/targetedCheckInPhase.test.tsx src/arabicUserJourney.test.tsx src/arabicFoodNames.test.ts",
+    "quality:arab-users": "vitest run tests/unit/arabUserScenarios.test.tsx tests/unit/uxUserJourney.test.tsx tests/unit/targetedCheckInPhase.test.tsx tests/unit/arabicUserJourney.test.tsx tests/unit/arabicFoodNames.test.ts",
     "quality:deploy": "npm run typecheck && npm run lint && npm run quality:arab-users && npm test",
     "test:e2e": "playwright test e2e",
     "test:visual": "npm run test:e2e",
