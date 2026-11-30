@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
-import { extractMealItemsDeterministic } from './meal-extractor.js';
+import { extractMealItemsDeterministic, withoutPlannedMeals } from './meal-extractor.js';
 import { extractMealWithGroq } from './groq-meal-extractor.js';
 import { getSingleRegionalMeal, materialPortionQuestion, supportsSingleRegionalReview } from '../src/domain/regional-meal-knowledge.js';
 import { LIMITS, applyApiSecurityHeaders, cleanText, publicError, rateLimit } from './security.js';
@@ -162,20 +162,19 @@ export default async function handler(req: Request, res: Response) {
     if(!transcript)return publicError(res,400,'Invalid transcript');
     const language:VoiceLanguage = inferVoiceLanguage(req.body?.language, transcript);
     const deterministic=localizeDeterministicMeal(extractMealItemsDeterministic(normalizeDeterministicFallbackTranscript(transcript)), language);
-    const regional = getSingleRegionalMeal(transcript);
-    const canReviewRegion = regional !== null && supportsSingleRegionalReview(transcript);
-    // The transcript is the authority for an explicitly stated or unknown
-    // serving. Ask once only for an unmentioned serving, not oil/ingredients.
-    const regionalQuestion = regional && canReviewRegion ? materialPortionQuestion(regional, transcript, language) : '';
-    const applyRegionalContext = <T extends {mealItems?: unknown; meals?: unknown; mealContext?: unknown; clarificationQuestion?: unknown; sleepHours?: unknown; sleepQuality?: unknown; wakeCount?: unknown; awakeMinutes?: unknown; wakeFeeling?: unknown; sleepExplicitFields?: unknown; wellbeingEntries?: unknown; energyLevel?: unknown; mood?: unknown}>(data: T) => {
-      if (!regional || !Array.isArray(data.mealItems) || !data.mealItems.length) return data;
+    if (deterministic.mealDetected) deterministic.mealContext = transcript.slice(0, 500);
+    const applyRegionalContext = <T extends {mealItems?: unknown; meals?: unknown; mealContext?: unknown; clarificationQuestion?: unknown; sleepHours?: unknown; sleepQuality?: unknown; wakeCount?: unknown; awakeMinutes?: unknown; wakeFeeling?: unknown; sleepExplicitFields?: unknown; wellbeingEntries?: unknown; energyLevel?: unknown; mood?: unknown}>(data: T, regionalTranscript = transcript) => {
+      if (!Array.isArray(data.mealItems) || !data.mealItems.length) return data;
+      const regional = getSingleRegionalMeal(regionalTranscript);
+      if (!regional) return data;
       const mealCount = Array.isArray(data.meals) ? data.meals.length : 0;
       const withWellbeing = (Array.isArray(data.wellbeingEntries) && data.wellbeingEntries.length > 0)
         || (Array.isArray(data.sleepExplicitFields) && data.sleepExplicitFields.length > 0)
         || [data.sleepHours, data.sleepQuality, data.wakeCount, data.awakeMinutes, data.energyLevel]
           .some(value => typeof value === 'number' && value > 0)
         || Boolean(data.wakeFeeling || data.mood);
-      const reviewQuestion = canReviewRegion && mealCount <= 1 && !withWellbeing ? regionalQuestion : '';
+      const reviewQuestion = mealCount <= 1 && !withWellbeing && supportsSingleRegionalReview(regionalTranscript)
+        ? materialPortionQuestion(regional, regionalTranscript, language) : '';
       return {
         ...data,
         // No inferred ingredients, grams, or calories in this metadata.
@@ -195,6 +194,6 @@ export default async function handler(req: Request, res: Response) {
     const gemini=await extractWithGemini(transcript,timeOfDay,currentHour,userArchetype,language);
     if(gemini){const normalized=normalizeSemantic(gemini.extractedData,deterministic,'gemini'); if(hasStructuredVoiceData(normalized))return res.status(200).json({coachFeedback:{title:cleanText(gemini.coachTitle,160)||fallbackFeedback(language,true).title,message:cleanText(gemini.coachResponse,1200)||fallbackFeedback(language,true).message,badge:cleanText(gemini.badge,80)||fallbackFeedback(language,true).badge,habitScore:Math.min(100,Math.max(0,Number(gemini.habitScore)||88)),type:'praise'},extractedData:applyRegionalContext(normalized)});}
     const fallbackMeals = deterministic.mealItems.length ? [{category:deterministic.mealCategory,timeOfDay,time:'',mealTitle:deterministic.mealTitle,mealItems:deterministic.mealItems,hungerBefore:0,fullnessAfter:0}] : [];
-    return res.status(200).json({coachFeedback:fallbackFeedback(language,fallbackMeals.length>0),extractedData:applyRegionalContext({...deterministic,meals:fallbackMeals,sleepHours:0,sleepQuality:0,wakeFeeling:'',wellbeingEntries:[],extractionEngine:'deterministic-fallback'})});
+    return res.status(200).json({coachFeedback:fallbackFeedback(language,fallbackMeals.length>0),extractedData:applyRegionalContext({...deterministic,meals:fallbackMeals,sleepHours:0,sleepQuality:0,wakeFeeling:'',wellbeingEntries:[],extractionEngine:'deterministic-fallback'}, withoutPlannedMeals(transcript))});
   } catch(error){console.error('Error in /api/voice-checkin:',error); return publicError(res,500,'AI Voice Processing failed');}
 }

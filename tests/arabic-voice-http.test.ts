@@ -3,6 +3,7 @@ import express from 'express';
 import { createServer, type Server } from 'node:http';
 import { once } from 'node:events';
 import voiceCheckin from '../api/voice-checkin';
+import { mealIntentCases } from './support/meal-intent-cases';
 
 describe('Arabic voice check-in over real HTTP without AI credentials', () => {
   let server: Server;
@@ -44,6 +45,25 @@ describe('Arabic voice check-in over real HTTP without AI credentials', () => {
     expect(result.extractedData).toMatchObject({ mealDetected: true, extractionEngine: 'deterministic-fallback', mealContext: transcript });
     expect(result.extractedData.mealItems).toEqual(expect.arrayContaining(['كسكس', 'أتاي']));
     expect(result.coachFeedback.message).toMatch(/[\u0600-\u06ff]/);
+  });
+
+  it.each(mealIntentCases)('returns grounded meal data for $name', async ({ transcript, items, category }) => {
+    const response = await fetch(`${baseURL}/api/voice-checkin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transcript, language: 'ar' }),
+    });
+    expect(response.status).toBe(200);
+    const { extractedData } = await response.json();
+    expect(extractedData).toMatchObject({
+      extractionEngine: 'deterministic-fallback',
+      mealDetected: items.length > 0,
+      mealItems: items,
+      mealContext: items.length ? transcript : '',
+    });
+    expect(extractedData.meals).toHaveLength(items.length ? 1 : 0);
+    if (category) expect(extractedData.meals[0]).toMatchObject({ category, mealItems: items });
+    expect(extractedData).not.toHaveProperty('regionalMeal');
   });
 
   it('rejects an empty transcript at the HTTP boundary', async () => {

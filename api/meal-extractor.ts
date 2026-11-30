@@ -95,7 +95,7 @@ const QUANTITY_CONNECTORS = [
 
 const NEGATIONS = [
   'ما كليتش','ماكلتش','ما اكلتش','ما أكلتش','ما كلتش','ما شربتش','مش كلت','مش أكلت','مش اكلت','مش شربت',
-  'لم آكل','لم اكل','لم أشرب','لم اشرب','ما أكلت','ما اكلت','ما شربت','مو آكل','مو اكل','مو شارب',
+  'لم آكل','لم اكل','لم أشرب','لم اشرب','لم أذق','لم أتناول','ما أكلت','ما اكلت','ما شربت','ما تريقت','ما ترويقت','مو آكل','مو اكل','مو شارب',
   "didn't eat","did not eat","didn't drink","did not drink",'not eating','not drinking',
   "je n'ai pas mangé","je n ai pas mange","je n'ai pas bu","je n ai pas bu",'pas mangé','pas mange','pas bu'
 ];
@@ -103,7 +103,7 @@ const NEGATIONS = [
 const NEGATIVE_DETERMINERS = ['kein','keine','keinen','keinem','keiner','keines'];
 
 const DIRECT_NEGATION_PREFIXES = [
-  'بدون','بلا','من غير',
+  'بدون','بلا','من غير','من دون','لا',
   'no','without',
   'sans','pas de','pas du','pas des',
   'ohne'
@@ -117,7 +117,7 @@ const NEGATION_SCOPE_RESETS = [
 ];
 
 const POSITIVE_CONSUMPTION_VERBS = [
-  'كليت','كلت','اكلت','أكلت','شربت','خديت','خدت','فطرت','تغديت','تعشيت',
+  'كليت','كلت','اكلت','أكلت','شربت','خديت','خدت','فطرت','تريقت','تغديت','اتغديت','تعشيت','تناولت',
   'ate','drank','had','mange','mangé','bu'
 ];
 
@@ -140,26 +140,60 @@ function tokenMatches(word: string, needle: string): boolean {
   return withoutArticle === needleWithoutArticle;
 }
 
-function findAliasIndex(normalized: string, alias: string): number {
-  const words = normalized.split(' ');
+const CLAUSE_SEPARATOR = /([؛;!?؟\n]|(?<!\p{Nd})\.|\.(?!\p{Nd}))/u;
+const PLANNED_MEAL_CUES = [
+  /^و?(?:غادي|ناوي|ناويه|سوف|راح|رح|ودي|بدي|بغيت|ابغي|(?:بكره|بكرا|غدا) ممكن) (?:[نا]اكل|[نا]شرب|[نا]تناول|[نا]فطر|[نا]تغدي|[نا]تعشي|[نا]وجد|[نا]طيب|[نا]جرب|[نا]طلب)(?: |$)/u,
+  /^و?س(?:اكل|اشرب|اتناول|اتغدي|اتعشي)(?: |$)/u,
+  /^(?:will|going to) (?:eat|drink|have|cook|order)(?: |$)/u,
+  /^(?:ghadi|ghdda) (?:nakol|nakoul|nchreb|nechreb|njreb)(?: |$)/u,
+  /^je vais (?:manger|boire|commander)(?: |$)/u,
+];
+const MEAL_TIME_PREFIX = /^(?:و?(?:(?:ف|في)?(?:ال)?(?:فطور|غدا|غداء|عشا|عشاء)|بكره|بكرا|اليوم|دابا)|tomorrow|today|breakfast|lunch|dinner)$/u;
+const NON_AFFIRMATIVE_PREFIX = new Set(['ما', 'لم', 'مش', 'مو', 'لا', 'ولا', 'اذا', 'لو', 'not']);
+
+function isConsumptionVerb(word: string): boolean {
+  return POSITIVE_CONSUMPTION_VERBS.some(verb => tokenMatches(word, normalize(verb)));
+}
+
+function withMealTimePrefix(words: string[], index: number): number {
+  while (index > 0 && MEAL_TIME_PREFIX.test(words[index - 1])) index--;
+  return index;
+}
+
+// Slice the original text so retained clauses keep their formatting and amounts.
+export function withoutPlannedMeals(transcript: string): string {
+  return transcript.split(CLAUSE_SEPARATOR).map(clause => {
+    const tokens = [...clause.matchAll(/[\p{L}\p{M}\p{N}]+/gu)];
+    const words = tokens.map(token => normalize(token[0]));
+    let kept = '';
+    let cursor = 0;
+    let planning = false;
+
+    for (const [index, word] of words.entries()) {
+      const nextWords = words.slice(index, index + 4).join(' ');
+      if (!planning && PLANNED_MEAL_CUES.some(cue => cue.test(nextWords))) {
+        kept += clause.slice(cursor, tokens[withMealTimePrefix(words, index)].index);
+        planning = true;
+      } else if (planning && !NON_AFFIRMATIVE_PREFIX.has(words[index - 1]) && isConsumptionVerb(word)) {
+        cursor = tokens[withMealTimePrefix(words, index)].index;
+        kept += '، ';
+        planning = false;
+      }
+    }
+    return planning ? kept : kept + clause.slice(cursor);
+  }).join('');
+}
+
+function findAliasIndex(words: string[], alias: string, start = 0): number {
   const aliasWords = normalize(alias).split(' ');
-  if (aliasWords.length === 1) return words.findIndex((word) => tokenMatches(word, aliasWords[0]));
-  for (let i = 0; i <= words.length - aliasWords.length; i += 1) {
+  for (let i = start; i <= words.length - aliasWords.length; i += 1) {
     if (aliasWords.every((part, offset) => offset === 0 ? tokenMatches(words[i + offset], part) : words[i + offset] === part)) return i;
   }
   return -1;
 }
 
 function includesAlias(normalized: string, alias: string): boolean {
-  return findAliasIndex(normalized, alias) >= 0;
-}
-
-function contextAround(normalized: string, alias: string, radius = 5): string {
-  const words = normalized.split(' ');
-  const index = findAliasIndex(normalized, alias);
-  if (index < 0) return normalized;
-  const width = normalize(alias).split(' ').length;
-  return words.slice(Math.max(0, index - radius), Math.min(words.length, index + width + radius)).join(' ');
+  return findAliasIndex(normalized.split(' '), alias) >= 0;
 }
 
 function lastSequenceIndex(words: string[], phrase: string): number {
@@ -179,13 +213,26 @@ function hasDirectNegationPrefix(words: string[], index: number): boolean {
   });
 }
 
-function isNegated(normalized: string, alias: string): boolean {
-  const words = normalized.split(' ');
-  const index = findAliasIndex(normalized, alias);
-  if (index < 0) return false;
+function isCoordinatedDenial(words: string[], index: number): boolean {
+  const previousWord = words[index - 1];
+  const coordinated = previousWord === 'ولا' || previousWord === 'و' || previousWord === 'او'
+    || words[index].startsWith('و');
+  if (!coordinated) return false;
 
+  const clauseStart = words.lastIndexOf(';', index - 1) + 1;
+  if (index === clauseStart + 1 && previousWord === 'ولا') return true;
+  const denial = words.lastIndexOf('لا', index - 1);
+  if (denial < clauseStart) return false;
+  const between = words.slice(denial + 1, index);
+  return !between.some(isConsumptionVerb)
+    && !NEGATION_SCOPE_RESETS.some(reset => lastSequenceIndex(between, reset) >= 0);
+}
+
+function isNegated(words: string[], index: number): boolean {
+  if (index === 0) return false;
   const previousWord = index > 0 ? words[index - 1] : '';
-  if (NEGATIVE_DETERMINERS.includes(previousWord) || hasDirectNegationPrefix(words, index)) return true;
+  if (NEGATIVE_DETERMINERS.includes(previousWord) || hasDirectNegationPrefix(words, index)
+    || isCoordinatedDenial(words, index)) return true;
 
   const before = words.slice(0, index);
   let lastNegationStart = -1;
@@ -207,14 +254,31 @@ function isNegated(normalized: string, alias: string): boolean {
 
   let lastPositiveVerb = -1;
   for (let i = lastNegationEnd + 1; i < before.length; i += 1) {
-    if (POSITIVE_CONSUMPTION_VERBS.some((verb) => tokenMatches(before[i], normalize(verb)))) lastPositiveVerb = i;
+    if (isConsumptionVerb(before[i])) lastPositiveVerb = i;
   }
   return lastPositiveVerb < 0;
 }
 
-function quantityFor(normalized: string, alias: string, rule: FoodRule): string | null {
-  const words = normalized.split(' ');
-  const index = findAliasIndex(normalized, alias);
+function firstConsumedMention(words: string[], inflectedWords: string[], aliases: string[]) {
+  for (const alias of aliases) {
+    const first = findAliasIndex(words, alias);
+    let index = first;
+    while (index >= 0) {
+      if (!isNegated(words, index)) return { alias, index };
+      index = findAliasIndex(words, alias, index + 1);
+    }
+
+    // A later denial can name a food that was consumed earlier with a
+    // written accusative suffix, for example "أرزاً ... لا الأرز".
+    if (first >= 0 && words !== inflectedWords) {
+      const earlier = findAliasIndex(inflectedWords, alias);
+      if (earlier >= 0 && earlier < first && !isNegated(words, earlier)) return { alias, index: earlier };
+    }
+  }
+  return null;
+}
+
+function quantityFor(words: string[], index: number, rule: FoodRule): string | null {
   if (index <= 0) return null;
 
   const isQuantity = (value: string) => QUANTITIES.some((q) => normalize(q) === value);
@@ -300,20 +364,29 @@ function detectMealCategory(normalized: string): string {
   return detectMealCategoryFromClock(normalized);
 }
 
+function extractionWords(text: string): string[] {
+  return text.split(CLAUSE_SEPARATOR).flatMap((clause, index) =>
+    index % 2 ? [';'] : normalize(clause).split(' ').filter(Boolean));
+}
+
 export function extractMealItemsDeterministic(transcript: string): MealExtraction {
-  const original = normalize(transcript || '');
-  if (!original) return { mealDetected: false, mealTitle: '', mealItems: [], mealCategory: '', mealContext: '' };
-  const regional = regionalExtractionInput(transcript);
-  const normalized = normalize(regional.unclaimed);
+  const captureText = withoutPlannedMeals(transcript || '');
+  const regional = regionalExtractionInput(captureText);
+  const words = extractionWords(regional.unclaimed);
+  const withoutAccusativeSuffix = regional.unclaimed
+    .replace(/([\p{Script=Arabic}])(?:\u064bا|ا\u064b)(?![\p{L}\p{M}])/gu, '$1');
+  const inflectedWords = withoutAccusativeSuffix === regional.unclaimed ? words : extractionWords(withoutAccusativeSuffix);
 
   let items: string[] = regional.meals.map(regionalDisplayItem);
   for (const rule of FOOD_RULES) {
-    const alias = rule.aliases.find((candidate) => includesAlias(normalized, candidate));
-    if (!alias || isNegated(normalized, alias)) continue;
-    const context = contextAround(normalized, alias);
+    const mention = firstConsumedMention(words, inflectedWords, rule.aliases);
+    if (!mention) continue;
+    const { alias, index } = mention;
+    const width = normalize(alias).split(' ').length;
+    const context = words.slice(Math.max(0, index - 5), index + width + 5).join(' ');
     const prep = rule.preps?.find((p) => p.aliases.some((a) => includesAlias(context, a)))?.label;
     const addition = rule.additions?.find((p) => p.aliases.some((a) => includesAlias(context, a)))?.label;
-    const quantity = quantityFor(normalized, alias, rule);
+    const quantity = quantityFor(words, index, rule);
     const item = [quantity, rule.label, prep, addition].filter(Boolean).join(' ');
     if (item && !items.includes(item)) items.push(item);
   }
@@ -331,7 +404,7 @@ export function extractMealItemsDeterministic(transcript: string): MealExtractio
     mealDetected: items.length > 0,
     mealTitle: items.join(' · '),
     mealItems: items,
-    mealCategory: detectMealCategory(original),
+    mealCategory: detectMealCategory(normalize(captureText)),
     mealContext: items.length ? transcript.slice(0, 500) : '',
   };
 }
