@@ -1,0 +1,25 @@
+name: Rhythm CPU pilot preflight (no model)
+on:
+  push:
+    branches:
+      - experiment/github-only-pilot-20261201
+    paths:
+      - .github/workflows/rhythm-cpu-pilot.yml
+permissions:
+  contents: read
+concurrency:
+  group: rhythm-cpu-model-pilot
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.repository == 'ouadoudii/ai' && github.ref == 'refs/heads/experiment/github-only-pilot-20261201' && github.event.created == true && github.event.deleted == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Test fixture guard with known proposals, not inference
+        shell: bash
+        run: bash scripts/github-only-pilot/preflight.sh
