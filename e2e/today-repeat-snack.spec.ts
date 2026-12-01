@@ -16,6 +16,8 @@ test('Today saves a second snack without replacing the first in the journal', as
   }
 
   await saveSnack(/أضف وجبة خفيفة إذا/, 'تفاح');
+  await expect(page.getByRole('button', { name: /أضف وجبة خفيفة أخرى/ })).toBeVisible();
+  await page.reload();
   await saveSnack(/أضف وجبة خفيفة أخرى/, 'موز');
   await expect(page.getByRole('button', { name: /أضف وجبة خفيفة أخرى/ })).toBeVisible();
   await page.reload();
