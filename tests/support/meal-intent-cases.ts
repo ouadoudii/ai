@@ -20,5 +20,10 @@ export const mealIntentCases = [
   { name: 'planned bread followed inline by a consumed dinner', transcript: 'فالغدا غادي ناكل خبز وتعشيت جوج بيض.', items: ['جوج بيض'], category: 'dinner' },
   { name: 'coordinated denial followed by the same food actually eaten', transcript: 'لا خبز وبيض؛ فالغدا كليت جوج خبز.', items: ['جوج خبز'], category: 'lunch' },
   { name: 'earlier consumed rice followed by a separate dinner denial', transcript: transcriptFor('msa-078'), items: ['أرز', 'جبن'], category: 'lunch' },
+  { name: 'denial in a previous sentence does not suppress a listed lunch', transcript: 'لم أتناول خبزاً. الغداء أرز وجبن', items: ['أرز', 'جبن'], category: 'lunch' },
+  { name: 'denied preparation cannot label eggs consumed in a separate clause', transcript: 'لا بيض مقلي؛ فالفطور أكلت بيض.', items: ['بيض'], category: 'breakfast' },
+  { name: 'keeps first-word food preparation before a later clause', transcript: 'بيض مسلوق؛ لا خبز في الفطور.', items: ['بيض مسلوق'], category: 'breakfast' },
+  { name: 'a separate clause does not transfer quantity or an addition', transcript: 'جوج. العشاء خبز؛ بلا زيت الزيتون؛ بلا جبن.', items: ['خبز'], category: 'dinner' },
+  { name: 'a pause preserves a correction within one meal clause', transcript: 'فالفطور بيضة مقلية... مسلوقة أقصد.', items: ['بيض مسلوق'], category: 'breakfast' },
   { name: 'quantity and punctuation in an affirmative mixed transcript', transcript: 'فالفطور j’ai mangé 2 eggs.', items: ['2 بيض'], category: 'breakfast' },
 ];

@@ -140,7 +140,7 @@ function tokenMatches(word: string, needle: string): boolean {
   return withoutArticle === needleWithoutArticle;
 }
 
-const CLAUSE_SEPARATOR = /([؛;!?؟\n]|(?<!\p{Nd})\.|\.(?!\p{Nd}))/u;
+const CLAUSE_SEPARATOR = /(\.{2,}|[؛;!?؟\n]|(?<!\p{Nd})\.|\.(?!\p{Nd}))/u;
 const PLANNED_MEAL_CUES = [
   /^و?(?:غادي|ناوي|ناويه|سوف|راح|رح|ودي|بدي|بغيت|ابغي|(?:بكره|بكرا|غدا) ممكن) (?:[نا]اكل|[نا]شرب|[نا]تناول|[نا]فطر|[نا]تغدي|[نا]تعشي|[نا]وجد|[نا]طيب|[نا]جرب|[نا]طلب)(?: |$)/u,
   /^و?س(?:اكل|اشرب|اتناول|اتغدي|اتعشي)(?: |$)/u,
@@ -213,13 +213,12 @@ function hasDirectNegationPrefix(words: string[], index: number): boolean {
   });
 }
 
-function isCoordinatedDenial(words: string[], index: number): boolean {
+function isCoordinatedDenial(words: string[], index: number, clauseStart: number): boolean {
   const previousWord = words[index - 1];
   const coordinated = previousWord === 'ولا' || previousWord === 'و' || previousWord === 'او'
     || words[index].startsWith('و');
   if (!coordinated) return false;
 
-  const clauseStart = words.lastIndexOf(';', index - 1) + 1;
   if (index === clauseStart + 1 && previousWord === 'ولا') return true;
   const denial = words.lastIndexOf('لا', index - 1);
   if (denial < clauseStart) return false;
@@ -228,13 +227,18 @@ function isCoordinatedDenial(words: string[], index: number): boolean {
     && !NEGATION_SCOPE_RESETS.some(reset => lastSequenceIndex(between, reset) >= 0);
 }
 
-function isNegated(words: string[], index: number): boolean {
-  if (index === 0) return false;
-  const previousWord = index > 0 ? words[index - 1] : '';
-  if (NEGATIVE_DETERMINERS.includes(previousWord) || hasDirectNegationPrefix(words, index)
-    || isCoordinatedDenial(words, index)) return true;
+function clauseStartFor(words: string[], index: number): number {
+  return index > 0 ? words.lastIndexOf(';', index - 1) + 1 : 0;
+}
 
-  const before = words.slice(0, index);
+function isNegated(words: string[], index: number): boolean {
+  const clauseStart = clauseStartFor(words, index);
+  if (index === clauseStart) return false;
+  const previousWord = words[index - 1];
+  if (NEGATIVE_DETERMINERS.includes(previousWord) || hasDirectNegationPrefix(words, index)
+    || isCoordinatedDenial(words, index, clauseStart)) return true;
+
+  const before = words.slice(clauseStart, index);
   let lastNegationStart = -1;
   let lastNegationEnd = -1;
   for (const negation of NEGATIONS) {
@@ -366,7 +370,9 @@ function detectMealCategory(normalized: string): string {
 
 function extractionWords(text: string): string[] {
   return text.split(CLAUSE_SEPARATOR).flatMap((clause, index) =>
-    index % 2 ? [';'] : normalize(clause).split(' ').filter(Boolean));
+    // Speech-to-text ellipses can mark a pause inside a correction rather
+    // than a new meal clause. Keep the pause without resetting intent scope.
+    index % 2 ? [/^\.{2,}$/.test(clause) ? '...' : ';'] : normalize(clause).split(' ').filter(Boolean));
 }
 
 export function extractMealItemsDeterministic(transcript: string): MealExtraction {
@@ -383,7 +389,10 @@ export function extractMealItemsDeterministic(transcript: string): MealExtractio
     if (!mention) continue;
     const { alias, index } = mention;
     const width = normalize(alias).split(' ').length;
-    const context = words.slice(Math.max(0, index - 5), index + width + 5).join(' ');
+    const clauseStart = clauseStartFor(words, index);
+    const clauseEnd = words.indexOf(';', index);
+    const context = words.slice(Math.max(clauseStart, index - 5),
+      Math.min(clauseEnd === -1 ? words.length : clauseEnd, index + width + 5)).join(' ');
     const prep = rule.preps?.find((p) => p.aliases.some((a) => includesAlias(context, a)))?.label;
     const addition = rule.additions?.find((p) => p.aliases.some((a) => includesAlias(context, a)))?.label;
     const quantity = quantityFor(words, index, rule);
