@@ -149,7 +149,7 @@ const PLANNED_MEAL_CUES = [
   /^je vais (?:manger|boire|commander)(?: |$)/u,
 ];
 const MEAL_TIME_PREFIX = /^(?:و?(?:(?:ف|في)?(?:ال)?(?:فطور|غدا|غداء|عشا|عشاء)|بكره|بكرا|اليوم|دابا)|tomorrow|today|breakfast|lunch|dinner)$/u;
-const NON_AFFIRMATIVE_PREFIX = new Set(['ما', 'لم', 'مش', 'مو', 'لا', 'ولا', 'اذا', 'لو', 'not']);
+const NON_AFFIRMATIVE_PREFIX = new Set(['ما', 'وما', 'لم', 'ولم', 'مش', 'ومش', 'مو', 'ومو', 'لا', 'ولا', 'اذا', 'لو', 'not']);
 
 function isConsumptionVerb(word: string): boolean {
   return POSITIVE_CONSUMPTION_VERBS.some(verb => tokenMatches(word, normalize(verb)));

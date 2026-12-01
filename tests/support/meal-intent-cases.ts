@@ -12,6 +12,8 @@ export const mealIntentCases = [
   { name: 'Gulf denial of both breakfast foods', transcript: transcriptFor('gulf_saudi-053'), items: [] },
   { name: 'Levantine denial followed by consumed rice', transcript: transcriptFor('levantine-048'), items: ['أرز'], category: 'lunch' },
   { name: 'Darija future plan with no meal to log', transcript: transcriptFor('moroccan-078'), items: [] },
+  { name: 'plan followed by denied food', transcript: 'غادي ناكل خبز وما أكلت بيض', items: [] },
+  { name: 'plan and denial followed by consumed food', transcript: 'غادي ناكل خبز وما أكلت بيض ولكن تعشيت جوج تفاح', items: ['جوج تفاح'], category: 'dinner' },
   { name: 'Darija affirmative snack', transcript: transcriptFor('moroccan-017'), items: ['تفاح'], category: 'snack' },
   { name: 'consumed breakfast followed by a regional meal plan', transcript: 'فالفطور شربت كاس أتاي وغادي نتغدى كبسة دجاج.', items: ['كاس أتاي'], category: 'breakfast' },
   { name: 'planned bread followed by bread actually eaten', transcript: 'غادي ناكل خبز، ولكن فالفطور كليت جوج خبز.', items: ['جوج خبز'], category: 'breakfast' },
