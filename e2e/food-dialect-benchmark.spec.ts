@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { loadFoodDialectDataset } from '../benchmarks/food-dialects/dataset';
 import { type Server } from 'node:http';
 import voiceCheckin from '../api/voice-checkin';
+import { mealIntentCases } from '../tests/support/meal-intent-cases';
 
 const { fixtures } = loadFoodDialectDataset();
 let server: Server;
@@ -120,6 +121,60 @@ for (const id of ['moroccan-017', 'egyptian-047', 'levantine-046', 'arabizi_mixe
       await expect(page.getByTestId('repeat-latest-meal')).toBeHidden();
       expect(await savedMeals()).toEqual([]);
     }
+  });
+}
+
+for (const {name, transcript, items, category} of mealIntentCases) {
+  test('offline meal intent and journal persistence for ' + name, async ({page}) => {
+    await page.context().route('**/*', async route => {
+      const host = new URL(route.request().url()).hostname;
+      if (host === '127.0.0.1' || host === 'localhost') await route.continue();
+      else await route.abort();
+    });
+    await page.route('**/api/voice-checkin', async route => {
+      expect(route.request().postDataJSON().transcript).toBe(transcript);
+      await route.fulfill({response: await route.fetch({url: extractionUrl})});
+    });
+    await useFixtureTranscript(page, transcript);
+    await page.goto('/');
+    await page.getByRole('button', {name: 'سجّل لحظة', exact: true}).filter({visible: true}).first().click();
+    await page.getByRole('dialog').getByRole('button', {name: /احكِ لي/u}).click();
+    await page.getByRole('button', {name: /ابدأ التسجيل/u}).click();
+    const response = page.waitForResponse('**/api/voice-checkin');
+    await page.getByRole('button', {name: /إيقاف التسجيل/u}).click();
+    const {extractedData} = await (await response).json();
+    expect(extractedData).toMatchObject({
+      extractionEngine: 'deterministic-fallback',
+      mealDetected: items.length > 0,
+      mealItems: items,
+      mealContext: items.length ? transcript : '',
+    });
+
+    const savedJournal = () => page.evaluate(() => {
+      const meals = JSON.parse(localStorage.getItem('nimmapp_moments_v1') ?? '[]') as Array<{id: string; title: string}>;
+      const checkIns = JSON.parse(localStorage.getItem('nimmapp_checkins_v1') ?? '[]') as Array<{
+        food?: {mealTitle?: string};
+        wellbeing?: {voiceTranscription?: string};
+      }>;
+      return {
+        mealTitles: meals.filter(row => row.id.startsWith('voice-moment-')).map(row => row.title),
+        foodTranscripts: checkIns.filter(row => row.food?.mealTitle).map(row => row.wellbeing?.voiceTranscription),
+      };
+    });
+    if (category) expect(extractedData.meals[0]).toMatchObject({category, mealItems: items});
+    else expect(extractedData.meals).toEqual([]);
+    const expectSavedJournal = async () => {
+      await expect.poll(async () => (await savedJournal()).mealTitles).toEqual(items.length ? [items.join(' · ')] : []);
+      if (!items.length) await expect.poll(async () => (await savedJournal()).foodTranscripts).toEqual([]);
+      else if (category !== 'snack') await expect.poll(async () => (await savedJournal()).foodTranscripts).toEqual([transcript]);
+    };
+    if (!items.length) {
+      await expect(page.getByTestId('voice-understanding-card')).toContainText(transcript);
+      await expect(page.getByTestId('repeat-latest-meal')).toBeHidden();
+    }
+    await expectSavedJournal();
+    await page.reload();
+    await expectSavedJournal();
   });
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractMealItemsDeterministic } from '../api/meal-extractor';
+import { mealIntentCases } from './support/meal-intent-cases';
 
 describe('multilingual negation clause scope', () => {
   it.each([
@@ -25,5 +26,15 @@ describe('multilingual negation clause scope', () => {
     const result = extractMealItemsDeterministic('ما كليتش خبز وشربت قهوة');
     expect(result.mealItems).toContain('قهوة');
     expect(result.mealItems).not.toContain('خبز');
+  });
+});
+
+describe('deterministic meal capture intent', () => {
+  it.each(mealIntentCases)('handles $name', ({ transcript, items, category }) => {
+    const result = extractMealItemsDeterministic(transcript);
+    expect(result.mealDetected).toBe(items.length > 0);
+    expect(result.mealItems).toEqual(items);
+    expect(result.mealContext).toBe(items.length ? transcript : '');
+    if (category) expect(result.mealCategory).toBe(category);
   });
 });
