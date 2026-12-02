@@ -48,22 +48,31 @@ jobs:
           import { chromium, expect } from '@playwright/test';
           import { execFileSync } from 'node:child_process';
           import { readFileSync } from 'node:fs';
+          import { setTimeout as sleep } from 'node:timers/promises';
 
           const browser = await chromium.launch({
             headless: false,
-            args: ['--force-renderer-accessibility'],
+            args: ['--force-renderer-accessibility', '--disable-features=Translate'],
           });
           const raw = () => {
             try { return readFileSync(process.env.ORCA_LOG, 'utf8'); }
             catch (error) { if (error.code === 'ENOENT') return ''; throw error; }
           };
           const key = (name) => execFileSync('xdotool', ['key', '--clearmodifiers', name]);
-          async function announces(start, label) {
+          const missing = [];
+          async function announces(start, label, focused) {
+            try {
             await expect.poll(() => raw().slice(start).split('\n')
               .filter(line => line.includes('SPEECH OUTPUT:'))
               .some(line => line.toLowerCase().includes(label.toLowerCase())),
               { timeout: 12000, message: 'Orca speech output containing: ' + label }).toBe(true);
-            console.log('Orca announcement observed: ' + label);
+              console.log('Orca announcement observed: ' + label);
+            } catch {
+              missing.push(label);
+              console.error('Missing Orca announcement; accessibility snapshot: ' + await focused.ariaSnapshot());
+            }
+            // Avoid interrupting Orca's focus announcement with the next key.
+            await sleep(750);
           }
 
           try {
@@ -77,15 +86,16 @@ jobs:
             let start = raw().length;
             key('Escape');
             await expect(page.getByTestId('today-visual-meal')).toBeFocused();
-            await announces(start, 'Log a meal by picture');
+            await announces(start, 'Log a meal by picture', page.getByTestId('today-visual-meal'));
             start = raw().length;
             key('Tab');
             await expect(page.getByTestId('today-visual-check-in')).toBeFocused();
-            await announces(start, 'Quick check-in');
+            await announces(start, 'Quick check-in', page.getByTestId('today-visual-check-in'));
             start = raw().length;
             key('Tab');
             await expect(page.getByTestId('today-visual-discoveries')).toBeFocused();
-            await announces(start, 'See your sleep and energy observations');
+            await announces(start, 'See your sleep and energy observations', page.getByTestId('today-visual-discoveries'));
+            if (missing.length) throw new Error('Orca announcements not observed: ' + missing.join(', '));
           } finally {
             await browser.close();
           }
