@@ -1,0 +1,122 @@
+name: Rhythm Orca QA pilot
+
+on:
+  push:
+    branches: [qa/orca-535-pilot]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  orca:
+    if: github.repository == 'ouadoudii/ai' && github.ref == 'refs/heads/qa/orca-535-pilot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      TARGET_SHA: bfd319fcc00863e73a3374a144d9f83d4792b63f
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: bfd319fcc00863e73a3374a144d9f83d4792b63f
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install test tools and build the exact PR revision
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          echo "Tested revision: $TARGET_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq orca at-spi2-core dbus-x11 xvfb xauth openbox xdotool speech-dispatcher-espeak-ng pulseaudio
+          npm ci
+          npx --no-install playwright install --with-deps chromium
+          npm run build
+      - name: Exercise real Orca announcements on desktop Chromium
+        run: |
+          set -euo pipefail
+          export ORCA_LOG="$RUNNER_TEMP/rhythm-orca.log"
+          export NO_AT_BRIDGE=0
+          npm run preview -- --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/rhythm-vite.log" 2>&1 &
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/ >/dev/null
+          cat > .rhythm-orca-pilot.mjs <<'JS'
+          import { chromium, expect } from '@playwright/test';
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+
+          const browser = await chromium.launch({
+            headless: false,
+            args: ['--force-renderer-accessibility'],
+          });
+          const raw = () => {
+            try { return readFileSync(process.env.ORCA_LOG, 'utf8'); }
+            catch (error) { if (error.code === 'ENOENT') return ''; throw error; }
+          };
+          const key = (name) => execFileSync('xdotool', ['key', '--clearmodifiers', name]);
+          async function announces(start, label) {
+            await expect.poll(() => raw().slice(start).split('\n')
+              .filter(line => line.includes('SPEECH OUTPUT:'))
+              .some(line => line.toLowerCase().includes(label.toLowerCase())),
+              { timeout: 12000, message: 'Orca speech output containing: ' + label }).toBe(true);
+            console.log('Orca announcement observed: ' + label);
+          }
+
+          try {
+            const page = await browser.newPage();
+            await page.goto('http://127.0.0.1:4173/');
+            await page.bringToFront();
+            await page.getByTestId('ui-language-choice').filter({ visible: true })
+              .getByRole('button', { name: 'English', exact: true }).click();
+            await page.getByRole('button', { name: /Log your first meal/ }).click();
+            await expect(page.getByRole('dialog', { name: 'Log a meal' })).toBeVisible();
+            let start = raw().length;
+            key('Escape');
+            await expect(page.getByTestId('today-visual-meal')).toBeFocused();
+            await announces(start, 'Log a meal by picture');
+            start = raw().length;
+            key('Tab');
+            await expect(page.getByTestId('today-visual-check-in')).toBeFocused();
+            await announces(start, 'Quick check-in');
+            start = raw().length;
+            key('Tab');
+            await expect(page.getByTestId('today-visual-discoveries')).toBeFocused();
+            await announces(start, 'See your sleep and energy observations');
+          } finally {
+            await browser.close();
+          }
+          JS
+          trap 'rm -f .rhythm-orca-pilot.mjs' EXIT
+          set +e
+          xvfb-run -a -s '-screen 0 1440x900x24' dbus-run-session -- bash -euc '
+            gsettings set org.gnome.desktop.interface toolkit-accessibility true
+            openbox > "$RUNNER_TEMP/rhythm-openbox.log" 2>&1 &
+            pulseaudio --start --exit-idle-time=-1
+            speech-dispatcher -d
+            orca --debug-file="$ORCA_LOG" > "$RUNNER_TEMP/rhythm-orca-startup.log" 2>&1 &
+            orca_pid=$!
+            trap "kill $orca_pid 2>/dev/null || true" EXIT
+            for i in {1..30}; do
+              test -s "$ORCA_LOG" && break
+              kill -0 "$orca_pid"
+              sleep 1
+            done
+            test -s "$ORCA_LOG"
+            orca --version
+            node .rhythm-orca-pilot.mjs
+          '
+          result=$?
+          set -e
+          printf '%s\n' '### Orca speech evidence (English desktop only)' >> "$GITHUB_STEP_SUMMARY"
+          if test -f "$ORCA_LOG"; then
+            grep -F 'SPEECH OUTPUT:' "$ORCA_LOG" | tail -60 || true
+          fi
+          if test "$result" -ne 0 && test -f "$RUNNER_TEMP/rhythm-orca-startup.log"; then
+            tail -30 "$RUNNER_TEMP/rhythm-orca-startup.log"
+          fi
+          echo 'This pilot is not release approval and does not cover mobile or Arabic speech.' >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
