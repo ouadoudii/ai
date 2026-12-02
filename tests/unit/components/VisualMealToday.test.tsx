@@ -1,11 +1,11 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { VisualMealToday } from './VisualMealToday';
-import type { DailyCheckIn, FoodMoment } from '../types';
+import { VisualMealToday } from '../../../src/components/VisualMealToday';
+import type { DailyCheckIn, FoodMoment } from '../../../src/types';
 
-vi.mock('../i18n', () => ({ useLanguage: () => ({ language: 'en' }) }));
-vi.mock('../utils/useLocalNow', () => ({ useLocalNow: () => new Date(2026, 10, 20, 13) }));
+vi.mock('../../../src/i18n', () => ({ useLanguage: () => ({ language: 'en' }) }));
+vi.mock('../../../src/utils/useLocalNow', () => ({ useLocalNow: () => new Date(2026, 10, 20, 13) }));
 
 const noop = () => {};
 const renderToday = (moments: FoodMoment[] = [], checkIns: DailyCheckIn[] = []) =>
