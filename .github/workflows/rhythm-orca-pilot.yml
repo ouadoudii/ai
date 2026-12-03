@@ -11,10 +11,16 @@ permissions:
 jobs:
   orca:
     if: github.repository == 'ouadoudii/ai' && github.ref == 'refs/heads/qa/orca-535-pilot'
+    name: Orca (${{ matrix.variant }})
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [baseline, candidate]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
       TARGET_SHA: bfd319fcc00863e73a3374a144d9f83d4792b63f
+      ORCA_VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -23,11 +29,40 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Install test tools and build the exact PR revision
+      - name: Verify product revision and prepare the comparison variant
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$TARGET_SHA"
-          echo "Tested revision: $TARGET_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          test -z "$(git status --porcelain)"
+          patch_sha=none
+          if [ "$ORCA_VARIANT" = candidate ]; then
+            dialog=src/components/VisualMealDialog.tsx
+            test "$(git hash-object "$dialog")" = 0115f2af2dd0c0d81f3b2bfad8247dea3291012a
+            node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+
+          const path = 'src/components/VisualMealDialog.tsx';
+          const source = readFileSync(path, 'utf8');
+          const hunk = [
+            '  React.useEffect(() => {',
+            '    const el = modal.current;',
+            '    const previous = document.activeElement;',
+            '    if (el && !el.open) el.showModal();',
+          ].join('\n');
+          if (source.split(hunk).length !== 2) throw new Error('Expected one exact dialog lifecycle hunk');
+          writeFileSync(path, source.replace(hunk, hunk.replace('React.useEffect', 'React.useLayoutEffect')));
+          JS
+            test "$(git hash-object "$dialog")" = efd86e36d502d6de0d558ccbcf78da59ffe1b4f5
+            git diff --check
+            patch_sha="$(git diff --no-ext-diff --binary --full-index HEAD | sha256sum | cut -d ' ' -f 1)"
+            test "$patch_sha" = e95c66b19f3b937ca973abe6d17f519693f4015b3178f80201ccbb940d6d86d5
+          fi
+          printf 'Variant: %s\nWorkflow SHA: %s\nTested product SHA: %s\nProduct patch SHA256: %s\n' \
+            "$ORCA_VARIANT" "$GITHUB_SHA" "$TARGET_SHA" "$patch_sha" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Install test tools and build the comparison variant
+        run: |
+          set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq orca at-spi2-core dbus-x11 xvfb xauth openbox xdotool speech-dispatcher-espeak-ng pulseaudio
           npm ci
@@ -61,31 +96,43 @@ jobs:
             .filter(line => line.includes('SPEECH OUTPUT:')).join('\n');
           const missing = [];
 
+          const englishTitle = 'Rhythm — Food, sleep and your everyday rhythm';
+
+          function x11Focus() {
+            const windowId = execFileSync('xdotool', ['getwindowfocus'], { encoding: 'utf8' }).trim();
+            const title = execFileSync('xdotool', ['getwindowname', windowId], { encoding: 'utf8' }).trim();
+            return { windowId, title };
+          }
+
+          async function domFocus(page) {
+            return page.evaluate(() => {
+              const el = document.activeElement;
+              return {
+                documentHasFocus: document.hasFocus(),
+                lang: document.documentElement.lang,
+                dir: document.documentElement.dir,
+                title: document.title,
+                openDialogs: document.querySelectorAll('dialog[open]').length,
+                tag: el?.tagName ?? null,
+                id: el?.id || null,
+                testId: el?.getAttribute('data-testid') ?? null,
+                role: el?.getAttribute('role') ?? null,
+                ariaLabel: el?.getAttribute('aria-label') ?? null,
+                text: el?.textContent?.trim().slice(0, 200) ?? null,
+              };
+            });
+          }
+
           async function logFocus(page, name) {
-            try {
-              const windowId = execFileSync('xdotool', ['getwindowfocus'], { encoding: 'utf8' }).trim();
-              const title = execFileSync('xdotool', ['getwindowname', windowId], { encoding: 'utf8' }).trim();
-              console.log(`After ${name}: X11 window=${windowId} title=${JSON.stringify(title)}`);
-            } catch (error) {
-              console.error(`After ${name}: X11 focus unavailable: ${error.message}`);
-            }
-            try {
-              const focus = await page.evaluate(() => {
-                const el = document.activeElement;
-                return {
-                  documentHasFocus: document.hasFocus(),
-                  tag: el?.tagName ?? null,
-                  id: el?.id || null,
-                  testId: el?.getAttribute('data-testid') ?? null,
-                  role: el?.getAttribute('role') ?? null,
-                  ariaLabel: el?.getAttribute('aria-label') ?? null,
-                  text: el?.textContent?.trim().slice(0, 200) ?? null,
-                };
-              });
-              console.log(`After ${name}: DOM focus=${JSON.stringify(focus)}`);
-            } catch (error) {
-              console.error(`After ${name}: DOM focus unavailable: ${error.message}`);
-            }
+            console.log(`${name}: X11 focus=${JSON.stringify(x11Focus())}`);
+            console.log(`${name}: DOM focus=${JSON.stringify(await domFocus(page))}`);
+          }
+
+          async function waitForEnglish(page) {
+            await expect.poll(() => domFocus(page)).toMatchObject({
+              lang: 'en', dir: 'ltr', title: englishTitle, documentHasFocus: true,
+            });
+            await expect.poll(() => x11Focus().title).toContain(englishTitle);
           }
 
           async function announces(start, label, focused) {
@@ -104,11 +151,14 @@ jobs:
           }
 
           async function pressAndCheck(page, name, focused, label) {
+            await logFocus(page, `Before ${name}`);
             const start = raw().length;
             key(name);
             try {
-              await logFocus(page, name);
+              await logFocus(page, `Immediately after ${name}`);
               await expect(focused).toBeFocused();
+              await expect(page.locator('dialog[open]')).toHaveCount(0);
+              await logFocus(page, `After focus assertion for ${name}`);
               await announces(start, label, focused);
             } finally {
               console.log(`Orca output after ${name}:\n${speech(start) || '(none)'}`);
@@ -123,13 +173,18 @@ jobs:
               JSON.stringify({ translate: { enabled: false } }));
             browser = await chromium.launchPersistentContext(profile, {
               headless: false,
-              args: ['--force-renderer-accessibility', '--disable-features=Translate'],
+              locale: 'en-US',
+              args: ['--force-renderer-accessibility', '--disable-features=Translate', '--lang=en-US'],
             });
             const page = browser.pages()[0] ?? await browser.newPage();
             await page.goto('http://127.0.0.1:4173/');
             await page.bringToFront();
             await page.getByTestId('ui-language-choice').filter({ visible: true })
               .getByRole('button', { name: 'English', exact: true }).click();
+            await waitForEnglish(page);
+            await sleep(750);
+            await waitForEnglish(page);
+            await logFocus(page, 'Before opening the meal dialog');
             await page.getByRole('button', { name: /Log your first meal/ }).click();
             await expect(page.getByRole('dialog', { name: 'Log a meal' })).toBeVisible();
             await pressAndCheck(page, 'Escape', page.getByTestId('today-visual-meal'),
