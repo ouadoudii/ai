@@ -47,25 +47,53 @@ jobs:
           cat > .rhythm-orca-pilot.mjs <<'JS'
           import { chromium, expect } from '@playwright/test';
           import { execFileSync } from 'node:child_process';
-          import { readFileSync } from 'node:fs';
+          import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+          import { tmpdir } from 'node:os';
+          import { join } from 'node:path';
           import { setTimeout as sleep } from 'node:timers/promises';
 
-          const browser = await chromium.launch({
-            headless: false,
-            args: ['--force-renderer-accessibility', '--disable-features=Translate'],
-          });
           const raw = () => {
             try { return readFileSync(process.env.ORCA_LOG, 'utf8'); }
             catch (error) { if (error.code === 'ENOENT') return ''; throw error; }
           };
           const key = (name) => execFileSync('xdotool', ['key', '--clearmodifiers', name]);
+          const speech = (start) => raw().slice(start).split('\n')
+            .filter(line => line.includes('SPEECH OUTPUT:')).join('\n');
           const missing = [];
+
+          async function logFocus(page, name) {
+            try {
+              const windowId = execFileSync('xdotool', ['getwindowfocus'], { encoding: 'utf8' }).trim();
+              const title = execFileSync('xdotool', ['getwindowname', windowId], { encoding: 'utf8' }).trim();
+              console.log(`After ${name}: X11 window=${windowId} title=${JSON.stringify(title)}`);
+            } catch (error) {
+              console.error(`After ${name}: X11 focus unavailable: ${error.message}`);
+            }
+            try {
+              const focus = await page.evaluate(() => {
+                const el = document.activeElement;
+                return {
+                  documentHasFocus: document.hasFocus(),
+                  tag: el?.tagName ?? null,
+                  id: el?.id || null,
+                  testId: el?.getAttribute('data-testid') ?? null,
+                  role: el?.getAttribute('role') ?? null,
+                  ariaLabel: el?.getAttribute('aria-label') ?? null,
+                  text: el?.textContent?.trim().slice(0, 200) ?? null,
+                };
+              });
+              console.log(`After ${name}: DOM focus=${JSON.stringify(focus)}`);
+            } catch (error) {
+              console.error(`After ${name}: DOM focus unavailable: ${error.message}`);
+            }
+          }
+
           async function announces(start, label, focused) {
             try {
-            await expect.poll(() => raw().slice(start).split('\n')
-              .filter(line => line.includes('SPEECH OUTPUT:'))
-              .some(line => line.toLowerCase().includes(label.toLowerCase())),
-              { timeout: 12000, message: 'Orca speech output containing: ' + label }).toBe(true);
+              await expect.poll(() => raw().slice(start).split('\n')
+                .filter(line => line.includes('SPEECH OUTPUT:'))
+                .some(line => line.toLowerCase().includes(label.toLowerCase())),
+                { timeout: 12000, message: 'Orca speech output containing: ' + label }).toBe(true);
               console.log('Orca announcement observed: ' + label);
             } catch {
               missing.push(label);
@@ -75,29 +103,54 @@ jobs:
             await sleep(750);
           }
 
+          async function pressAndCheck(page, name, focused, label) {
+            const start = raw().length;
+            key(name);
+            try {
+              await logFocus(page, name);
+              await expect(focused).toBeFocused();
+              await announces(start, label, focused);
+            } finally {
+              console.log(`Orca output after ${name}:\n${speech(start) || '(none)'}`);
+            }
+          }
+
+          const profile = mkdtempSync(join(tmpdir(), 'rhythm-chromium-'));
+          let browser;
           try {
-            const page = await browser.newPage();
+            mkdirSync(join(profile, 'Default'), { recursive: true });
+            writeFileSync(join(profile, 'Default', 'Preferences'),
+              JSON.stringify({ translate: { enabled: false } }));
+            browser = await chromium.launchPersistentContext(profile, {
+              headless: false,
+              args: ['--force-renderer-accessibility', '--disable-features=Translate'],
+            });
+            const page = browser.pages()[0] ?? await browser.newPage();
             await page.goto('http://127.0.0.1:4173/');
             await page.bringToFront();
             await page.getByTestId('ui-language-choice').filter({ visible: true })
               .getByRole('button', { name: 'English', exact: true }).click();
             await page.getByRole('button', { name: /Log your first meal/ }).click();
             await expect(page.getByRole('dialog', { name: 'Log a meal' })).toBeVisible();
-            let start = raw().length;
-            key('Escape');
-            await expect(page.getByTestId('today-visual-meal')).toBeFocused();
-            await announces(start, 'Log a meal by picture', page.getByTestId('today-visual-meal'));
-            start = raw().length;
-            key('Tab');
-            await expect(page.getByTestId('today-visual-check-in')).toBeFocused();
-            await announces(start, 'Quick check-in', page.getByTestId('today-visual-check-in'));
-            start = raw().length;
-            key('Tab');
-            await expect(page.getByTestId('today-visual-discoveries')).toBeFocused();
-            await announces(start, 'See your sleep and energy observations', page.getByTestId('today-visual-discoveries'));
+            await pressAndCheck(page, 'Escape', page.getByTestId('today-visual-meal'),
+              'Log a meal by picture');
+            await pressAndCheck(page, 'Tab', page.getByTestId('today-visual-check-in'),
+              'Quick check-in');
+            await pressAndCheck(page, 'Tab', page.getByTestId('today-visual-discoveries'),
+              'See your sleep and energy observations');
             if (missing.length) throw new Error('Orca announcements not observed: ' + missing.join(', '));
+            if (speech(0).toLowerCase().includes('translate this page')) {
+              throw new Error('Browser translation prompt observed despite disabled translation');
+            }
           } finally {
-            await browser.close();
+            if (speech(0).toLowerCase().includes('translate this page')) {
+              console.error('Environment diagnostic: browser translation prompt was observed');
+            }
+            try {
+              if (browser) await browser.close();
+            } finally {
+              rmSync(profile, { recursive: true, force: true });
+            }
           }
           JS
           trap 'rm -f .rhythm-orca-pilot.mjs' EXIT
