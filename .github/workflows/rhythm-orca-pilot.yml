@@ -11,16 +11,11 @@ permissions:
 jobs:
   orca:
     if: github.repository == 'ouadoudii/ai' && github.ref == 'refs/heads/qa/orca-535-pilot'
-    name: Orca (${{ matrix.variant }})
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [baseline, candidate]
+    name: Orca (Arabic, unchanged product)
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
       TARGET_SHA: bfd319fcc00863e73a3374a144d9f83d4792b63f
-      ORCA_VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -29,38 +24,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Verify product revision and prepare the comparison variant
+      - name: Verify unchanged product revision
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$TARGET_SHA"
           test -z "$(git status --porcelain)"
-          patch_sha=none
-          if [ "$ORCA_VARIANT" = candidate ]; then
-            dialog=src/components/VisualMealDialog.tsx
-            test "$(git hash-object "$dialog")" = 0115f2af2dd0c0d81f3b2bfad8247dea3291012a
-            node --input-type=module <<'JS'
-          import { readFileSync, writeFileSync } from 'node:fs';
+          printf 'Workflow SHA: %s\nTested product SHA: %s\n' "$GITHUB_SHA" "$TARGET_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
 
-          const path = 'src/components/VisualMealDialog.tsx';
-          const source = readFileSync(path, 'utf8');
-          const hunk = [
-            '  React.useEffect(() => {',
-            '    const el = modal.current;',
-            '    const previous = document.activeElement;',
-            '    if (el && !el.open) el.showModal();',
-          ].join('\n');
-          if (source.split(hunk).length !== 2) throw new Error('Expected one exact dialog lifecycle hunk');
-          writeFileSync(path, source.replace(hunk, hunk.replace('React.useEffect', 'React.useLayoutEffect')));
-          JS
-            test "$(git hash-object "$dialog")" = efd86e36d502d6de0d558ccbcf78da59ffe1b4f5
-            git diff --check
-            patch_sha="$(git diff --no-ext-diff --binary --full-index HEAD | sha256sum | cut -d ' ' -f 1)"
-            test "$patch_sha" = e95c66b19f3b937ca973abe6d17f519693f4015b3178f80201ccbb940d6d86d5
-          fi
-          printf 'Variant: %s\nWorkflow SHA: %s\nTested product SHA: %s\nProduct patch SHA256: %s\n' \
-            "$ORCA_VARIANT" "$GITHUB_SHA" "$TARGET_SHA" "$patch_sha" | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Install test tools and build the comparison variant
+      - name: Install test tools and build the unchanged product
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -96,7 +67,7 @@ jobs:
             .filter(line => line.includes('SPEECH OUTPUT:')).join('\n');
           const missing = [];
 
-          const englishTitle = 'Rhythm — Food, sleep and your everyday rhythm';
+          const normalize = value => value.normalize('NFKC').replace(/[\p{M}\p{Cf}]/gu, '').replace(/\s+/gu, ' ').toLowerCase().trim();
 
           function x11Focus() {
             const windowId = execFileSync('xdotool', ['getwindowfocus'], { encoding: 'utf8' }).trim();
@@ -128,18 +99,20 @@ jobs:
             console.log(`${name}: DOM focus=${JSON.stringify(await domFocus(page))}`);
           }
 
-          async function waitForEnglish(page) {
+          async function waitForArabic(page) {
             await expect.poll(() => domFocus(page)).toMatchObject({
-              lang: 'en', dir: 'ltr', title: englishTitle, documentHasFocus: true,
+              lang: /^ar(?:-|$)/, dir: 'rtl', documentHasFocus: true,
             });
-            await expect.poll(() => x11Focus().title).toContain(englishTitle);
+            const title = await page.title();
+            if (!title) throw new Error('Product tab has no title');
+            await expect.poll(() => x11Focus().title).toContain(title);
           }
 
           async function announces(start, label, focused) {
             try {
               await expect.poll(() => raw().slice(start).split('\n')
                 .filter(line => line.includes('SPEECH OUTPUT:'))
-                .some(line => line.toLowerCase().includes(label.toLowerCase())),
+                .some(line => normalize(line).includes(normalize(label))),
                 { timeout: 12000, message: 'Orca speech output containing: ' + label }).toBe(true);
               console.log('Orca announcement observed: ' + label);
             } catch {
@@ -180,19 +153,19 @@ jobs:
             await page.goto('http://127.0.0.1:4173/');
             await page.bringToFront();
             await page.getByTestId('ui-language-choice').filter({ visible: true })
-              .getByRole('button', { name: 'English', exact: true }).click();
-            await waitForEnglish(page);
+              .getByRole('button', { name: 'العربية', exact: true }).click();
+            await waitForArabic(page);
             await sleep(750);
-            await waitForEnglish(page);
+            await waitForArabic(page);
             await logFocus(page, 'Before opening the meal dialog');
-            await page.getByRole('button', { name: /Log your first meal/ }).click();
-            await expect(page.getByRole('dialog', { name: 'Log a meal' })).toBeVisible();
+            await page.getByRole('button', { name: /سجّل أول وجبة/ }).click();
+            await expect(page.getByRole('dialog', { name: 'سجّل وجبة' })).toBeVisible();
             await pressAndCheck(page, 'Escape', page.getByTestId('today-visual-meal'),
-              'Log a meal by picture');
+              'سجّل وجبة بالصور');
             await pressAndCheck(page, 'Tab', page.getByTestId('today-visual-check-in'),
-              'Quick check-in');
+              'اطمئنان سريع');
             await pressAndCheck(page, 'Tab', page.getByTestId('today-visual-discoveries'),
-              'See your sleep and energy observations');
+              'اكتشف ملاحظات عن النوم والطاقة');
             if (missing.length) throw new Error('Orca announcements not observed: ' + missing.join(', '));
             if (speech(0).toLowerCase().includes('translate this page')) {
               throw new Error('Browser translation prompt observed despite disabled translation');
@@ -251,12 +224,12 @@ jobs:
           '
           result=$?
           set -e
-          printf '%s\n' '### Orca speech evidence (English desktop only)' >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' '### Orca speech evidence (Arabic desktop only)' >> "$GITHUB_STEP_SUMMARY"
           if test -f "$ORCA_LOG"; then
             grep -F 'SPEECH OUTPUT:' "$ORCA_LOG" | tail -60 || true
           fi
           if test "$result" -ne 0 && test -f "$RUNNER_TEMP/rhythm-orca-startup.log"; then
             tail -30 "$RUNNER_TEMP/rhythm-orca-startup.log"
           fi
-          echo 'This pilot is not release approval and does not cover mobile or Arabic speech.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'This pilot is not release approval and does not cover a native mobile screen reader or spoken pronunciation.' >> "$GITHUB_STEP_SUMMARY"
           exit "$result"
