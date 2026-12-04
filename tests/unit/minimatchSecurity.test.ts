@@ -17,7 +17,7 @@ describe('patched minimatch toolchain dependency', () => {
       .filter(([path]) => path.endsWith('/minimatch'));
     expect(copies.length).toBeGreaterThan(0);
     for (const [, pkg] of copies) {
-      expect(pkg.version).toBe('11.0.1');
+      expect(pkg.version).toBe('11.0.8');
     }
   });
 
