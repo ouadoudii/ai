@@ -208,6 +208,28 @@ jobs:
             }
           }
           JS
+          export ORCA_LAUNCHER="$RUNNER_TEMP/rhythm-orca-launcher.py"
+          cat > "$ORCA_LAUNCHER" <<'PY'
+          import builtins
+          import os
+          import runpy
+          import sys
+
+          orca, log = sys.argv[1:]
+          original_open = builtins.open
+
+          def open_orca_log(file, mode='r', *args, **kwargs):
+              if file == log and mode == 'w':
+                  if args or 'buffering' in kwargs:
+                      raise RuntimeError('Orca changed how it opens the debug log')
+                  kwargs['buffering'] = 1
+              return original_open(file, mode, *args, **kwargs)
+
+          builtins.open = open_orca_log
+          sys.path[0] = os.path.dirname(orca)
+          sys.argv = [orca, '--debug-file=' + log]
+          runpy.run_path(orca, run_name='__main__')
+          PY
           trap 'rm -f .rhythm-orca-pilot.mjs' EXIT
           set +e
           xvfb-run -a -s '-screen 0 1440x900x24' dbus-run-session -- bash -euc '
@@ -215,7 +237,7 @@ jobs:
             openbox > "$RUNNER_TEMP/rhythm-openbox.log" 2>&1 &
             pulseaudio --start --exit-idle-time=-1
             speech-dispatcher -d
-            orca --debug-file="$ORCA_LOG" > "$RUNNER_TEMP/rhythm-orca-startup.log" 2>&1 &
+            /usr/bin/python3 "$ORCA_LAUNCHER" "$(command -v orca)" "$ORCA_LOG" > "$RUNNER_TEMP/rhythm-orca-startup.log" 2>&1 &
             orca_pid=$!
             trap "kill $orca_pid 2>/dev/null || true" EXIT
             for i in {1..30}; do
