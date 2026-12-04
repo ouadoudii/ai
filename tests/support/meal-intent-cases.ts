@@ -9,6 +9,9 @@ function transcriptFor(id: string) {
 }
 
 export const mealIntentCases = [
+  { name: 'French future plan followed by denied eating', transcript: "je vais manger du pain mais je n'ai pas mangé des oeufs", items: [] },
+  { name: 'French future plan followed by denied drinking', transcript: "je vais boire du thé mais je n'ai pas bu de café", items: [] },
+  { name: 'French plan and denial followed by consumed Arabic dinner', transcript: "je vais manger du pain mais je n'ai pas mangé des oeufs puis تعشيت تفاح", items: ['تفاح'], category: 'dinner' },
   { name: 'Gulf denial of both breakfast foods', transcript: transcriptFor('gulf_saudi-053'), items: [] },
   { name: 'Levantine denial followed by consumed rice', transcript: transcriptFor('levantine-048'), items: ['أرز'], category: 'lunch' },
   { name: 'Darija future plan with no meal to log', transcript: transcriptFor('moroccan-078'), items: [] },
