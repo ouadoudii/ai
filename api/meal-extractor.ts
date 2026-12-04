@@ -95,7 +95,7 @@ const QUANTITY_CONNECTORS = [
 
 const NEGATIONS = [
   'ما كليتش','ماكلتش','ما اكلتش','ما أكلتش','ما كلتش','ما شربتش','مش كلت','مش أكلت','مش اكلت','مش شربت',
-  'لم آكل','لم اكل','لم أشرب','لم اشرب','لم أذق','لم أتناول','ما أكلت','ما اكلت','ما شربت','ما تريقت','ما ترويقت','مو آكل','مو اكل','مو شارب',
+  'لم آكل','لم اكل','لم أشرب','لم اشرب','لم أذق','لم أتناول','ما أكلت','ما اكلت','ما شربت','ما تريقت','ما ترويقت','مو آكل','مو اكل','مو شارب','لا أكلت','لا شربت','لا تناولت',
   "didn't eat","did not eat","didn't drink","did not drink",'not eating','not drinking',
   "je n'ai pas mangé","je n ai pas mange","je n'ai pas bu","je n ai pas bu",'pas mangé','pas mange','pas bu'
 ];
@@ -196,11 +196,13 @@ function includesAlias(normalized: string, alias: string): boolean {
   return findAliasIndex(normalized.split(' '), alias) >= 0;
 }
 
-function lastSequenceIndex(words: string[], phrase: string): number {
+function lastSequenceIndex(words: string[], phrase: string, allowArabicConjunction = false): number {
   const parts = normalize(phrase).split(' ');
   let last = -1;
   for (let i = 0; i <= words.length - parts.length; i += 1) {
-    if (parts.every((part, offset) => words[i + offset] === part)) last = i;
+    if (parts.every((part, offset) => words[i + offset] === part
+      || (allowArabicConjunction && offset === 0 && /^[\u0600-\u06ff]+$/u.test(part)
+        && words[i] === `و${part}`))) last = i;
   }
   return last;
 }
@@ -242,7 +244,8 @@ function isNegated(words: string[], index: number): boolean {
   let lastNegationStart = -1;
   let lastNegationEnd = -1;
   for (const negation of NEGATIONS) {
-    const start = lastSequenceIndex(before, negation);
+    // Arabic speech often attaches the conjunction to the negation marker (وما، ولم، ولا).
+    const start = lastSequenceIndex(before, negation, true);
     if (start >= lastNegationStart) {
       lastNegationStart = start;
       lastNegationEnd = start < 0 ? -1 : start + normalize(negation).split(' ').length - 1;

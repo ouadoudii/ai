@@ -9,6 +9,10 @@ function transcriptFor(id: string) {
 }
 
 export const mealIntentCases = [
+  { name: 'Arabic consumed lunch followed by attached wa-ma denial', transcript: 'الغداء أكلت خبز وما أكلت بيض', items: ['خبز'], category: 'lunch' },
+  { name: 'Arabic consumed lunch followed by attached wa-la denial', transcript: 'الغداء أكلت خبز ولا أكلت بيض', items: ['خبز'], category: 'lunch' },
+  { name: 'Arabic attached wa-la denial after earlier denial', transcript: 'ما أكلت بيض ولا أكلت خبز', items: [] },
+  { name: 'Arabic affirmative verb after denial stays captured', transcript: 'الغداء ما أكلت بيض وأكلت خبز', items: ['خبز'], category: 'lunch' },
   { name: 'French future plan followed by denied eating', transcript: "je vais manger du pain mais je n'ai pas mangé des oeufs", items: [] },
   { name: 'French future plan followed by denied drinking', transcript: "je vais boire du thé mais je n'ai pas bu de café", items: [] },
   { name: 'French plan and denial followed by consumed Arabic dinner', transcript: "je vais manger du pain mais je n'ai pas mangé des oeufs puis تعشيت تفاح", items: ['تفاح'], category: 'dinner' },
