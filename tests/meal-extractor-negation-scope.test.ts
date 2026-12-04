@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractMealItemsDeterministic } from '../api/meal-extractor';
+import { extractMealItemsDeterministic, withoutPlannedMeals } from '../api/meal-extractor';
 import { mealIntentCases } from './support/meal-intent-cases';
 
 describe('multilingual negation clause scope', () => {
@@ -30,6 +30,11 @@ describe('multilingual negation clause scope', () => {
 });
 
 describe('deterministic meal capture intent', () => {
+  it('does not restart capture at a French verb preceded by pas', () => {
+    expect(withoutPlannedMeals("je vais manger du pain mais je n'ai pas mangé des oeufs")).toBe('');
+    expect(withoutPlannedMeals("je vais boire du thé mais je n'ai pas bu de café")).toBe('');
+    expect(withoutPlannedMeals("je vais manger du pain mais j'ai mangé des oeufs")).toContain('mangé des oeufs');
+  });
   it.each(mealIntentCases)('handles $name', ({ transcript, items, category }) => {
     const result = extractMealItemsDeterministic(transcript);
     expect(result.mealDetected).toBe(items.length > 0);
