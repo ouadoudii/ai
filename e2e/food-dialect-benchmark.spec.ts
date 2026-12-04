@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import express from 'express';
 import { once } from 'node:events';
 import { loadFoodDialectDataset } from '../benchmarks/food-dialects/dataset';
@@ -9,6 +9,8 @@ import { mealIntentCases } from '../tests/support/meal-intent-cases';
 const { fixtures } = loadFoodDialectDataset();
 let server: Server;
 let extractionUrl: string;
+let clientSequence = 0;
+let benchmarkClient: string;
 const previousKeys = new Map<string, string | undefined>();
 
 test.use({ serviceWorkers: 'block' });
@@ -27,6 +29,20 @@ test.beforeAll(async () => {
   if (!address || typeof address === 'string') throw new Error('No benchmark HTTP listener');
   extractionUrl = 'http://127.0.0.1:' + address.port + '/api/voice-checkin';
 });
+
+// Each browser test is a separate guest, not another request from the same
+// loopback IP. Keep the real production rate limiter enabled on every request.
+test.beforeEach(() => {
+  benchmarkClient = `2001:db8::${(++clientSequence).toString(16)}`;
+});
+
+async function fetchExtraction(route: Route) {
+  const response = await route.fetch({url: extractionUrl, headers: {
+    ...route.request().headers(), 'x-forwarded-for': benchmarkClient,
+  }});
+  expect(response.status(), 'Real benchmark HTTP response must succeed').toBe(200);
+  return response;
+}
 
 test.afterAll(async () => {
   for (const [key, value] of previousKeys) {
@@ -90,7 +106,7 @@ for (const id of ['moroccan-017', 'egyptian-047', 'levantine-046', 'arabizi_mixe
     });
     await page.route('**/api/voice-checkin', async route => {
       requestTranscript = route.request().postDataJSON().transcript;
-      const resp = await route.fetch({url: extractionUrl});
+      const resp = await fetchExtraction(route);
       const payload = await resp.json();
       actualEngine = payload.extractedData?.extractionEngine;
       reportedMeal = payload.extractedData?.mealDetected;
@@ -133,7 +149,7 @@ for (const {name, transcript, items, category} of mealIntentCases) {
     });
     await page.route('**/api/voice-checkin', async route => {
       expect(route.request().postDataJSON().transcript).toBe(transcript);
-      await route.fulfill({response: await route.fetch({url: extractionUrl})});
+      await route.fulfill({response: await fetchExtraction(route)});
     });
     await useFixtureTranscript(page, transcript);
     await page.goto('/');
@@ -201,7 +217,7 @@ for (const fixture of [
     await page.route('**/api/voice-checkin', async route => {
       calls++;
       expect(route.request().postDataJSON().transcript).toBe(fixture.text);
-      const resp = await route.fetch({url: extractionUrl});
+      const resp = await fetchExtraction(route);
       const {extractedData} = await resp.json();
       expect(extractedData.extractionEngine).toBe('deterministic-fallback');
       expect(extractedData.mealContext).toBe(fixture.text);
