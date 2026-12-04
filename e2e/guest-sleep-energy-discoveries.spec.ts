@@ -84,10 +84,25 @@ for (const locale of ['ar', 'en'] as const) {
     expect(await reads(page)).toEqual({ ...initial, hidden: 'hidden' });
 
     await context.setOffline(false);
+    // The previous document used a frozen clock and was offline. Set the
+    // expected clock before navigation, and check the newly mounted Arabic/
+    // English shell and persisted preference before exercising its pointer
+    // navigation. Font completion avoids clicking during RTL layout reflow.
+    await freeze(page, 9);
     await page.reload();
     await freeze(page, 9);
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await expect(today).toBeVisible();
+    expect(await reads(page)).toEqual({ ...initial, hidden: 'hidden' });
     await today.click();
+    await expect(heading).toBeFocused();
+    await expect(screen).toBeVisible();
     await expect(show).toBeVisible();
+    await expect(show).toHaveAttribute('aria-expanded', 'false');
+    await expect(evidence).toBeVisible();
+    await expect(page.getByText(t.tooEarly)).toBeHidden();
     await show.click();
     await expect(page.getByRole('button', { name: t.hide })).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByText(t.tooEarly)).toBeVisible();
