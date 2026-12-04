@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import express from 'express';
 import { createServer, type Server } from 'node:http';
 import { once } from 'node:events';
@@ -8,6 +8,12 @@ import { mealIntentCases } from './support/meal-intent-cases';
 describe('Arabic voice check-in over real HTTP without AI credentials', () => {
   let server: Server;
   let baseURL: string;
+  let clientSequence = 0;
+  let client: string;
+
+  beforeEach(() => {
+    client = `2001:db8:1::${(++clientSequence).toString(16)}`;
+  });
   const originalGemini = process.env.GEMINI_API_KEY;
   const originalGroq = process.env.GROQ_API_KEY;
 
@@ -36,7 +42,7 @@ describe('Arabic voice check-in over real HTTP without AI credentials', () => {
     const transcript = 'أكلت كسكس وشربت أتاي';
     const response = await fetch(`${baseURL}/api/voice-checkin`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': client },
       body: JSON.stringify({ transcript, language: 'ar', currentHour: 12 }),
     });
     expect(response.status).toBe(200);
@@ -50,7 +56,7 @@ describe('Arabic voice check-in over real HTTP without AI credentials', () => {
   it.each(mealIntentCases)('returns grounded meal data for $name', async ({ transcript, items, category }) => {
     const response = await fetch(`${baseURL}/api/voice-checkin`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': client },
       body: JSON.stringify({ transcript, language: 'ar' }),
     });
     expect(response.status).toBe(200);
@@ -66,16 +72,37 @@ describe('Arabic voice check-in over real HTTP without AI credentials', () => {
     expect(extractedData).not.toHaveProperty('regionalMeal');
   });
 
+  it('enforces the per-client request limit without blocking another guest', async () => {
+    const request = (ip: string) => fetch(`${baseURL}/api/voice-checkin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip },
+      body: JSON.stringify({ transcript: 'أكلت كشري، بس مش فاكر الكمية', language: 'ar' }),
+    });
+    for (let i = 0; i < 30; i += 1) {
+      const response = await request(client);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('ratelimit-remaining')).toBe(String(29 - i));
+      await response.json();
+    }
+    const denied = await request(client);
+    expect(denied.status).toBe(429);
+    expect(await denied.json()).toMatchObject({ error: 'Too many requests' });
+    const otherGuest = await request('2001:db8:2::1');
+    expect(otherGuest.status).toBe(200);
+    expect(otherGuest.headers.get('ratelimit-remaining')).toBe('29');
+    expect((await otherGuest.json()).extractedData.regionalMeal.portion).toMatchObject({ status: 'uncertain' });
+  });
+
   it('rejects an empty transcript at the HTTP boundary', async () => {
     const response = await fetch(`${baseURL}/api/voice-checkin`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ transcript: '  ', language: 'ar' }),
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': client }, body: JSON.stringify({ transcript: '  ', language: 'ar' }),
     });
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: 'Invalid transcript' });
   });
 
   it('rejects unsupported methods instead of returning an HTML app shell', async () => {
-    const response = await fetch(`${baseURL}/api/voice-checkin`);
+    const response = await fetch(`${baseURL}/api/voice-checkin`, { headers: { 'x-forwarded-for': client } });
     expect(response.status).toBe(405);
     expect(await response.json()).toMatchObject({ error: 'Method not allowed' });
   });
