@@ -22,6 +22,14 @@ describe('multilingual negation clause scope', () => {
     expect(result.mealItems).not.toContain('خبز');
   });
 
+  it('recognizes attached wa-lam denial and retains a subsequent positive drink', () => {
+    const result = extractMealItemsDeterministic('أكلت خبز ولم أشرب قهوة وشربت شاي');
+    expect(result.mealDetected).toBe(true);
+    expect(result.mealItems).toContain('خبز');
+    expect(result.mealItems).toContain('شاي');
+    expect(result.mealItems).not.toContain('قهوة');
+  });
+
   it('preserves existing positive-verb recovery after a negated clause', () => {
     const result = extractMealItemsDeterministic('ما كليتش خبز وشربت قهوة');
     expect(result.mealItems).toContain('قهوة');
