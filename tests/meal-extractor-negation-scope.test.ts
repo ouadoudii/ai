@@ -38,6 +38,15 @@ describe('multilingual negation clause scope', () => {
 });
 
 describe('deterministic meal capture intent', () => {
+  it('recognizes normalized first-person Arabic future eating without discarding real consumption', () => {
+    expect(withoutPlannedMeals('راح آكل خبز')).toBe('');
+    expect(withoutPlannedMeals('سوف آكل بيض')).toBe('');
+    expect(withoutPlannedMeals('رح آكل كبسة دجاج')).toBe('');
+    expect(withoutPlannedMeals('رح أشرب قهوة')).toBe('');
+    expect(withoutPlannedMeals('غادي ناكل خبز')).toBe('');
+    expect(withoutPlannedMeals('فالفطور كليت جوج بيض وراح آكل خبز').trim()).toBe('فالفطور كليت جوج بيض');
+    expect(extractMealItemsDeterministic('أكلت خبز').mealItems).toEqual(['خبز']);
+  });
   it('does not restart capture at a French verb preceded by pas', () => {
     expect(withoutPlannedMeals("je vais manger du pain mais je n'ai pas mangé des oeufs")).toBe('');
     expect(withoutPlannedMeals("je vais boire du thé mais je n'ai pas bu de café")).toBe('');
