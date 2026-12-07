@@ -15,3 +15,10 @@ export const englishAccountGateCopy = {
   recovery:'Check your details or try again later. You can always continue on this device.',
   signupFailed:'Could not create an account', signupRecovery:'Check your details or try again later. You can start on this device without an account.',
 } satisfies Record<keyof typeof accountGateCopy, string>;
+
+export type AccountFeedbackKey = 'created' | 'failed' | 'signupFailed' | 'emailRequired' | 'emailInvalid' | 'passwordRequired' | 'passwordTooShort';
+
+// Keep semantic feedback in state, never a translated string from a previous render.
+export function accountFeedbackText(copy: Record<keyof typeof accountGateCopy, string>, key: AccountFeedbackKey | null): string {
+  return key === null ? '' : copy[key];
+}
