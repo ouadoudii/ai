@@ -33,7 +33,15 @@ test("the bilingual shell keeps language and data export independently accessibl
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await expect(english).toHaveAttribute("aria-pressed", "true");
   await expect(exportButton).toHaveAccessibleName("Export my data");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'Rhythm helps you easily log food, sleep, energy and well-being, then reveals patterns when they really repeat.');
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Rhythm');
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', 'Discover what shapes your everyday rhythm without turning your life into a tracking project.');
   await picker.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'يساعدك ريثم على تسجيل الطعام والنوم والطاقة والعافية بسهولة، ثم يوضح الأنماط عندما تتكرر فعلاً.');
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'ريثم');
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', 'اكتشف ما يؤثر في إيقاع حياتك اليومية بدون أن تتحول حياتك إلى مشروع للتتبع.');
   await expect(exportButton).toHaveAccessibleName("تصدير بياناتي");
   await exportButton.focus();
   await expect(exportButton).toBeFocused();

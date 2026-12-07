@@ -10,6 +10,13 @@
     document.documentElement.lang = 'en';
     document.documentElement.dir = 'ltr';
     document.title = 'Rhythm — Food, sleep and your everyday rhythm';
+    // Keep the pre-hydration document metadata in the same language as the UI.
+    var description = document.querySelector('meta[name="description"]');
+    var ogTitle = document.querySelector('meta[property="og:title"]');
+    var ogDescription = document.querySelector('meta[property="og:description"]');
+    if (description) description.setAttribute('content', 'Rhythm helps you easily log food, sleep, energy and well-being, then reveals patterns when they really repeat.');
+    if (ogTitle) ogTitle.setAttribute('content', 'Rhythm');
+    if (ogDescription) ogDescription.setAttribute('content', 'Discover what shapes your everyday rhythm without turning your life into a tracking project.');
     var boot = document.getElementById('rhythm-boot');
     var heading = boot && boot.querySelector('h1');
     var loading = document.getElementById(statusId);

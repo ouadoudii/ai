@@ -42,6 +42,13 @@ export const LanguageProvider:React.FC<React.PropsWithChildren>=({children})=>{
     document.documentElement.dir=direction;
     document.body.dir=direction;
     document.title=language==='en'?'Rhythm — Food, sleep and your everyday rhythm':'ريثم — الطعام والنوم وإيقاع الحياة اليومية';
+    document.querySelector('meta[name="description"]')?.setAttribute('content', language==='en'
+      ? 'Rhythm helps you easily log food, sleep, energy and well-being, then reveals patterns when they really repeat.'
+      : 'يساعدك ريثم على تسجيل الطعام والنوم والطاقة والعافية بسهولة، ثم يوضح الأنماط عندما تتكرر فعلاً.');
+    document.querySelector('meta[property="og:title"]')?.setAttribute('content', language==='en'?'Rhythm':'ريثم');
+    document.querySelector('meta[property="og:description"]')?.setAttribute('content', language==='en'
+      ? 'Discover what shapes your everyday rhythm without turning your life into a tracking project.'
+      : 'اكتشف ما يؤثر في إيقاع حياتك اليومية بدون أن تتحول حياتك إلى مشروع للتتبع.');
   },[language]);
   const t=React.useCallback((key:string)=>dictionary[key]?.[language]??key,[language]);
   return <LanguageContext.Provider value={{language,setLanguage,t}}>{children}</LanguageContext.Provider>;
