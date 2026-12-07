@@ -9,6 +9,10 @@ function transcriptFor(id: string) {
 }
 
 export const mealIntentCases = [
+  { name: 'Egyptian attached future eating', transcript: 'هاكل خبز', items: [] },
+  { name: 'Egyptian attached future drinking', transcript: 'هشرب قهوة', items: [] },
+  { name: 'Levantine attached future regional dish', transcript: 'حآكل كبسة دجاج', items: [] },
+  { name: 'Egyptian consumed breakfast before future drink', transcript: 'الفطور أكلت بيض وهشرب قهوة', items: ['بيض'], category: 'breakfast' },
   { name: 'Gulf first-person future eating is not consumption', transcript: 'راح آكل خبز', items: [] },
   { name: 'MSA first-person future eating is not consumption', transcript: 'سوف آكل بيض', items: [] },
   { name: 'Levantine regional future dish is not consumption', transcript: 'رح آكل كبسة دجاج', items: [] },

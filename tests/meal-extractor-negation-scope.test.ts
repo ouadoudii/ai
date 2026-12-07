@@ -38,6 +38,13 @@ describe('multilingual negation clause scope', () => {
 });
 
 describe('deterministic meal capture intent', () => {
+  it('excludes attached Egyptian and Levantine future markers while retaining actual consumption', () => {
+    expect(withoutPlannedMeals('هاكل خبز')).toBe('');
+    expect(withoutPlannedMeals('هشرب قهوة')).toBe('');
+    expect(withoutPlannedMeals('حآكل كبسة دجاج')).toBe('');
+    expect(withoutPlannedMeals('الفطور أكلت بيض وهشرب قهوة').trim()).toBe('الفطور أكلت بيض');
+    expect(extractMealItemsDeterministic('أكلت خبز').mealItems).toEqual(['خبز']);
+  });
   it('recognizes normalized first-person Arabic future eating without discarding real consumption', () => {
     expect(withoutPlannedMeals('راح آكل خبز')).toBe('');
     expect(withoutPlannedMeals('سوف آكل بيض')).toBe('');
