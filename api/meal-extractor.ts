@@ -142,6 +142,8 @@ function tokenMatches(word: string, needle: string): boolean {
 
 const CLAUSE_SEPARATOR = /(\.{2,}|[؛;!?؟\n]|(?<!\p{Nd})\.|\.(?!\p{Nd}))/u;
 const PLANNED_MEAL_CUES = [
+  // Egyptian and Levantine attached first-person future markers.
+  /^و?[هح](?:اكل|ا?شرب)(?: |$)/u,
   /^و?(?:غادي|ناوي|ناويه|سوف|راح|رح|ودي|بدي|بغيت|ابغي|(?:بكره|بكرا|غدا) ممكن) (?:اكل|[نا]اكل|[نا]شرب|[نا]تناول|[نا]فطر|[نا]تغدي|[نا]تعشي|[نا]وجد|[نا]طيب|[نا]جرب|[نا]طلب)(?: |$)/u,
   /^و?س(?:اكل|اشرب|اتناول|اتغدي|اتعشي)(?: |$)/u,
   /^(?:will|going to) (?:eat|drink|have|cook|order)(?: |$)/u,
