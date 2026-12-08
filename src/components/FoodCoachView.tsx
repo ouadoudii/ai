@@ -26,6 +26,7 @@ import { analyzeNutritionType } from '../utils/nutritionTypeEngine';
 import { evaluateNutritionAlarms, GuardianStatus } from '../utils/interventionEngine';
 import { restoreCoachSessionOrDefault, writeCoachSession } from '../utils/coachSession';
 import { SmartInterventionGuardian } from './SmartInterventionGuardian';
+import { CoachFollowUpPills } from './CoachFollowUpPills';
 import { askGeminiCoach } from '../apiClient';
 import { buildCoachFollowUps } from '../utils/coachFollowUps';
 import { useLanguage } from '../i18n';
@@ -201,7 +202,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
   );
   const [inputQuery, setInputQuery] = React.useState(prefillQuestion ?? '');
   const [isTyping, setIsTyping] = React.useState(false);
-  const chatEndRef = React.useRef<HTMLDivElement>(null);
+  const chatHistoryRef = React.useRef<HTMLDivElement>(null);
   const composerRef = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
     if (!prefillQuestion) return;
@@ -267,7 +268,8 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
   }, [chatMessages]);
 
   React.useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const history = chatHistoryRef.current;
+    if (history) history.scrollTop = history.scrollHeight;
   }, [chatMessages, isTyping]);
 
   return (
@@ -522,14 +524,14 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
         </div>
 
         {/* Chat History Box */}
-        <div className="bg-stone-50 rounded-2xl p-4 max-h-80 overflow-y-auto space-y-3.5 border border-stone-200/60 no-scrollbar">
+        <div ref={chatHistoryRef} className="bg-stone-50 rounded-2xl p-4 max-h-80 overflow-y-auto space-y-3.5 border border-stone-200/60 no-scrollbar">
           {chatMessages.map((msg) => {
             const isCoach = msg.sender === 'coach';
             const chatText = !isCoach ? msg.text : msg.id === 'msg-1' ? welcomeMessage : arabicGeneratedCopy(msg.text) ?? 'هذه الرسالة السابقة غير متاحة بالعربية.';
-            const suggestions = msg.id === 'msg-1' ? ARABIC_COACH_SUGGESTIONS : (Array.isArray(msg.suggestions) ? msg.suggestions : []).flatMap(suggestion => {
-              const label = arabicGeneratedCopy(suggestion);
-              return label ? [label] : [];
-            });
+            const suggestions = (Array.isArray(msg.suggestions) ? msg.suggestions : []).filter(suggestion =>
+              typeof suggestion === 'string' &&
+              (language === 'ar' ? Boolean(arabicGeneratedCopy(suggestion)) : Boolean(suggestion.trim())),
+            );
             return (
               <div
                 key={msg.id}
@@ -550,20 +552,22 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
                 </span>
 
                 {/* Suggestions Pills if provided */}
-                {isCoach && suggestions.length > 0 && (
-                  <div data-testid={msg.id === 'msg-1' ? undefined : 'cary-contextual-followups'} className="flex flex-wrap gap-1.5 pt-1 max-w-full">
-                    {suggestions.map((sug, i) => (
+                {isCoach && (msg.id === 'msg-1' ? (
+                  <div className="flex flex-wrap gap-1.5 pt-1 max-w-full">
+                    {ARABIC_COACH_SUGGESTIONS.map(suggestion => (
                       <button
-                        key={i}
+                        key={suggestion}
                         type="button"
-                        onClick={() => msg.id === 'msg-1' ? handleSendMessage(sug) : setInputQuery(sug)}
+                        onClick={() => handleSendMessage(suggestion)}
                         className="text-left px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50 border border-stone-200 hover:border-amber-300 text-stone-700 text-xs font-medium transition-colors shadow-2xs"
                       >
-                        {sug}
+                        {suggestion}
                       </button>
                     ))}
                   </div>
-                )}
+                ) : (
+                  <CoachFollowUpPills suggestions={suggestions} onPrefill={setInputQuery} />
+                ))}
               </div>
             );
           })}
@@ -576,7 +580,6 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
               <span className="ml-1 text-[11px]">المرشد يكتب...</span>
             </div>
           )}
-          <div ref={chatEndRef} />
         </div>
 
         {/* Input Bar */}
@@ -584,6 +587,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
           <input
             ref={composerRef}
             data-testid="cary-chat-composer"
+            dir="auto"
             type="text"
             value={inputQuery}
             onChange={(e) => setInputQuery(e.target.value)}
@@ -594,7 +598,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
               }
             }}
             placeholder="اسأل عن وجباتك أو طاقتك أو عاداتك الغذائية..."
-            className="flex-1 px-4 py-2.5 text-xs sm:text-sm bg-stone-50 border border-stone-200 text-stone-900 rounded-xl focus:border-amber-500 focus:bg-white focus:outline-hidden"
+            className="min-w-0 flex-1 px-4 py-2.5 text-xs sm:text-sm bg-stone-50 border border-stone-200 text-stone-900 rounded-xl focus:border-amber-500 focus:bg-white focus:outline-hidden"
           />
           <button
             type="button"

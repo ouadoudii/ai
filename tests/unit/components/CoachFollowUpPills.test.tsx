@@ -14,6 +14,13 @@ describe('CoachFollowUpPills', () => {
     expect((html.match(/<button/g) ?? []).length).toBe(3);
   });
 
+  it('preserves mixed-script suggestions and lets their text set the direction', () => {
+    const suggestions = ['Why might بيض مسلوق + pain complet matter?', 'ما رأيك في pain complet؟'];
+    const html = renderToStaticMarkup(<CoachFollowUpPills suggestions={suggestions} onPrefill={vi.fn()} />);
+    for (const suggestion of suggestions) expect(html).toContain(suggestion);
+    expect(html.match(/dir="auto"/g)).toHaveLength(2);
+  });
+
   it('renders nothing when Cary has no safe follow-ups', () => {
     expect(renderToStaticMarkup(<CoachFollowUpPills suggestions={[]} onPrefill={vi.fn()} />)).toBe('');
   });

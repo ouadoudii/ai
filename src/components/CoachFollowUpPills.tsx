@@ -17,8 +17,9 @@ export const CoachFollowUpPills: React.FC<CoachFollowUpPillsProps> = ({ suggesti
         <button
           key={suggestion}
           type="button"
+          dir="auto"
           onClick={() => onPrefill(suggestion)}
-          className="text-left px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50 border border-stone-200 hover:border-amber-300 text-stone-700 text-xs font-medium transition-colors shadow-2xs"
+          className="min-w-0 break-words text-start px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50 border border-stone-200 hover:border-amber-300 text-stone-700 text-xs font-medium transition-colors shadow-2xs"
         >
           {suggestion}
         </button>
