@@ -9,11 +9,10 @@ concurrency:
   group: rhythm-writer-isolated-pilot
   cancel-in-progress: false
 jobs:
-  writer:
-    if: github.repository == 'ouadoudii/ai' && github.ref == 'refs/heads/fix/rhythm-writer-pilot' && github.actor == 'ouadoudii'
+  preflight:
+    if: github.repository == 'ouadoudii/ai' && github.ref == 'refs/heads/fix/rhythm-writer-pilot'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: rhythm-writer-pilot
+    timeout-minutes: 3
     steps:
       - name: Verify fixed target and refuse protected branches
         shell: bash
@@ -26,6 +25,14 @@ jobs:
           if allowed "$GITHUB_REPOSITORY" refs/heads/main || allowed "$GITHUB_REPOSITORY" refs/heads/production || allowed "ouadoudii/other" "$GITHUB_REF"; then
             exit 1
           fi
+          printf 'Refused main, production, and other repositories without requesting a credential.\n' >> "$GITHUB_STEP_SUMMARY"
+  writer:
+    needs: preflight
+    if: github.repository == 'ouadoudii/ai' && github.ref == 'refs/heads/fix/rhythm-writer-pilot' && github.actor == 'ouadoudii' && github.event.head_commit.message == 'ci: arm isolated Rhythm writer pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: rhythm-writer-pilot
+    steps:
       - name: Obtain short-lived, single-repository app token
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
