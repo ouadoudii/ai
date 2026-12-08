@@ -1,1 +1,1 @@
-Rhythm writer isolated pilot: one approved test write on this branch only.
+Rhythm owner-authorized Workspace Agent pilot 556.
