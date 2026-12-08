@@ -16,7 +16,7 @@ import {
   ARABIC_FATAL_TITLE,
   buildFatalErrorMarkup,
 } from "./utils/fatalUi";
-import { getUiLanguage, uiDirection } from "./utils/uiLanguage";
+import { getUiLanguage, migrateUiLanguage, uiDirection } from "./utils/uiLanguage";
 import "./index.css";
 
 const rootElement = document.getElementById("root");
@@ -88,6 +88,7 @@ const ReactiveApp: React.FC<React.ComponentProps<typeof App>> = (props) => {
 };
 
 if (!rootElement) throw new Error("Root element #root is missing");
+migrateUiLanguage();
 migrateLegacyStorage();
 // Normalize the exact values App will hydrate before React renders. This closes the
 // gap where a stale/corrupt legacy fallback can survive an already-completed migration.

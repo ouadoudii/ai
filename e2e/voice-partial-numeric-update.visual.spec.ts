@@ -4,7 +4,7 @@ async function installHarness(page: Page, transcript: string) {
   await page.addInitScript((text: string) => {
     const now = new Date();
     const date = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-    localStorage.setItem('rhythm_language_v1','en');
+    localStorage.setItem('rhythm_ui_language_v2', 'ar');
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
     localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify({

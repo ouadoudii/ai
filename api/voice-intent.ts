@@ -2,7 +2,6 @@ import type { Request, Response } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
 import { LIMITS, applyApiSecurityHeaders, cleanText, publicError, rateLimit } from './security.js';
 
-type VoiceLanguage = 'ar' | 'en' | 'de' | 'fr';
 type VoiceIntent = 'profile_goal' | 'journal' | 'meal' | 'other';
 
 let genAiClient: GoogleGenAI | null = null;
@@ -11,10 +10,6 @@ function getGeminiClient(): GoogleGenAI | null {
   if (!apiKey) return null;
   if (!genAiClient) genAiClient = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'moment-app' } } });
   return genAiClient;
-}
-
-function languageOf(value: unknown): VoiceLanguage {
-  return value === 'ar' || value === 'de' || value === 'fr' ? value : 'en';
 }
 
 export default async function handler(req: Request, res: Response) {
@@ -26,19 +21,14 @@ export default async function handler(req: Request, res: Response) {
 
   try {
     const transcript = cleanText(req.body?.transcript, LIMITS.transcript);
-    const language = languageOf(req.body?.language);
     if (!transcript) return publicError(res, 400, 'Invalid transcript');
 
     const ai = getGeminiClient();
     if (!ai) return res.status(200).json({ intent: 'other' satisfies VoiceIntent, confidence: 0, reason: '' });
 
-    const languageInstruction = language === 'de'
-      ? 'Return reason in concise German.'
-      : language === 'fr'
-        ? 'Return reason in concise French.'
-        : language === 'ar'
-          ? 'Return reason in natural Arabic or Darija.'
-          : 'Return reason in concise English.';
+    const languageInstruction = req.body?.language === 'ar'
+      ? 'Return reason in natural Arabic or Darija.'
+      : 'Return reason in concise English.';
 
     const response = await ai.models.generateContent({
       model: 'gemini-3.7-flash',

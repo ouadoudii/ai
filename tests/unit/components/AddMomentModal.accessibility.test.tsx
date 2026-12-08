@@ -33,11 +33,11 @@ const renderModal = (lang: AppLanguage) => {
 
 describe('AddMomentModal accessible dialog contract', () => {
   it.each([
-    ['en', 'ماذا أكلت؟'],
-    ['en', 'ماذا أكلت؟'],
-    ['en', 'ماذا أكلت؟'],
+    ['en', 'What did you have?'],
+    ['fr', 'What did you have?'],
+    ['de', 'What did you have?'],
     ['ar', 'ماذا أكلت؟'],
-  ] as const)('uses the Arabic UI for saved %s locale and connects the heading to the modal', (lang, title) => {
+  ] as const)('resolves saved %s to a supported UI and connects the heading to the modal', (lang, title) => {
     const html = renderModal(lang);
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');

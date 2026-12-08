@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import { GoogleGenAI, Type } from "@google/genai";
 import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
+import voiceCheckIn from "./api/voice-checkin.js";
 import { getCoachIntentResponse } from "./src/utils/coachEngine.js";
 
 dotenv.config();
@@ -47,113 +48,7 @@ app.get("/api/health", (req, res) => {
   res.json({ status: "ok", service: "Cary Engine" });
 });
 
-/**
- * 2. "Sag's mir!" Voice & Text Processing with Gemini
- * Parses natural voice input into structured nutrition & wellbeing check-in
- * and produces warm, empathetic, time-appropriate coach feedback from Cary.
- */
-app.post("/api/voice-checkin", async (req, res) => {
-  try {
-    const { transcript, timeOfDay, userArchetype, currentHour } = req.body;
-
-    if (!transcript || typeof transcript !== "string") {
-      return res.status(400).json({ error: "Transcript is required" });
-    }
-
-    const ai = getGeminiClient();
-
-    if (!ai) {
-      // Fallback if GEMINI_API_KEY is not configured yet
-      return res.json({
-        coachFeedback: {
-          title: "Cary ist für dich da 💚",
-          message: `Ich habe dein Audio erfasst: „${transcript.slice(0, 100)}...“. Toll, dass du dir den Moment für dich nimmst!`,
-          type: "praise",
-          badge: "Cary Check-in",
-          habitScore: 90,
-        },
-        extractedData: {
-          mealDetected: false,
-          sleepHours: null,
-          energyLevel: 4,
-          mood: "energized",
-        },
-      });
-    }
-
-    const systemPrompt = `Du bist "Cary", die fürsorgliche, herzliche und feinfühlige Begleiterin für achtsame Ernährung, Schlaf und echtes Wohlbefinden. Dein Name ist Programm: Du sorgst dich aufrichtig ("to care") um den Menschen, der zu dir spricht.
-Der Nutzer hat soeben über die Sprachfunktion ("Sag's mir!") eine vertraute WhatsApp-ähnliche Sprachnachricht an dich gerichtet.
-
-Deine Haltung & Tonalität:
-- Fürsorglich, warm, verständnisvoll und bestärkend (wie eine empathische, kluge Freundin).
-- Niemals belehrend, dogmatisch oder strafend. Keine starren Diät-Regeln.
-- Verstehe die Nachricht im Kontext der aktuellen Tageszeit (${timeOfDay || "heute"}, ca. ${currentHour || 12}:00 Uhr) und des Ernährungstyps (${userArchetype || "intuitiv"}).
-- Formuliere eine herzliche Antwort (max. 2-3 kurze, kraftvolle Sätze). Schließe gerne einen sanften Wohlfühl- oder Bio-Impuls ein (z. B. Glas Wasser, 3 Minuten frische Luft, genussvolles Kauen, sanftes Entspannen).
-- Extrahiere strukturierte Daten aus dem Gesagten.`;
-
-    const response = await ai.models.generateContent({
-      model: "gemini-3.7-flash",
-      contents: `Transkript der Sprachnachricht: "${transcript}"`,
-      config: {
-        systemInstruction: systemPrompt,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            coachTitle: {
-              type: Type.STRING,
-              description: "Kurze herzliche Überschrift, z. B. 'Super Tagesstart! 🌅' oder 'Achtsamer Genussmoment 🥑'",
-            },
-            coachResponse: {
-              type: Type.STRING,
-              description: "Herzliche, einfühlsame Antwort (2-3 Sätze)",
-            },
-            badge: {
-              type: Type.STRING,
-              description: "Kurzes Badge-Label, z. B. 'Mindful Check-in', 'Schlaf-Erholung', 'Protein-Booster'",
-            },
-            habitScore: {
-              type: Type.NUMBER,
-              description: "Achtsamkeits-Score von 60 bis 100",
-            },
-            extractedData: {
-              type: Type.OBJECT,
-              properties: {
-                mealTitle: { type: Type.STRING, description: "Falls ein Gericht erwähnt wurde, sonst leer" },
-                mealCategory: { type: Type.STRING, description: "breakfast, lunch, dinner, snack oder leer" },
-                sleepHours: { type: Type.NUMBER, description: "Erwähnte Schlafstunden oder null" },
-                energyLevel: { type: Type.NUMBER, description: "Geschätztes Energielevel 1 bis 5" },
-                mood: { type: Type.STRING, description: "energized, happy, relaxed, sluggish, stressed" },
-                hungerBefore: { type: Type.NUMBER, description: "Geschätzter Vor-Hunger 1 bis 5" },
-                fullnessAfter: { type: Type.NUMBER, description: "Geschätzte Sättigung 1 bis 5" },
-              },
-            },
-          },
-          required: ["coachTitle", "coachResponse", "badge", "habitScore"],
-        },
-      },
-    });
-
-    const parsed = JSON.parse(response.text || "{}");
-
-    return res.json({
-      coachFeedback: {
-        title: parsed.coachTitle || "Danke für dein Teilen! 💚",
-        message: parsed.coachResponse || "Toll, dass du dir heute diesen Moment für deine Gesundheit nimmst.",
-        badge: parsed.badge || "Sag's mir! Impuls",
-        habitScore: parsed.habitScore || 88,
-        type: "praise",
-      },
-      extractedData: parsed.extractedData || {},
-    });
-  } catch (error: any) {
-    console.error("Error in /api/voice-checkin:", error);
-    return res.status(500).json({
-      error: "AI Voice Processing failed",
-      details: error.message,
-    });
-  }
-});
+app.post("/api/voice-checkin", voiceCheckIn);
 
 /**
  * 3. Business Intelligence & Matrix Classification (Server-side Core)
@@ -207,89 +102,89 @@ app.post("/api/analyze-archetype", async (req, res) => {
 
     // Archetype Classification Matrix
     let archetype = "intuitive_mindful";
-    let typeName = "Der intuitive Genießer";
-    let subtitle = "Ausgewogene Balance aus Genuss, Körpergefühl & Achtsamkeit";
-    let badge = "Intuitiv & Achtsam";
+    let typeName = "The intuitive eater";
+    let subtitle = "A balance of enjoyment, body awareness and mindfulness";
+    let badge = "Intuitive and mindful";
     let description =
-      "Du hörst gut auf deine natürlichen Hunger- und Sättigungssignale. Deine Mahlzeiten werden bevorzugt in Ruhe genossen. Dein Körper reagiert direkt auf Qualität und Bekömmlichkeit.";
+      "You pay attention to hunger and fullness cues and tend to enjoy meals at a relaxed pace. You notice how different meals make you feel.";
     let sleepNutritionCorrelation =
-      "Guter Schlaf führt bei dir direkt zu stabilerem Sättigungsgefühl und weniger Snack-Bedürfnis am Vormittag.";
-    let optimalMealTiming = "Regelmäßiges 3-Mahlzeiten-Intervall (08:00 | 12:30 | 18:30) ohne späte Nachtsnacks.";
+      "Notice whether better sleep comes with steadier fullness and less need for a morning snack.";
+    let optimalMealTiming = "A regular three-meal schedule (08:00 | 12:30 | 18:30) without late-night snacks.";
 
     if (proteinRatio >= 0.35) {
       archetype = "protein_performer";
-      typeName = "Der protein-optimierte Performer";
-      subtitle = "Fokus auf Muskelregeneration, Sättigungsdichte & Energie";
+      typeName = "The protein-focused eater";
+      subtitle = "Focus on muscle recovery, fullness and energy";
       badge = "High Protein Focus";
       description =
-        "Du achtest gezielt auf nährstoff- und proteinreiche Mahlzeiten. Du nutzt Ernährung aktiv als Treibstoff für Leistungsfähigkeit, Konzentration und sportliche Regeneration.";
+        "You prioritize nutrient- and protein-rich meals to support performance, concentration and recovery.";
       sleepNutritionCorrelation =
-        "Ausreichend Protein am Abend verbessert deine Tiefschlafphasen und verhindert nächtliche Blutzuckerschwankungen.";
-      optimalMealTiming = "Protein-Timing: 25-35g Protein pro Hauptmahlzeit mit 4-stündigem Abstand.";
+        "Notice how the protein in your evening meal relates to your sleep.";
+      optimalMealTiming = "Protein timing: 25–35 g per main meal, with meals four hours apart.";
     } else if (lateDinnerRatio >= 0.35 || screenDistractedCount >= 3) {
       archetype = "circadian_rhythm";
-      typeName = "Der circadiane Abend-Genießer";
-      subtitle = "Tendenz zu späteren Mahlzeiten & geselligem Ausklang";
+      typeName = "The evening eater";
+      subtitle = "Tends toward later meals and a social evening";
       badge = "Circadian Optimization";
       description =
-        "Du nimmst dir abends gerne Zeit für reichhaltigere Gerichte. Deine größte Coaching-Chance liegt in der zeitlichen Vorverlegung des Abendessens, um die Schlafregeneration zu maximieren.";
+        "You tend to make time for a substantial dinner. You could explore how an earlier dinner relates to your sleep.";
       sleepNutritionCorrelation =
-        "Ein Abendessen vor 19:30 Uhr vertieft deine REM-Schlafphasen spürbar und verhindert morgendliche Trägheit.";
-      optimalMealTiming = "Früheres Abendessen (vor 19:30 Uhr) + 12h nächtliche Magenpause.";
+        "Notice whether an earlier dinner relates to how rested you feel in the morning.";
+      optimalMealTiming = "An earlier dinner (before 19:30) and a 12-hour overnight break between meals.";
     } else if (breakfastCount === 0 && momentCount >= 3) {
       archetype = "intermittent_balancer";
-      typeName = "Der Intervall- & Rhythmus-Typ";
-      subtitle = "Natürliches 16:8 Fasten & stabiles Nachmittags-Plateau";
+      typeName = "The meal-window eater";
+      subtitle = "A 16:8 meal window and a steady afternoon pattern";
       badge = "Intermittent Rhythm";
       description =
-        "Dein Körper kommt morgens hervorragend ohne schwere Kost in Schwung. Dein erstes Energiefenster öffnet sich gegen Mittag, wo du nährstoffreich auftankst.";
+        "You tend to eat more lightly in the morning and have a substantial meal around midday.";
       sleepNutritionCorrelation =
-        "Durch die frühere letzte Mahlzeit schläfst du tiefer und wachst mit natürlicher Leichtigkeit auf.";
-      optimalMealTiming = "Essensfenster von 11:30 bis 19:30 Uhr (16:8 Fasten-Rhythmus).";
+        "Notice whether an earlier last meal relates to how rested you feel.";
+      optimalMealTiming = "A meal window from 11:30 to 19:30 (16:8 schedule).";
     }
 
     const traits = [
       {
-        name: "Achtsamkeits-Index",
+        name: "Mindful eating",
         score: Math.min(10, Math.max(4, Math.round(mindfulRatio * 10) + 5)),
         max: 10,
-        label: mindfulRatio > 0.4 ? "Sehr hoch" : "Ausbaufähig",
+        label: mindfulRatio > 0.4 ? "Very high" : "Room to grow",
         color: "amber",
       },
       {
-        name: "Sättigungs-Präzision",
+        name: "Fullness awareness",
         score: overfullCount > 1 ? 6 : 9,
         max: 10,
-        label: overfullCount > 1 ? "Sensibel bei Stufe 5" : "Hervorragend (Stufe 4)",
+        label: overfullCount > 1 ? "Often very full (level 5)" : "Comfortably full (level 4)",
         color: "emerald",
       },
       {
-        name: "Nährstoff- & Proteindichte",
+        name: "Nutrient and protein density",
         score: Math.min(10, Math.max(5, Math.round(proteinRatio * 10) + 4)),
         max: 10,
-        label: proteinRatio > 0.3 ? "Optimal (High)" : "Solide Basis",
+        label: proteinRatio > 0.3 ? "High" : "Solid foundation",
         color: "indigo",
       },
       {
-        name: "Schlaf-Ernährungs-Harmonie",
+        name: "Sleep and meal timing",
         score: lateDinnerRatio > 0.3 ? 6 : 9,
         max: 10,
-        label: lateDinnerRatio > 0.3 ? "Optimierungs-Potenzial" : "Stark synchronisiert",
+        label: lateDinnerRatio > 0.3 ? "Room to explore" : "Closely aligned",
         color: "rose",
       },
     ];
 
     const dos = [
-      "Halte das 20-Minuten-Ess-Tempo bei, damit das natürliche Sättigungssignal greift.",
-      "Kombiniere jede Hauptmahlzeit mit einer verlässlichen Proteinquelle (Ei, Fisch, Hülsenfrüchte, Tofu).",
-      "Trinke 15 Minuten vor dem Essen ein Glas stilles Wasser für optimale Verdauungsenzyme.",
-      "Nutze den WhatsApp-Sprach-Check-in ('Sag's mir!') für müheloses Dokumentieren ohne Tippaufwand.",
+      "Take time to eat so you can notice when you feel full.",
+      "Include a source of protein such as eggs, fish, pulses or tofu in main meals.",
+      "Keep water handy around mealtimes.",
+      "Use a voice check-in to keep a journal without typing.",
     ];
 
     const donts = [
-      "Keine Mahlzeiten nebenbei am Laptop oder mit Social-Media-Scrolling herunterschlingen.",
-      "Große fettige Portionen nach 21:00 Uhr vermeiden, um das Herz-Kreislauf-System nachts zu schonen.",
-      "Hungersignale nicht mit übermäßigem Kaffee oder Energy Drinks unterdrücken.",
+      "Avoid rushing through meals while working or scrolling.",
+      "Notice whether large late meals affect how you feel overnight.",
+      "Avoid using coffee or energy drinks to suppress hunger.",
     ];
 
     // Optional Gemini Deep Personalization if available
@@ -297,16 +192,16 @@ app.post("/api/analyze-archetype", async (req, res) => {
     const ai = getGeminiClient();
     if (ai && moments.length > 0) {
       try {
-        const prompt = `Analysiere kurz das Ernährungsmuster:
-Archetyp: ${typeName}
-Momente: ${JSON.stringify(moments.slice(0, 5).map((m: any) => ({ title: m.title, time: m.time, mood: m.mood, pace: m.eatingPace, fullness: m.fullnessLevel })))}
-Gib 1 fürsorglichen, präzisen Bio-Rhythmus-Tipp von Cary für diesen Nutzer.`;
+        const prompt = `Briefly describe the eating pattern:
+Archetype: ${typeName}
+Moments: ${JSON.stringify(moments.slice(0, 5).map((m: any) => ({ title: m.title, time: m.time, mood: m.mood, pace: m.eatingPace, fullness: m.fullnessLevel })))}
+Offer one concise, supportive observation about daily rhythms.`;
 
         const geminiRes = await ai.models.generateContent({
           model: "gemini-3.7-flash",
           contents: prompt,
           config: {
-            systemInstruction: "Du bist Cary, die fürsorgliche Begleiterin für Gesundheit und Ernährung. Antworte in 1 prägnanten, warmen Satz auf Deutsch.",
+            systemInstruction: "You are Rhythm, a supportive food and wellbeing companion. Reply in one concise, warm English sentence.",
           },
         });
         geminiInsight = geminiRes.text?.trim();
@@ -330,7 +225,7 @@ Gib 1 fürsorglichen, präzisen Bio-Rhythmus-Tipp von Cary für diesen Nutzer.`;
       dos,
       donts,
       recommendedFocus:
-        geminiInsight || "Fokussiere dich auf die Synchronisation zwischen Schlafqualität und leichtem Abendessen für maximale Tagesenergie.",
+        geminiInsight || "Notice whether a lighter dinner relates to how you sleep and feel the next day.",
       sleepNutritionCorrelation,
       optimalMealTiming,
     });

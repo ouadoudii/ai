@@ -15,7 +15,7 @@ describe("mobile bottom navigation language behavior", () => {
     };
   });
 
-  it("renders the complete mobile navigation in Arabic when French is persisted", () => {
+  it("renders the complete mobile navigation in English when French is persisted", () => {
     const html = renderToString(
       <LanguageProvider>
         <MobileBottomNav
@@ -26,12 +26,12 @@ describe("mobile bottom navigation language behavior", () => {
         />
       </LanguageProvider>,
     );
-    expect(html).toContain("اكتشافاتك");
-    expect(html).toContain("لحظاتي");
-    expect(html).toContain("اليوم");
-    expect(html).toContain("بياناتي");
+    expect(html).toContain("Discoveries");
+    expect(html).toContain("My moments");
+    expect(html).toContain("Today");
+    expect(html).toContain("My data");
     expect(html).not.toContain("اللغة");
-    expect(html).not.toContain("My moments");
+    expect(html).not.toContain("Mes moments");
   });
 
   it("marks only the active mobile destination as the current page for assistive technology", () => {
@@ -69,7 +69,7 @@ describe("mobile bottom navigation language behavior", () => {
       expect(html).not.toContain("Deutsch");
       expect(html).not.toContain("Français");
       expect(html).toContain('data-testid="personal-data-export"');
-      expect(html).toContain("تصدير بياناتي");
+      expect(html).toContain(persistedLanguage === "ar" ? "تصدير بياناتي" : "Export my data");
     }
   });
 });

@@ -23,8 +23,6 @@ const dictionary: Dictionary = {
 };
 const fallbackT=(key:string)=>dictionary[key]?.ar??key;
 
-// The old preference is legacy input, not a deliberate bilingual opt-in.
-export const resolveInitialLanguage=(_saved:string|null,_locales:string[]):AppLanguage=>'ar';
 export const isSupportedUiLanguage=(language:AppLanguage):language is UiLanguage=>isUiLanguage(language);
 
 const LanguageContext=React.createContext<{language:AppLanguage;setLanguage:(lang:AppLanguage)=>void;t:(key:string)=>string}>({language:'ar',setLanguage:()=>{},t:fallbackT});

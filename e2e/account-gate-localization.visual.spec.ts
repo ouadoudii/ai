@@ -13,36 +13,40 @@ async function seedFreshGate(page: any, language: LegacyLanguage) {
 }
 
 for (const legacyLanguage of legacyLanguages) {
-  test(`account gate starts in Arabic for legacy locale ${legacyLanguage ?? 'unset'}`, async ({ page }, testInfo) => {
+  const ar = legacyLanguage === null || legacyLanguage === 'ar';
+  const copy = ar
+    ? { title: 'أيامك. أنماطك.', brand: 'ريثم', intro: 'ابدأ على هذا الجهاز أو استخدم حساباً لمزامنة تسجيلاتك.', device: 'ابدأ على هذا الجهاز', signin: 'تسجيل الدخول', signup: 'إنشاء حساب', welcome: 'مرحباً بعودتك', email: 'البريد الإلكتروني', password: 'كلمة المرور', newAccount: 'إنشاء حساب جديد' }
+    : { title: 'Your days. Your rhythm.', brand: 'Rhythm', intro: 'Start on this device, or use an account to sync your entries.', device: 'Start on this device', signin: 'Sign in', signup: 'Create an account', welcome: 'Welcome back', email: 'Email address', password: 'Password', newAccount: 'Create a new account' };
+  test(`account gate uses ${ar ? 'Arabic' : 'English'} for legacy locale ${legacyLanguage ?? 'unset'}`, async ({ page }, testInfo) => {
     await seedFreshGate(page, legacyLanguage);
     await page.goto('/');
 
-    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
-    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('heading', { name: 'أيامك. أنماطك.' })).toBeVisible();
-    await expect(page.getByText('ريثم', { exact: true })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', ar ? 'ar' : 'en');
+    await expect(page.locator('html')).toHaveAttribute('dir', ar ? 'rtl' : 'ltr');
+    await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
+    await expect(page.getByText(copy.brand, { exact: true })).toBeVisible();
     await expect(page.locator('#account-language')).toHaveCount(0);
     await expect(page.getByText('Deutsch', { exact: true })).toHaveCount(0);
     await expect(page.getByTestId('ui-language-choice').getByRole('button', { name: 'English' })).toBeVisible();
     await expect(page.getByText('Français', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('ابدأ على هذا الجهاز أو استخدم حساباً لمزامنة تسجيلاتك.')).toBeVisible();
-    await expect(page.getByRole('button', { name: /ابدأ على هذا الجهاز/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /تسجيل الدخول/ }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /إنشاء حساب/ }).first()).toBeVisible();
+    await expect(page.getByText(copy.intro)).toBeVisible();
+    await expect(page.getByRole('button', { name: copy.device })).toBeVisible();
+    await expect(page.getByRole('button', { name: copy.signin }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: copy.signup }).first()).toBeVisible();
 
-    await page.screenshot({ path: testInfo.outputPath(`account-gate-arabic-${legacyLanguage ?? 'unset'}.png`), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath(`account-gate-${legacyLanguage ?? 'unset'}.png`), fullPage: true });
 
-    await page.getByRole('button', { name: /تسجيل الدخول/ }).first().click();
-    await expect(page.getByRole('heading', { name: 'مرحباً بعودتك' })).toBeVisible();
-    await expect(page.getByPlaceholder('البريد الإلكتروني')).toBeVisible();
-    await expect(page.getByPlaceholder('كلمة المرور')).toBeVisible();
+    await page.getByRole('button', { name: copy.signin }).first().click();
+    await expect(page.getByRole('heading', { name: copy.welcome })).toBeVisible();
+    await expect(page.getByPlaceholder(copy.email)).toBeVisible();
+    await expect(page.getByPlaceholder(copy.password)).toBeVisible();
 
-    const createAccount = page.getByRole('button', { name: 'إنشاء حساب جديد', exact: true });
+    const createAccount = page.getByRole('button', { name: copy.newAccount, exact: true });
     await expect(createAccount).toBeVisible();
     await createAccount.click();
-    await expect(page.getByRole('heading', { name: 'إنشاء حساب' })).toBeVisible();
-    await expect(page.getByPlaceholder('البريد الإلكتروني')).toBeVisible();
-    await expect(page.getByPlaceholder('كلمة المرور')).toBeVisible();
+    await expect(page.getByRole('heading', { name: copy.signup })).toBeVisible();
+    await expect(page.getByPlaceholder(copy.email)).toBeVisible();
+    await expect(page.getByPlaceholder(copy.password)).toBeVisible();
   });
 }
 

@@ -5,7 +5,13 @@
   var timeoutMessage = 'لم يبدأ التطبيق بعد 8 ثوانٍ. يُرجى تحديث الصفحة والمحاولة مرة أخرى.';
 
   var english = false;
-  try { english = localStorage.getItem('rhythm_ui_language_v2') === 'en'; } catch { /* Arabic default */ }
+  try {
+    // Keep startup recovery in sync with src/utils/uiLanguage.ts when the app bundle cannot load.
+    var saved = localStorage.getItem('rhythm_ui_language_v2') ||
+      localStorage.getItem('rhythm_language_v1') ||
+      localStorage.getItem('cary_app_lang');
+    english = Boolean(saved) && saved !== 'ar';
+  } catch { /* Arabic default */ }
   if (english) {
     document.documentElement.lang = 'en';
     document.documentElement.dir = 'ltr';

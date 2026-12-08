@@ -1,7 +1,7 @@
-import {describe,expect,it} from 'vitest';
-import {resolveInitialLanguage} from '../../src/i18n';
+import {describe,expect,it,vi} from 'vitest';
+import {readUiLanguage} from '../../src/utils/uiLanguage';
 
-describe('Arabic-only product UI locale resolution', () => {
+describe('Product UI locale resolution', () => {
   it.each([
     [null, ['de-DE','en-US']],
     [null, ['fr-FR','en-US']],
@@ -11,7 +11,13 @@ describe('Arabic-only product UI locale resolution', () => {
     ['de', ['ar-MA']],
     ['fr', ['en-US']],
     ['ar', ['fr-FR']],
-  ] as const)('uses Arabic regardless of persisted locale or browser languages', (saved, locales) => {
-    expect(resolveInitialLanguage(saved, [...locales])).toBe('ar');
+  ] as const)('resolves saved %s independently of browser languages %j', (saved, locales) => {
+    vi.stubGlobal('navigator', { languages: locales, language: locales[0] });
+    try {
+      const storage = { getItem: (key: string) => key === 'rhythm_language_v1' ? saved : null };
+      expect(readUiLanguage(storage)).toBe(saved === 'ar' || saved === null ? 'ar' : 'en');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

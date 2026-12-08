@@ -81,7 +81,7 @@ describe('voice check-in endpoint', () => {
     expect(JSON.parse(requestBody).messages[0].content).toContain('UI language is Arabic');
   });
 
-  it('keeps German voice extraction and feedback in German', async () => {
+  it('preserves German meal text with English feedback for a legacy German setting', async () => {
     delete process.env.GEMINI_API_KEY;
     process.env.GROQ_API_KEY = 'test-key';
     let requestBody = '';
@@ -95,9 +95,9 @@ describe('voice check-in endpoint', () => {
     expect(response.statusCode).toBe(200);
     expect(response.body.extractedData.extractionEngine).toBe('groq-semantic');
     expect(response.body.extractedData.mealItems).toEqual(['Vollkornbrot mit Frischkäse']);
-    expect(response.body.coachFeedback.title).toContain('Sprachnotiz');
-    expect(response.body.coachFeedback.badge).toBe('Sprach-Check-in');
-    expect(JSON.parse(requestBody).messages[0].content).toContain('UI language is German');
+    expect(response.body.coachFeedback.title).toContain('Voice journal');
+    expect(response.body.coachFeedback.badge).toBe('Voice check-in');
+    expect(JSON.parse(requestBody).messages[0].content).toContain('UI language is English');
   });
 
   it('passes a focused composite-meal clarification to the client without losing known details', async () => {
@@ -105,7 +105,7 @@ describe('voice check-in endpoint', () => {
     process.env.GROQ_API_KEY = 'test-key';
     vi.stubGlobal('fetch', vi.fn(async () => groqResponse({
       mealDetected:true, mealTitle:'Döner mit Hähnchen und Knoblauchsauce', mealItems:['Döner','Hähnchen','Knoblauchsauce'], mealCategory:'lunch', mealContext:'',
-      clarificationQuestion:'War er im Brot oder als Teller, und wie groß war die Portion?',
+      clarificationQuestion:'Was it in bread or on a plate, and how large was the portion?',
       meals:[{category:'lunch',timeOfDay:'midday',time:'',mealTitle:'Döner mit Hähnchen und Knoblauchsauce',mealItems:['Döner','Hähnchen','Knoblauchsauce'],hungerBefore:0,fullnessAfter:0}],
       ...wellbeingEmpty,
     })));
@@ -115,7 +115,7 @@ describe('voice check-in endpoint', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.body.extractedData.mealItems).toEqual(['Döner','Hähnchen','Knoblauchsauce']);
-    expect(response.body.extractedData.clarificationQuestion).toBe('War er im Brot oder als Teller, und wie groß war die Portion?');
+    expect(response.body.extractedData.clarificationQuestion).toBe('Was it in bread or on a plate, and how large was the portion?');
   });
 
   it('returns localized German fallback meal names when AI providers are unavailable', async () => {
@@ -127,8 +127,8 @@ describe('voice check-in endpoint', () => {
     expect(response.body.extractedData.mealItems).toEqual(expect.arrayContaining(['Brot','Kaffee mit Milch']));
     expect(response.body.extractedData.mealTitle).toContain('Brot');
     expect(response.body.extractedData.mealTitle).not.toMatch(/[\u0600-\u06FF]/);
-    expect(response.body.coachFeedback.title).toMatch(/Sprachnotiz|Moment ist bei dir/);
-    expect(response.body.coachFeedback.badge).toBe('Sprach-Check-in');
+    expect(response.body.coachFeedback.title).toMatch(/Voice journal|Moment is with you/);
+    expect(response.body.coachFeedback.badge).toBe('Voice check-in');
   });
 
   it('keeps deterministic extraction as fallback when semantic providers are unavailable', async () => {

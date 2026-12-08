@@ -13,6 +13,7 @@ async function openHarness(browser: Browser, device: DeviceCase, language: Langu
   const page = await context.newPage();
   await page.addInitScript(({ language, transcripts }) => {
     localStorage.setItem('rhythm_language_v1', language);
+    localStorage.setItem('rhythm_ui_language_v2', 'ar');
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
@@ -75,8 +76,7 @@ async function openHarness(browser: Browser, device: DeviceCase, language: Langu
 async function capture(page: Page, device: DeviceCase) {
   await page.getByTestId(device === 'desktop' ? 'desktop-capture-button' : 'primary-capture-button').click();
   await page.locator('[data-capture-method="voice"]').click();
-  // The product UI is Arabic-only even when a persisted legacy locale exists.
-  // `language` still selects the transcript transport exercised by this harness.
+  // The current Arabic preference selects the microphone-to-transcription transport.
   await page.getByRole('button', { name: 'ابدأ التسجيل' }).click();
   await page.getByRole('button', { name: 'إيقاف التسجيل' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

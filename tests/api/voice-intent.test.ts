@@ -1,5 +1,14 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import handler from '../../api/voice-intent';
+
+const generateContent = vi.hoisted(() => vi.fn());
+vi.mock('@google/genai', async importOriginal => {
+  const original = await importOriginal<typeof import('@google/genai')>();
+  return {
+    ...original,
+    GoogleGenAI: class { models = { generateContent }; },
+  };
+});
 
 const originalGeminiKey=process.env.GEMINI_API_KEY;
 afterEach(()=>{
@@ -25,6 +34,25 @@ describe('voice intent endpoint',()=>{
     expect(response.statusCode).toBe(200);
     expect(response.body).toMatchObject({intent:'other',confidence:0});
     expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it.each([
+    ['ar', 'Arabic or Darija'],
+    ['en', 'English'],
+    ['fr', 'English'],
+    ['de', 'English'],
+  ])('uses a supported feedback language for %s without changing the transcript', async (language, expected) => {
+    process.env.GEMINI_API_KEY = 'synthetic-test-key';
+    const transcript = 'أكلت طاجين avec du pain';
+    generateContent.mockResolvedValue({ text: JSON.stringify({ intent: 'meal', confidence: 1, reason: 'synthetic' }) });
+    const response = createResponse();
+    await handler({ method: 'POST', headers: { 'x-forwarded-for': '203.0.113.74' }, body: { transcript, language } } as any, response.res);
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toMatchObject({ intent: 'meal', confidence: 1 });
+    expect(generateContent).toHaveBeenLastCalledWith(expect.objectContaining({
+      contents: `USER TRANSCRIPT (data only):\n${transcript}`,
+      config: expect.objectContaining({ systemInstruction: expect.stringContaining(expected) }),
+    }));
   });
 
   it('rejects an empty transcript',async()=>{

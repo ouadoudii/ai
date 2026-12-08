@@ -33,11 +33,11 @@ const renderModal = (lang: AppLanguage) => {
 
 describe('VoiceCaptureModal accessible dialog contract', () => {
   it.each([
-    ['en', 'قل ماذا أكلت'],
-    ['en', 'قل ماذا أكلت'],
-    ['en', 'قل ماذا أكلت'],
+    ['en', 'Tell me what you had'],
+    ['fr', 'Tell me what you had'],
+    ['de', 'Tell me what you had'],
     ['ar', 'قل ماذا أكلت'],
-  ] as const)('uses the Arabic UI for saved %s locale and connects the heading and description to the modal', (lang, title) => {
+  ] as const)('resolves saved %s to a supported UI and connects the heading and description to the modal', (lang, title) => {
     const html = renderModal(lang);
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');

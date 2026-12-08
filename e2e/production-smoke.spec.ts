@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('Arabic guest captures and retains a meal', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('rhythm_language_v1', 'fr');
+    localStorage.setItem('rhythm_ui_language_v2', 'ar');
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
