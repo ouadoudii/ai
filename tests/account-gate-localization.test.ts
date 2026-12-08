@@ -21,7 +21,7 @@ describe('Arabic-first bilingual account gate',()=>{
     expect(copy).not.toContain("de:{");
     expect(copy).not.toContain("fr:{");
     expect(component).toContain("setMessage('created')");
-    expect(component).toContain("catch{setError(screen==='signup'?'signupFailed':'failed')}");
+    expect(component).toMatch(/catch\s*\{\s*if \(activeSubmission\.current === submission\) \{\s*setError\(screen==='signup'\?'signupFailed':'failed'\);\s*\}\s*\}/);
     expect(copy).toContain("signupFailed:'تعذر إنشاء الحساب'");
     expect(copy).toContain("signupRecovery:'راجع البريد الإلكتروني وكلمة المرور أو حاول بعد قليل.");
     expect(component).not.toContain('x instanceof Error?x.message:c.failed');
@@ -54,7 +54,7 @@ describe('Arabic-first bilingual account gate',()=>{
     expect(component).toContain('aria-invalid={passwordError?true:undefined}');
     expect(component).toContain('autoComplete="email"');
     expect(component).toContain("autoComplete={screen==='login'?'current-password':'new-password'}");
-    expect(component).toContain("const showScreen=(next:'choice'|'login'|'signup')=>{setError(null);setMessage(null);setEmailError(null);setPasswordError(null);setScreen(next)}");
+    expect(component).toMatch(/const showScreen = .* => \{\s*invalidateSubmission\(\);\s*setError\(null\);\s*setMessage\(null\);\s*setEmailError\(null\);\s*setPasswordError\(null\);\s*setScreen\(next\);\s*\}/);
     expect(component).toContain('aria-busy={busy}');
     expect(component).toContain('focus-visible:outline');
   });

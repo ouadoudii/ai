@@ -50,14 +50,13 @@ export async function signInWithPassword(email: string, password: string): Promi
     body: JSON.stringify({ email: email.trim(), password }),
   });
   const data = await readResponse(res);
-  const session: CarySession = {
+  // The caller can persist the session once the submission is still current.
+  return {
     access_token: data.access_token,
     refresh_token: data.refresh_token,
     expires_at: data.expires_at,
     user: data.user,
   };
-  storeSession(session);
-  return session;
 }
 
 export function getEmailConfirmationRedirectUrl(): string | null {
@@ -84,7 +83,6 @@ export async function signUpWithPassword(email: string, password: string): Promi
     expires_at: data.expires_at,
     user: data.user,
   };
-  storeSession(session);
   return { session, needsEmailConfirmation: false };
 }
 
