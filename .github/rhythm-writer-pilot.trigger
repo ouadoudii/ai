@@ -1,1 +1,1 @@
-Credential-free preflight only, v2. Do not arm the writer or touch any production branch.
+Rhythm writer isolated pilot: one approved test write on this branch only.
