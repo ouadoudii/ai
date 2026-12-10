@@ -19,6 +19,14 @@ import {
 import { getUiLanguage, migrateUiLanguage, uiDirection } from "./utils/uiLanguage";
 import "./index.css";
 
+function registerOfflineAppShell() {
+  if (import.meta.env.PROD && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/rhythm-offline.js", { updateViaCache: "none" }).catch(() => {
+      // The app remains usable online when offline storage is unavailable.
+    });
+  }
+}
+
 const rootElement = document.getElementById("root");
 
 function showFatalError(_error: unknown) {
@@ -87,6 +95,11 @@ const ReactiveApp: React.FC<React.ComponentProps<typeof App>> = (props) => {
   return <App {...props} />;
 };
 
+const OfflineAppShell = () => {
+  React.useEffect(registerOfflineAppShell, []);
+  return null;
+};
+
 if (!rootElement) throw new Error("Root element #root is missing");
 migrateUiLanguage();
 migrateLegacyStorage();
@@ -106,6 +119,7 @@ try {
 }
 createRoot(rootElement).render(
   <StrictMode>
+    <OfflineAppShell />
     <RuntimeErrorBoundary>
       <LanguageProvider>
         <CaryAccountGate>
