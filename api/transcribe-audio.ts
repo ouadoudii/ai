@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { LIMITS, cleanText, publicError } from './security.js';
+import { LIMITS, cleanText, publicError, requestAssistantLocale } from './security.js';
 
 const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
 type VoiceLanguage = 'ar' | 'en' | 'de' | 'fr';
@@ -77,17 +77,18 @@ export default async function handler(req: Request, res: Response) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
 
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  if (!process.env.GROQ_API_KEY) return res.status(503).json({ error: 'Server transcription is not configured' });
+  const language = requestAssistantLocale(req);
+  if (req.method !== 'POST') return publicError(res, 405, 'Method not allowed', language);
+  if (!process.env.GROQ_API_KEY) return publicError(res, 503, 'Server transcription is not configured', language);
 
   try {
     const contentType = String(req.headers['content-type'] || 'audio/webm').split(';')[0].toLowerCase();
     if (!contentType.startsWith('audio/') && contentType !== 'application/octet-stream') {
-      return publicError(res, 415, 'Unsupported audio type');
+      return publicError(res, 415, 'Unsupported audio type', language);
     }
 
     const audio = await readRawBody(req);
-    if (!audio.length) return publicError(res, 400, 'Missing audio');
+    if (!audio.length) return publicError(res, 400, 'Missing audio', language);
     const preferredLanguage = requestedVoiceLanguage(req);
 
     // First let Whisper identify the language itself. This performs better for
@@ -117,10 +118,10 @@ export default async function handler(req: Request, res: Response) {
       return res.status(200).json({ text: forced.text, engine: `whisper-large-v3-${retryLanguage}-retry`, detectedLanguage: forced.language });
     }
   } catch (error: any) {
-    if (error?.message === 'audio-too-large') return publicError(res, 413, 'Audio too large');
+    if (error?.message === 'audio-too-large') return publicError(res, 413, 'Audio too large', language);
     const status = Number(error?.status);
-    if (status === 429) return res.status(429).json({ error: 'Transcription rate limit reached' });
+    if (status === 429) return publicError(res, 429, 'Transcription rate limit reached', language);
     console.warn('Server transcription unavailable');
-    return res.status(502).json({ error: 'Server transcription unavailable' });
+    return publicError(res, 502, 'Server transcription unavailable', language);
   }
 }

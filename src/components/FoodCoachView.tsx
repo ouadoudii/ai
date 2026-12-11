@@ -30,11 +30,20 @@ import { CoachFollowUpPills } from './CoachFollowUpPills';
 import { askGeminiCoach } from '../apiClient';
 import { buildCoachFollowUps } from '../utils/coachFollowUps';
 import { useLanguage } from '../i18n';
+import { assistantTextForLocale, resolveAssistantLocale } from '../utils/assistantLocale';
+import { uiDirection } from '../utils/uiLanguage';
 import { getLocalDateKey } from '../utils/dateKey';
 import { arabicGeneratedCopy, getMomentCategoryLabel } from '../utils/momentCardCopy';
 import { scopeGuardianEvaluationInputs } from '../utils/guardianDemoIsolation';
 import { getGuardianEvaluationTime } from '../utils/guardianDemoTime';
 import { ARABIC_COACH_SUGGESTIONS, ARABIC_COACH_UNAVAILABLE, getArabicCoachWelcome, getArabicCoachSummary, getArabicCoachFocus, getArabicGoalCopy, formatObservedMealSignals } from '../utils/coachArabicPresentation';
+
+const ENGLISH_COACH_SUGGESTIONS = [
+  '📊 What do my notes tell me?',
+  '🛡️ What signs does the Coach look for?',
+  '🎙️ Start a voice check-in',
+  '⚡ How can I avoid an afternoon energy dip?',
+] as const;
 
 interface FoodCoachViewProps {
   moments: FoodMoment[];
@@ -58,6 +67,9 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
   prefillQuestion,
 }) => {
   const { language } = useLanguage();
+  const coachLocale = resolveAssistantLocale(language);
+  const arabicChat = coachLocale === 'ar';
+  const coachSuggestions = arabicChat ? ARABIC_COACH_SUGGESTIONS : ENGLISH_COACH_SUGGESTIONS;
   const [localDay, setLocalDay] = React.useState(() => getLocalDateKey());
   // Guardian suggestions depend on the current hour, not only the journal.
   // Refresh the observed clock while the Coach stays open so an afternoon
@@ -186,7 +198,8 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
   };
 
   const currentHour = new Date().getHours();
-  const welcomeMessage = getArabicCoachWelcome(currentHour);
+  const welcomeMessage = arabicChat ? getArabicCoachWelcome(currentHour)
+    : 'I’m your Rhythm coach. What would you like to explore about your meals, sleep or energy today?';
   
   // Interactive Coach Chat State
   const [chatMessages, setChatMessages] = React.useState<CoachChatMessage[]>(() =>
@@ -195,8 +208,8 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
         id: 'msg-1',
         sender: 'coach',
         text: welcomeMessage,
-        timestamp: 'اليوم',
-        suggestions: [...ARABIC_COACH_SUGGESTIONS],
+        timestamp: arabicChat ? 'اليوم' : 'Today',
+        suggestions: [...coachSuggestions],
       },
     ])
   );
@@ -214,12 +227,12 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
     const query = textToSend || inputQuery.trim();
     if (!query) return;
 
-    if ((query === ARABIC_COACH_SUGGESTIONS[2] || query.includes('Sprach-Check-in')) && onOpenCheckInModal) {
+    if ((query === coachSuggestions[2] || query.includes('Sprach-Check-in')) && onOpenCheckInModal) {
       onOpenCheckInModal();
       return;
     }
 
-    if ((query === ARABIC_COACH_SUGGESTIONS[0] || query.includes('Ernährungstyp')) && onNavigateToTypeAnalysis) {
+    if ((query === coachSuggestions[0] || query.includes('Ernährungstyp')) && onNavigateToTypeAnalysis) {
       onNavigateToTypeAnalysis();
       return;
     }
@@ -228,33 +241,34 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
       id: `user-${Date.now()}`,
       sender: 'user',
       text: query,
-      timestamp: new Date().toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit', hour12: false }),
+      timestamp: new Date().toLocaleTimeString(coachLocale, { hour: '2-digit', minute: '2-digit', hour12: false }),
     };
 
     setChatMessages((prev) => [...prev, userMsg]);
     if (!textToSend) setInputQuery('');
     setIsTyping(true);
 
-    askGeminiCoach(query, moments, checkIns, nutritionProfile.archetype)
+    askGeminiCoach(query, moments, checkIns, nutritionProfile.archetype, coachLocale)
       .then((reply) => {
         const coachMsg: CoachChatMessage = {
           id: `coach-${Date.now()}`,
           sender: 'coach',
           text: reply,
-          timestamp: new Date().toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit', hour12: false }),
-          suggestions: buildCoachFollowUps(query, reply, language),
+          timestamp: new Date().toLocaleTimeString(coachLocale, { hour: '2-digit', minute: '2-digit', hour12: false }),
+          suggestions: buildCoachFollowUps(query, reply, coachLocale),
         };
         setChatMessages((prev) => [...prev, coachMsg]);
       })
       .catch((err) => {
         console.error('Coach reply error:', err);
-        const fallbackReply = ARABIC_COACH_UNAVAILABLE;
+        const fallbackReply = arabicChat ? ARABIC_COACH_UNAVAILABLE
+          : 'I couldn’t get a reply right now. Your question is still in this chat. You can try again later.';
         const coachMsg: CoachChatMessage = {
           id: `coach-${Date.now()}`,
           sender: 'coach',
           text: fallbackReply,
-          timestamp: new Date().toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit', hour12: false }),
-          suggestions: buildCoachFollowUps(query, fallbackReply, language),
+          timestamp: new Date().toLocaleTimeString(coachLocale, { hour: '2-digit', minute: '2-digit', hour12: false }),
+          suggestions: buildCoachFollowUps(query, fallbackReply, coachLocale),
         };
         setChatMessages((prev) => [...prev, coachMsg]);
       })
@@ -508,18 +522,18 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-display font-bold text-base text-stone-900">
-                  اسأل المرشد
+                  {arabicChat ? 'اسأل المرشد' : 'Ask the Coach'}
                 </h3>
-                <span className="w-2 h-2 rounded-full bg-emerald-500" title="متاح للمساعدة" />
+                <span className="w-2 h-2 rounded-full bg-emerald-500" title={arabicChat ? "متاح للمساعدة" : "Available to help"} />
               </div>
               <p className="text-[11px] text-stone-500">
-                اسأل عن وجباتك وعاداتك الغذائية واحصل على إرشاد يناسبك
+                {arabicChat ? 'اسأل عن وجباتك وعاداتك الغذائية واحصل على إرشاد يناسبك' : 'Ask about your meals and eating habits.'}
               </p>
             </div>
           </div>
 
           <span className="hidden sm:inline-block text-xs font-medium text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200/60">
-            مساعد ذكي
+            {arabicChat ? 'مساعد ذكي' : 'AI assistant'}
           </span>
         </div>
 
@@ -527,10 +541,12 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
         <div ref={chatHistoryRef} className="bg-stone-50 rounded-2xl p-4 max-h-80 overflow-y-auto space-y-3.5 border border-stone-200/60 no-scrollbar">
           {chatMessages.map((msg) => {
             const isCoach = msg.sender === 'coach';
-            const chatText = !isCoach ? msg.text : msg.id === 'msg-1' ? welcomeMessage : arabicGeneratedCopy(msg.text) ?? 'هذه الرسالة السابقة غير متاحة بالعربية.';
+            const previousUnavailable = arabicChat ? 'هذه الرسالة السابقة غير متاحة بالعربية.' : 'This previous reply is unavailable in English.';
+            const chatText = !isCoach ? msg.text : msg.id === 'msg-1'
+              ? welcomeMessage
+              : assistantTextForLocale(msg.text, coachLocale) ?? previousUnavailable;
             const suggestions = (Array.isArray(msg.suggestions) ? msg.suggestions : []).filter(suggestion =>
-              typeof suggestion === 'string' &&
-              (language === 'ar' ? Boolean(arabicGeneratedCopy(suggestion)) : Boolean(suggestion.trim())),
+              Boolean(assistantTextForLocale(suggestion, coachLocale)),
             );
             return (
               <div
@@ -544,17 +560,19 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
                       : 'bg-amber-500 text-white shadow-xs'
                   }`}
                 >
-                  <p data-testid={isCoach ? 'coach-chat-coach-message' : 'coach-chat-user-message'} dir={isCoach?'rtl':'auto'} className="whitespace-pre-line">{chatText}</p>
+                  <p data-testid={isCoach ? 'coach-chat-coach-message' : 'coach-chat-user-message'} dir={isCoach ? uiDirection(coachLocale) : 'auto'} className="whitespace-pre-line">{chatText}</p>
                 </div>
 
                 <span className="text-[10px] text-stone-400 px-1">
-                  {arabicGeneratedCopy(msg.timestamp) ?? (/^[\p{Number}:\s]+$/u.test(msg.timestamp) ? msg.timestamp : null)}
+                  {msg.id === 'msg-1' ? (arabicChat ? 'اليوم' : 'Today') :
+                    (arabicChat ? arabicGeneratedCopy(msg.timestamp) : undefined) ??
+                    (/^[\p{Number}:\s]+$/u.test(msg.timestamp) ? msg.timestamp : null)}
                 </span>
 
                 {/* Suggestions Pills if provided */}
                 {isCoach && (msg.id === 'msg-1' ? (
                   <div className="flex flex-wrap gap-1.5 pt-1 max-w-full">
-                    {ARABIC_COACH_SUGGESTIONS.map(suggestion => (
+                    {coachSuggestions.map(suggestion => (
                       <button
                         key={suggestion}
                         type="button"
@@ -577,7 +595,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
               <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-bounce" />
               <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-bounce [animation-delay:0.2s]" />
               <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-bounce [animation-delay:0.4s]" />
-              <span className="ml-1 text-[11px]">المرشد يكتب...</span>
+              <span className="ml-1 text-[11px]">{arabicChat ? 'المرشد يكتب...' : 'The Coach is writing…'}</span>
             </div>
           )}
         </div>
@@ -597,17 +615,17 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
                 handleSendMessage();
               }
             }}
-            placeholder="اسأل عن وجباتك أو طاقتك أو عاداتك الغذائية..."
+            placeholder={arabicChat ? "اسأل عن وجباتك أو طاقتك أو عاداتك الغذائية..." : "Ask about your meals, energy or eating habits…"}
             className="min-w-0 flex-1 px-4 py-2.5 text-xs sm:text-sm bg-stone-50 border border-stone-200 text-stone-900 rounded-xl focus:border-amber-500 focus:bg-white focus:outline-hidden"
           />
           <button
             type="button"
-            aria-label="إرسال السؤال"
+            aria-label={arabicChat ? "إرسال السؤال" : "Send question"}
             onClick={() => handleSendMessage()}
             className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white rounded-xl font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-all"
           >
             <Send className="w-4 h-4" />
-            <span className="hidden sm:inline">إرسال</span>
+            <span className="hidden sm:inline">{arabicChat ? 'إرسال' : 'Send'}</span>
           </button>
         </div>
 
