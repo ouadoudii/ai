@@ -9,7 +9,8 @@ for (const viewport of [
     await page.addInitScript(() => {
       localStorage.clear();
       sessionStorage.clear();
-      localStorage.setItem('rhythm_language_v1', 'fr'); // Legacy locale must never leak into product UI.
+      localStorage.setItem('rhythm_language_v1', 'fr');
+      localStorage.setItem('rhythm_ui_language_v2', 'ar');
     });
     let attempts = 0;
     await page.route('**/auth/v1/signup*', route => {

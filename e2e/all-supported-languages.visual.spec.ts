@@ -29,10 +29,26 @@ const arabic = {
   close: "إغلاق",
 };
 
+const english: typeof arabic = {
+  today: "Today", discoveries: "Discoveries", moments: "My moments",
+  desktopMoments: "moments", homeHeading: "Welcome back 👋", captureDay: "Capture your day",
+  captureAction: "Add a moment", recentMoments: "Your recent moments",
+  captureTitle: "What would you like to capture?", photo: "Photo", speak: "Tell me",
+  foodLabel: "Food", foodTitle: "What did you have?",
+  mealPlaceholder: "Start typing… e.g. chicken pasta", chooseByPicture: "Choose by picture",
+  pictureHelp: "Or start typing to narrow the choices", photoSection: "Photo",
+  addPhoto: "Add your photo", addNote: "Add a note", saveMeal: "Save meal",
+  footer: "Type a little — we’ll help with the rest.", close: "Close",
+};
+
 async function seedReturningGuest(page: any, language: LegacyLanguage) {
   await page.addInitScript(
     ({ language }) => {
-      localStorage.setItem("rhythm_language_v1", language);
+      if (!sessionStorage.getItem("full-language-flow-seeded")) {
+        sessionStorage.setItem("full-language-flow-seeded", "true");
+        localStorage.removeItem("rhythm_ui_language_v2");
+        localStorage.setItem("rhythm_language_v1", language);
+      }
       localStorage.setItem("cary_access_mode_v1", "guest");
       localStorage.setItem("cary_onboarding_v2_complete", "true");
       localStorage.setItem("nimmapp_moments_v1", "[]");
@@ -44,25 +60,27 @@ async function seedReturningGuest(page: any, language: LegacyLanguage) {
 }
 
 for (const legacyLanguage of legacyLanguages) {
-  test(`legacy ${legacyLanguage} keeps the full food flow in Arabic`, async ({
+  test(`legacy ${legacyLanguage} uses the supported language throughout the full food flow`, async ({
     page,
   }, testInfo) => {
+    const locale = legacyLanguage === "ar" ? "ar" : "en";
+    const copy = locale === "ar" ? arabic : english;
     await seedReturningGuest(page, legacyLanguage);
     await page.goto("/");
 
-    await expect(page.locator("html")).toHaveAttribute("lang", "ar");
-    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
     await expect(
-      page.getByRole("heading", { name: arabic.homeHeading, exact: true }),
+      page.getByRole("heading", { name: copy.homeHeading, exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText(arabic.captureDay, { exact: true }),
+      page.getByText(copy.captureDay, { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: arabic.recentMoments, exact: true }),
+      page.getByRole("heading", { name: copy.recentMoments, exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: arabic.discoveries, exact: true }),
+      page.getByRole("button", { name: copy.discoveries, exact: true }),
     ).toBeVisible();
     if (testInfo.project.name === "android-arabic") {
       await expect(page.getByTestId("mobile-moments-nav")).toBeVisible();
@@ -73,7 +91,7 @@ for (const legacyLanguage of legacyLanguages) {
       await expect(
         page
           .getByRole("navigation")
-          .getByRole("button", { name: arabic.desktopMoments, exact: true }),
+          .getByRole("button", { name: copy.desktopMoments, exact: true }),
       ).toBeVisible();
       await expect(
         page.getByTestId("personal-data-export").filter({ visible: true }),
@@ -81,7 +99,7 @@ for (const legacyLanguage of legacyLanguages) {
     }
     await expect(
       page
-        .getByRole("button", { name: arabic.today, exact: true })
+        .getByRole("button", { name: copy.today, exact: true })
         .filter({ visible: true })
         .first(),
     ).toBeVisible();
@@ -90,75 +108,70 @@ for (const legacyLanguage of legacyLanguages) {
     // The capture CTA must remain actionable on both desktop and mobile.
     await expect(
       page
-        .getByRole("button", { name: arabic.captureAction, exact: true })
+        .getByRole("button", { name: copy.captureAction, exact: true })
         .filter({ visible: true })
         .first(),
     ).toBeEnabled();
 
     await page
-      .getByRole("button", { name: arabic.captureAction, exact: true })
+      .getByRole("button", { name: copy.captureAction, exact: true })
       .filter({ visible: true })
       .first()
       .click();
     await expect(
-      page.getByRole("heading", { name: arabic.captureTitle, exact: true }),
+      page.getByRole("heading", { name: copy.captureTitle, exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: arabic.photo, exact: true }),
+      page.getByRole("button", { name: copy.photo, exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: arabic.speak, exact: true }),
+      page.getByRole("button", { name: copy.speak, exact: true }),
     ).toBeVisible();
 
-    await page.getByRole("button", { name: arabic.photo, exact: true }).click();
+    await page.getByRole("button", { name: copy.photo, exact: true }).click();
     await expect(
-      page.getByText(arabic.foodLabel, { exact: true }),
+      page.getByText(copy.foodLabel, { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: arabic.foodTitle, exact: true }),
+      page.getByRole("heading", { name: copy.foodTitle, exact: true }),
     ).toBeVisible();
-    await expect(page.getByPlaceholder(arabic.mealPlaceholder)).toBeVisible();
+    await expect(page.getByPlaceholder(copy.mealPlaceholder)).toBeVisible();
     await expect(
-      page.getByText(arabic.chooseByPicture, { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(arabic.pictureHelp, { exact: true }),
+      page.getByText(copy.chooseByPicture, { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText(arabic.photoSection, { exact: true }),
+      page.getByText(copy.pictureHelp, { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText(arabic.addPhoto, { exact: true }),
+      page.getByText(copy.photoSection, { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: arabic.addNote, exact: true }),
+      page.getByText(copy.addPhoto, { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: arabic.saveMeal, exact: true }),
+      page.getByRole("button", { name: copy.addNote, exact: true }),
     ).toBeVisible();
-    await expect(page.getByText(arabic.footer, { exact: true })).toBeVisible();
     await expect(
-      page.getByRole("button", { name: arabic.close, exact: true }),
+      page.getByRole("button", { name: copy.saveMeal, exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText(copy.footer, { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: copy.close, exact: true }),
     ).toBeVisible();
   });
 }
 
-test("Arabic-only language contract survives reload for every legacy locale", async ({
-  page,
-}) => {
-  for (const legacyLanguage of legacyLanguages) {
+for (const legacyLanguage of legacyLanguages) {
+  test(`supported UI for legacy ${legacyLanguage} survives reload`, async ({ page }) => {
+    const locale = legacyLanguage === "ar" ? "ar" : "en";
+    const copy = locale === "ar" ? arabic : english;
     await seedReturningGuest(page, legacyLanguage);
     await page.goto("/");
-    await expect(page.locator("html")).toHaveAttribute("lang", "ar");
-    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await expect(
-      page.getByRole("heading", { name: arabic.homeHeading, exact: true }),
-    ).toBeVisible();
-    await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("lang", "ar");
-    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await expect(
-      page.getByRole("heading", { name: arabic.homeHeading, exact: true }),
-    ).toBeVisible();
-  }
-});
+    for (let visit = 0; visit < 2; visit += 1) {
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
+      await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+      await expect(page.getByRole("heading", { name: copy.homeHeading, exact: true })).toBeVisible();
+      if (visit === 0) await page.reload();
+    }
+  });
+}

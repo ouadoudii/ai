@@ -85,7 +85,7 @@ describe('French voice fallback contractions', () => {
     expect(response.body.extractedData.mealItems.join(' ')).not.toMatch(/[\u0600-\u06FF]/);
   });
 
-  it('returns French coach feedback when the voice language is French', async () => {
+  it('returns English coach feedback for a legacy French request', async () => {
     delete process.env.GEMINI_API_KEY;
     delete process.env.GROQ_API_KEY;
     const response = createResponse();
@@ -101,13 +101,13 @@ describe('French voice fallback contractions', () => {
     expect(response.body.extractedData.extractionEngine).toBe('deterministic-fallback');
     expect(response.body.extractedData.mealCategory).toBe('breakfast');
     expect(response.body.coachFeedback).toMatchObject({
-      title: 'Note vocale enregistrée 💚',
-      message: 'J’ai compris ta note et classé les repas et le bien-être au bon endroit.',
-      badge: 'Check-in vocal',
+      title: 'Voice journal captured 💚',
+      message: 'I understood the note and assigned the details to meals and wellbeing.',
+      badge: 'Voice check-in',
     });
   });
 
-  it('keeps French feedback for a valid note that contains no recognized meal', async () => {
+  it('returns English feedback for a French note that contains no recognized meal', async () => {
     delete process.env.GEMINI_API_KEY;
     delete process.env.GROQ_API_KEY;
     const response = createResponse();
@@ -121,9 +121,9 @@ describe('French voice fallback contractions', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.body.coachFeedback).toMatchObject({
-      title: 'Moment est avec toi 💚',
-      message: 'J’ai enregistré ta note vocale.',
-      badge: 'Check-in vocal',
+      title: 'Moment is with you 💚',
+      message: 'I captured what you said.',
+      badge: 'Voice check-in',
     });
   });
 });

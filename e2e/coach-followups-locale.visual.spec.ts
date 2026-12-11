@@ -30,6 +30,11 @@ async function verifyChat(page: Page, legacyLocale: CoachLocale, nav: string) {
 
   const followUps = page.getByTestId('cary-contextual-followups').last();
   await expect(followUps).toBeVisible();
+  if (nav === 'mobile-coach-nav') {
+    await expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )).toBe(0);
+  }
   const next = buildCoachFollowUps(question, 'response', 'ar')[1];
   await expect(followUps.getByRole('button', { name: next, exact: true })).toBeVisible();
   await followUps.getByRole('button', { name: next, exact: true }).click();
@@ -53,3 +58,55 @@ test.describe('mobile coach', () => {
     });
   }
 });
+
+for (const { saved, legacy, locale } of [
+  { saved: null, legacy: 'fr', locale: 'en' },
+  { saved: null, legacy: 'de', locale: 'en' },
+  { saved: 'en', legacy: 'de', locale: 'en' },
+  { saved: 'ar', legacy: 'fr', locale: 'ar' },
+] as const) {
+  test(`coach makes Arabic replies actionable for ${saved ?? legacy} → ${locale}`, async ({ page }, testInfo) => {
+    const question = 'Was passt zu بيض مسلوق + pain complet?';
+    const reply = 'يمكنك ملاحظة مستوى طاقتك بعد هذه الوجبة.';
+    const next = locale === 'ar'
+      ? 'ما الخطوة الصغيرة التالية التي يمكنني تجربتها؟'
+      : 'What is one small next step I could try?';
+    const requests: string[] = [];
+    await page.route('**/api/coach-chat', async route => {
+      requests.push(route.request().postDataJSON().query);
+      await route.fulfill({ json: { reply } });
+    });
+    await page.addInitScript(({ saved, legacy }) => {
+      if (saved === null) localStorage.removeItem('rhythm_ui_language_v2');
+      else localStorage.setItem('rhythm_ui_language_v2', saved);
+      localStorage.setItem('rhythm_language_v1', legacy);
+      localStorage.setItem('cary_access_mode_v1', 'guest');
+      localStorage.setItem('cary_onboarding_v2_complete', 'true');
+      sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
+    }, { saved, legacy });
+
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    await expect(page.locator('body')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
+    expect(await page.evaluate(() => localStorage.getItem('rhythm_ui_language_v2'))).toBe(locale);
+    const nav = testInfo.project.name === 'android-arabic' ? 'mobile-coach-nav' : 'desktop-coach-nav';
+    await page.getByTestId(nav).click();
+    const composer = page.getByTestId('cary-chat-composer');
+    await composer.fill(question);
+    await composer.press('Enter');
+
+    await expect(page.getByTestId('coach-chat-coach-message').last()).toHaveText(reply);
+    await expect(page.getByTestId('coach-chat-user-message')).toHaveText(question);
+    const followUps = page.getByTestId('cary-contextual-followups').last();
+    await expect(followUps.getByRole('button')).toHaveCount(3);
+    const contextualPrompt = followUps.getByRole('button').first();
+    await expect(contextualPrompt).toContainText(question);
+    await contextualPrompt.click();
+    await expect(composer).toHaveValue(await contextualPrompt.innerText());
+    await followUps.getByRole('button', { name: next, exact: true }).click();
+    await expect(composer).toHaveValue(next);
+    await expect(page.getByTestId('coach-chat-user-message')).toHaveCount(1);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].split('\n').at(-1)).toBe(question);
+  });
+}

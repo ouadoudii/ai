@@ -3,6 +3,7 @@ import express from 'express';
 import { createServer, type Server } from 'node:http';
 import { once } from 'node:events';
 import voiceCheckin from '../api/voice-checkin';
+import catchAllApi from '../api/[...path]';
 import { mealIntentCases } from './support/meal-intent-cases';
 
 describe('Arabic voice check-in over real HTTP without AI credentials', () => {
@@ -23,6 +24,7 @@ describe('Arabic voice check-in over real HTTP without AI credentials', () => {
     const app = express();
     app.use(express.json({ limit: '256kb', strict: true }));
     app.all('/api/voice-checkin', voiceCheckin);
+    app.use('/catch-all', catchAllApi);
     server = createServer(app).listen(0, '127.0.0.1');
     await once(server, 'listening');
     const address = server.address();
@@ -51,6 +53,43 @@ describe('Arabic voice check-in over real HTTP without AI credentials', () => {
     expect(result.extractedData).toMatchObject({ mealDetected: true, extractionEngine: 'deterministic-fallback', mealContext: transcript });
     expect(result.extractedData.mealItems).toEqual(expect.arrayContaining(['كسكس', 'أتاي']));
     expect(result.coachFeedback.message).toMatch(/[\u0600-\u06ff]/);
+  });
+
+  it.each([
+    ['', 'fr'],
+    ['/catch-all', 'de'],
+  ])('keeps mixed-script input and uses English feedback through %s for %s', async (prefix, language) => {
+    const transcript = 'أكلت كسكس وشربت café au lait';
+    const response = await fetch(`${baseURL}${prefix}/api/voice-checkin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': client },
+      body: JSON.stringify({ transcript, language, currentHour: 12 }),
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('ratelimit-remaining')).toBe('29');
+    const result = await response.json();
+    expect(result.coachFeedback.badge).toBe('Voice check-in');
+    expect(result.extractedData.mealContext).toBe(transcript);
+    expect(result.extractedData.mealItems).toEqual(expect.arrayContaining(['كسكس', 'قهوة بالحليب']));
+  });
+
+  it('keeps the retired archetype endpoint compatible with older clients and returns English copy', async () => {
+    const response = await fetch(`${baseURL}/catch-all/api/analyze-archetype`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': client },
+      body: JSON.stringify({ language: 'de', moments: [{ title: 'طاجين mit Brot', nutrition: { protein: 25 } }], checkIns: [] }),
+    });
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result).toMatchObject({
+      id: 'profile-protein_performer',
+      archetype: 'protein_performer',
+      typeName: 'The protein-focused eater',
+      dataPointsCurrent: 1,
+      unlocked: false,
+      recommendedFocus: 'Notice how your sleep, meals and energy fit into your daily rhythm.',
+    });
+    expect(result.traits[0]).toMatchObject({ name: 'Mindful eating', label: 'Room to grow' });
   });
 
   it.each(mealIntentCases)('returns grounded meal data for $name', async ({ transcript, items, category }) => {

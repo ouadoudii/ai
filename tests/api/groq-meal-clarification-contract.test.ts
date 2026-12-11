@@ -14,7 +14,7 @@ const providerResult = {
   mealItems: ['Döner', 'Hähnchen', 'Knoblauchsauce'],
   mealCategory: 'lunch',
   mealContext: '',
-  clarificationQuestion: 'War der Döner im Brot oder als Teller, und wie groß war die Portion?',
+  clarificationQuestion: 'Was the döner in bread or on a plate, and how large was the portion?',
   meals: [{ category: 'lunch', timeOfDay: 'midday', time: '', mealTitle: 'Döner mit Hähnchen und Knoblauchsauce', mealItems: ['Döner', 'Hähnchen', 'Knoblauchsauce'], hungerBefore: 0, fullnessAfter: 0 }],
   sleepHours: 0, sleepQuality: 0, wakeFeeling: '', wellbeingEntries: [],
 };
@@ -55,7 +55,7 @@ describe('semantic variable-meal clarification contract', () => {
     const result = await extractMealWithGroq('Döner mit Hähnchen und Knoblauchsauce', { language: 'de' }, fetchMock as any);
 
     expect(result?.mealItems).toEqual(['Döner', 'Hähnchen', 'Knoblauchsauce']);
-    expect(result?.clarificationQuestion).toBe('War der Döner im Brot oder als Teller, und wie groß war die Portion?');
+    expect(result?.clarificationQuestion).toBe('Was the döner in bread or on a plate, and how large was the portion?');
     expect(result?.mealContext).toBe('');
   });
 });

@@ -2,10 +2,11 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {offlineAppShell} from './scripts/offline-app-shell';
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss(), {
+    plugins: [react(), tailwindcss(), offlineAppShell(), {
       name: 'rhythm-build-identity',
       apply: 'build',
       transformIndexHtml() {

@@ -24,13 +24,14 @@ describe('voice check-in language', () => {
     expect(body.language).toBe('en');
   });
 
-  it('forwards German UI language instead of silently treating it as English', async () => {
+  it('sends English for a legacy German preference while keeping the transcript', async () => {
     let body: any;
     vi.stubGlobal('fetch', vi.fn(async (_url: string, options?: RequestInit) => {
       body = JSON.parse(String(options?.body || '{}'));
       return { ok: true, json: async () => ({ coachFeedback: {}, extractedData: { mealItems: ['Kartoffelsuppe'] } }) } as Response;
     }));
     await processVoiceCheckIn('Zum Mittag hatte ich Kartoffelsuppe', 'midday', undefined, 'de');
-    expect(body.language).toBe('de');
+    expect(body.language).toBe('en');
+    expect(body.transcript).toBe('Zum Mittag hatte ich Kartoffelsuppe');
   });
 });

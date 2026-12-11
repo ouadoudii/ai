@@ -37,16 +37,16 @@ async function run(transcript: string, ip: string, language?: string) {
 }
 
 describe('voice language auto-detection', () => {
-  it('returns German feedback when a German transcript arrives without a language field', async () => {
+  it('returns English feedback when a German transcript arrives without a language field', async () => {
     const body = await run('Heute Morgen habe ich zum Frühstück Brot gegessen und Kaffee getrunken.', '203.0.113.80');
-    expect(body.coachFeedback.badge).toBe('Sprach-Check-in');
-    expect(body.coachFeedback.title).toMatch(/Sprachnotiz|Moment ist bei dir/);
+    expect(body.coachFeedback.badge).toBe('Voice check-in');
+    expect(body.coachFeedback.title).toMatch(/Voice journal|Moment is with you/);
   });
 
-  it('returns French feedback when a French transcript arrives without a language field', async () => {
+  it('returns English feedback when a French transcript arrives without a language field', async () => {
     const body = await run("Ce matin j’ai mangé du pain avec du fromage au petit-déjeuner.", '203.0.113.81');
-    expect(body.coachFeedback.badge).toBe('Check-in vocal');
-    expect(body.coachFeedback.title).toMatch(/Note vocale|Moment est avec toi/);
+    expect(body.coachFeedback.badge).toBe('Voice check-in');
+    expect(body.coachFeedback.title).toMatch(/Voice journal|Moment is with you/);
   });
 
   it('keeps English as the safe default for an English transcript', async () => {

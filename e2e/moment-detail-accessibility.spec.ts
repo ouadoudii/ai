@@ -9,7 +9,7 @@ async function openMomentDetail(browser: Browser, layout: typeof layouts[number]
   });
   const page = await context.newPage();
   await page.addInitScript(() => {
-    localStorage.setItem('rhythm_language_v1', 'en');
+    localStorage.setItem('rhythm_ui_language_v2', 'ar');
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');

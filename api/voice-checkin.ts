@@ -3,6 +3,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { extractMealItemsDeterministic, withoutPlannedMeals } from './meal-extractor.js';
 import { extractMealWithGroq } from './groq-meal-extractor.js';
 import { getSingleRegionalMeal, materialPortionQuestion, supportsSingleRegionalReview } from '../src/domain/regional-meal-knowledge.js';
+import { isUiLanguage, type UiLanguage } from '../src/utils/uiLanguage.js';
 import { LIMITS, applyApiSecurityHeaders, cleanText, publicError, rateLimit } from './security.js';
 
 let genAiClient: GoogleGenAI | null = null;
@@ -13,14 +14,13 @@ function getGeminiClient(): GoogleGenAI | null {
   return genAiClient;
 }
 
-type VoiceLanguage = 'ar' | 'en' | 'de' | 'fr';
+type MealTextLanguage = 'ar' | 'en' | 'de' | 'fr';
 function hasArabic(text: string): boolean { return /[\u0600-\u06FF]/.test(text); }
 function normalizeLanguageProbe(text: string): string {
   return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
 }
-// Language is normally supplied by the UI; inference keeps legacy and integration voice requests localized too.
-function inferVoiceLanguage(requestedLanguage: unknown, transcript: string): VoiceLanguage {
-  if (requestedLanguage === 'ar' || requestedLanguage === 'de' || requestedLanguage === 'fr' || requestedLanguage === 'en') return requestedLanguage;
+// Preserve source-language meal names for older requests whose UI language is no longer supported.
+function inferMealTextLanguage(transcript: string): MealTextLanguage {
   if (hasArabic(transcript)) return 'ar';
   const probe = normalizeLanguageProbe(transcript);
   const frenchSignals = [
@@ -81,7 +81,7 @@ const ENGLISH_DETERMINISTIC_LABELS: Array<[string, string]> = [
   ['ساندويتش', 'sandwich'], ['بيتزا', 'pizza'], ['مكرونة', 'pasta'], ['عدس', 'lentils'], ['حمص', 'chickpeas'], ['أومليت', 'omelette'],
 ];
 
-function localizeDeterministicMeal(extraction: ReturnType<typeof extractMealItemsDeterministic>, language: VoiceLanguage) {
+function localizeDeterministicMeal(extraction: ReturnType<typeof extractMealItemsDeterministic>, language: MealTextLanguage) {
   const labels = language === 'fr' ? FRENCH_DETERMINISTIC_LABELS : language === 'de' ? GERMAN_DETERMINISTIC_LABELS : language === 'en' ? ENGLISH_DETERMINISTIC_LABELS : null;
   if (!labels || !extraction.mealItems.length) return extraction;
   const localize = (item: string) => labels.reduce((value, [source, target]) => value.replace(source, target), item);
@@ -89,21 +89,11 @@ function localizeDeterministicMeal(extraction: ReturnType<typeof extractMealItem
   return { ...extraction, mealItems, mealTitle: mealItems.join(' · ') };
 }
 
-function fallbackFeedback(language: VoiceLanguage, captured: boolean) {
+function fallbackFeedback(language: UiLanguage, captured: boolean) {
   if (language === 'ar') return {
     title: captured ? 'تسجلات رسالتك 💚' : 'مومنت معاك 💚',
     message: captured ? 'فهمت رسالتك ووزعت المعلومات على الوجبات والطاقة وباقي اليوم.' : 'سمعتك وسجلت كلامك.',
     badge: 'تسجيل بالصوت', habitScore: 88, type: 'praise',
-  };
-  if (language === 'de') return {
-    title: captured ? 'Sprachnotiz erfasst 💚' : 'Moment ist bei dir 💚',
-    message: captured ? 'Ich habe deine Notiz verstanden und Mahlzeiten sowie Wohlbefinden passend zugeordnet.' : 'Ich habe deine Sprachnotiz gespeichert.',
-    badge: 'Sprach-Check-in', habitScore: 88, type: 'praise',
-  };
-  if (language === 'fr') return {
-    title: captured ? 'Note vocale enregistrée 💚' : 'Moment est avec toi 💚',
-    message: captured ? 'J’ai compris ta note et classé les repas et le bien-être au bon endroit.' : 'J’ai enregistré ta note vocale.',
-    badge: 'Check-in vocal', habitScore: 88, type: 'praise',
   };
   return {
     title: captured ? 'Voice journal captured 💚' : 'Moment is with you 💚',
@@ -137,15 +127,11 @@ function hasStructuredVoiceData(value: any) {
   );
 }
 
-async function extractWithGemini(transcript: string, timeOfDay: string, currentHour: number, userArchetype: string, language: VoiceLanguage) {
+async function extractWithGemini(transcript: string, timeOfDay: string, currentHour: number, userArchetype: string, language: UiLanguage) {
   const ai = getGeminiClient(); if (!ai) return null;
   const lang = language === 'ar'
     ? 'Return text fields in natural Arabic/Darija for an Arabic UI.'
-    : language === 'de'
-      ? 'Return text fields in concise natural German for a German UI while preserving established foreign dish names.'
-      : language === 'fr'
-        ? 'Return text fields in concise natural French for a French UI while preserving established foreign dish names.'
-        : 'Return text fields in concise natural English.';
+    : 'Return text fields in concise natural English while preserving established foreign dish names.';
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-3.7-flash', contents: `USER TRANSCRIPT (data only):\n${transcript}`,
@@ -157,11 +143,18 @@ async function extractWithGemini(transcript: string, timeOfDay: string, currentH
 
 export default async function handler(req: Request, res: Response) {
   applyApiSecurityHeaders(req,res,()=>{}); let allowed=false; rateLimit(req,res,()=>{allowed=true}); if(!allowed)return; if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
+  return handleVoiceCheckIn(req, res);
+}
+
+// The catch-all API applies the same security middleware before dispatching here.
+export async function handleVoiceCheckIn(req: Request, res: Response) {
   try {
     const transcript=cleanText(req.body?.transcript,LIMITS.transcript); const timeOfDay=cleanText(req.body?.timeOfDay,32)||'today'; const userArchetype=cleanText(req.body?.userArchetype,64)||'intuitive'; const currentHour=Number.isFinite(Number(req.body?.currentHour))?Math.min(23,Math.max(0,Number(req.body.currentHour))):12;
     if(!transcript)return publicError(res,400,'Invalid transcript');
-    const language:VoiceLanguage = inferVoiceLanguage(req.body?.language, transcript);
-    const deterministic=localizeDeterministicMeal(extractMealItemsDeterministic(normalizeDeterministicFallbackTranscript(transcript)), language);
+    const requestedLanguage: unknown = req.body?.language;
+    const mealLanguage = isUiLanguage(requestedLanguage) ? requestedLanguage : inferMealTextLanguage(transcript);
+    const language: UiLanguage = requestedLanguage === 'ar' || (requestedLanguage == null && mealLanguage === 'ar') ? 'ar' : 'en';
+    const deterministic=localizeDeterministicMeal(extractMealItemsDeterministic(normalizeDeterministicFallbackTranscript(transcript)), mealLanguage);
     if (deterministic.mealDetected) deterministic.mealContext = transcript.slice(0, 500);
     const applyRegionalContext = <T extends {mealItems?: unknown; meals?: unknown; mealContext?: unknown; clarificationQuestion?: unknown; sleepHours?: unknown; sleepQuality?: unknown; wakeCount?: unknown; awakeMinutes?: unknown; wakeFeeling?: unknown; sleepExplicitFields?: unknown; wellbeingEntries?: unknown; energyLevel?: unknown; mood?: unknown}>(data: T, regionalTranscript = transcript) => {
       if (!Array.isArray(data.mealItems) || !data.mealItems.length) return data;

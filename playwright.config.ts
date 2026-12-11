@@ -59,6 +59,9 @@ export default defineConfig({
       origins:[{
         origin:baseURL,
         localStorage:[
+          // Returning Arabic journeys explicitly choose Arabic. Migration specs remove
+          // this key to start with only the historical preference.
+          {name:'rhythm_ui_language_v2',value:'ar'},
           {name:'rhythm_voice_entry_seen_v1',value:'true'},
           {name:'rhythm_intro_profile_v1',value:returningUserIntroProfile},
         ],
