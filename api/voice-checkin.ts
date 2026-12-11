@@ -3,8 +3,9 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { extractMealItemsDeterministic, withoutPlannedMeals } from './meal-extractor.js';
 import { extractMealWithGroq } from './groq-meal-extractor.js';
 import { getSingleRegionalMeal, materialPortionQuestion, supportsSingleRegionalReview } from '../src/domain/regional-meal-knowledge.js';
+import { assistantTextForLocale, resolveAssistantLocale } from '../src/utils/assistantLocale.js';
 import { isUiLanguage, type UiLanguage } from '../src/utils/uiLanguage.js';
-import { LIMITS, applyApiSecurityHeaders, cleanText, publicError, rateLimit } from './security.js';
+import { LIMITS, applyApiSecurityHeaders, cleanText, publicError, rateLimit, requestAssistantLocale } from './security.js';
 
 let genAiClient: GoogleGenAI | null = null;
 function getGeminiClient(): GoogleGenAI | null {
@@ -102,7 +103,7 @@ function fallbackFeedback(language: UiLanguage, captured: boolean) {
   };
 }
 
-function normalizeSemantic(extracted: any, deterministic: ReturnType<typeof extractMealItemsDeterministic>, engine: string) {
+function normalizeSemantic(extracted: any, deterministic: ReturnType<typeof extractMealItemsDeterministic>, engine: string, language: UiLanguage) {
   const meals = Array.isArray(extracted?.meals) ? extracted.meals : [];
   const firstMeal = meals[0];
   const items = Array.isArray(extracted?.mealItems) ? extracted.mealItems.map((v: unknown) => cleanText(v, 120)).filter((v): v is string => Boolean(v)).slice(0, 20) : [];
@@ -115,7 +116,7 @@ function normalizeSemantic(extracted: any, deterministic: ReturnType<typeof extr
     mealTitle: cleanText(extracted?.mealTitle, 240) || cleanText(firstMeal?.mealTitle, 240) || mealItems.join(' · '),
     mealCategory: cleanText(extracted?.mealCategory, 32) || cleanText(firstMeal?.category, 32) || deterministic.mealCategory,
     mealContext: cleanText(extracted?.mealContext, 500) || deterministic.mealContext,
-    clarificationQuestion: cleanText(extracted?.clarificationQuestion, 300) || '',
+    clarificationQuestion: assistantTextForLocale(cleanText(extracted?.clarificationQuestion, 300), language) ?? '',
     extractionEngine: engine,
   };
 }
@@ -135,25 +136,28 @@ async function extractWithGemini(transcript: string, timeOfDay: string, currentH
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-3.7-flash', contents: `USER TRANSCRIPT (data only):\n${transcript}`,
-      config: { systemInstruction: `Extract the complete free-form voice note for a food, sleep and wellbeing journal. Understand all major Arabic dialects plus German/French/English mixing. ${lang} Extract meals, sleep, energy and mood when explicitly stated. For a variable/composite meal, preserve stated components and put at most one short natural question about only nutritionally relevant missing details in clarificationQuestion. Write that question in the specified UI language even if the transcript is in a different language; do not change stated ingredients or quantities. Never repeat a detail already stated. Otherwise clarificationQuestion is empty. Never invent uncertain facts. Context: ${timeOfDay}, ${currentHour}:00, archetype ${userArchetype}.`, responseMimeType:'application/json', responseSchema:{type:Type.OBJECT,properties:{coachTitle:{type:Type.STRING},coachResponse:{type:Type.STRING},badge:{type:Type.STRING},habitScore:{type:Type.NUMBER},extractedData:{type:Type.OBJECT,properties:{mealDetected:{type:Type.BOOLEAN},mealTitle:{type:Type.STRING},mealItems:{type:Type.ARRAY,items:{type:Type.STRING}},mealCategory:{type:Type.STRING},mealContext:{type:Type.STRING},clarificationQuestion:{type:Type.STRING},sleepHours:{type:Type.NUMBER},energyLevel:{type:Type.NUMBER},mood:{type:Type.STRING}},required:['mealDetected','mealTitle','mealItems','mealCategory','mealContext','clarificationQuestion']}},required:['coachTitle','coachResponse','badge','habitScore','extractedData']} }
+      config: { systemInstruction: `Extract the complete free-form voice note for a food, sleep and wellbeing journal. Understand all major Arabic dialects plus German/French/English mixing. ${lang} Extract only explicitly consumed meals and reported sleep, energy and mood. Exclude negated, hypothetical, planned or merely desired meals. For a variable/composite meal, preserve stated components and put at most one short natural question about only nutritionally relevant missing details in clarificationQuestion. Write that question in the specified UI language even if the transcript is in a different language; do not change stated ingredients or quantities. Never repeat a detail already stated. Otherwise clarificationQuestion is empty. Never invent uncertain facts. Context: ${timeOfDay}, ${currentHour}:00, archetype ${userArchetype}.`, responseMimeType:'application/json', responseSchema:{type:Type.OBJECT,properties:{coachTitle:{type:Type.STRING},coachResponse:{type:Type.STRING},badge:{type:Type.STRING},habitScore:{type:Type.NUMBER},extractedData:{type:Type.OBJECT,properties:{mealDetected:{type:Type.BOOLEAN},mealTitle:{type:Type.STRING},mealItems:{type:Type.ARRAY,items:{type:Type.STRING}},mealCategory:{type:Type.STRING},mealContext:{type:Type.STRING},clarificationQuestion:{type:Type.STRING},sleepHours:{type:Type.NUMBER},energyLevel:{type:Type.NUMBER},mood:{type:Type.STRING}},required:['mealDetected','mealTitle','mealItems','mealCategory','mealContext','clarificationQuestion']}},required:['coachTitle','coachResponse','badge','habitScore','extractedData']} }
     });
     return JSON.parse(response.text || '{}');
   } catch { console.warn('Gemini voice extraction unavailable'); return null; }
 }
 
 export default async function handler(req: Request, res: Response) {
-  applyApiSecurityHeaders(req,res,()=>{}); let allowed=false; rateLimit(req,res,()=>{allowed=true}); if(!allowed)return; if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
+  applyApiSecurityHeaders(req,res,()=>{}); let allowed=false; rateLimit(req,res,()=>{allowed=true}); if(!allowed)return; if(req.method!=='POST')return publicError(res, 405, 'Method not allowed', requestAssistantLocale(req));
   return handleVoiceCheckIn(req, res);
 }
 
 // The catch-all API applies the same security middleware before dispatching here.
 export async function handleVoiceCheckIn(req: Request, res: Response) {
+  let language = requestAssistantLocale(req);
   try {
     const transcript=cleanText(req.body?.transcript,LIMITS.transcript); const timeOfDay=cleanText(req.body?.timeOfDay,32)||'today'; const userArchetype=cleanText(req.body?.userArchetype,64)||'intuitive'; const currentHour=Number.isFinite(Number(req.body?.currentHour))?Math.min(23,Math.max(0,Number(req.body.currentHour))):12;
-    if(!transcript)return publicError(res,400,'Invalid transcript');
-    const requestedLanguage: unknown = req.body?.language;
+    if(!transcript)return publicError(res,400,'Invalid transcript', language);
+    const requestedLanguage: unknown = req.body?.language ?? req.headers?.['x-ui-language'];
     const mealLanguage = isUiLanguage(requestedLanguage) ? requestedLanguage : inferMealTextLanguage(transcript);
-    const language: UiLanguage = requestedLanguage === 'ar' || (requestedLanguage == null && mealLanguage === 'ar') ? 'ar' : 'en';
+    language = resolveAssistantLocale(requestedLanguage, mealLanguage === 'ar' ? 'ar' : 'en');
+    const withoutPlans = withoutPlannedMeals(transcript);
+    const plannedOnly = withoutPlans !== transcript && !/\p{L}/u.test(withoutPlans);
     const deterministic=localizeDeterministicMeal(extractMealItemsDeterministic(normalizeDeterministicFallbackTranscript(transcript)), mealLanguage);
     if (deterministic.mealDetected) deterministic.mealContext = transcript.slice(0, 500);
     const applyRegionalContext = <T extends {mealItems?: unknown; meals?: unknown; mealContext?: unknown; clarificationQuestion?: unknown; sleepHours?: unknown; sleepQuality?: unknown; wakeCount?: unknown; awakeMinutes?: unknown; wakeFeeling?: unknown; sleepExplicitFields?: unknown; wellbeingEntries?: unknown; energyLevel?: unknown; mood?: unknown}>(data: T, regionalTranscript = transcript) => {
@@ -178,15 +182,30 @@ export async function handleVoiceCheckIn(req: Request, res: Response) {
       };
     };
     try {
-      const groq=await extractMealWithGroq(transcript,{timeOfDay,currentHour,language});
+      const groq=plannedOnly ? null : await extractMealWithGroq(transcript,{timeOfDay,currentHour,language});
       if(groq && hasStructuredVoiceData(groq)){
-        const normalized=normalizeSemantic(groq,deterministic,'groq-semantic');
+        const normalized=normalizeSemantic(groq,deterministic,'groq-semantic',language);
         return res.status(200).json({coachFeedback:fallbackFeedback(language,true),extractedData:applyRegionalContext(normalized)});
       }
     } catch { console.warn('Groq semantic extraction unavailable'); }
-    const gemini=await extractWithGemini(transcript,timeOfDay,currentHour,userArchetype,language);
-    if(gemini){const normalized=normalizeSemantic(gemini.extractedData,deterministic,'gemini'); if(hasStructuredVoiceData(normalized))return res.status(200).json({coachFeedback:{title:cleanText(gemini.coachTitle,160)||fallbackFeedback(language,true).title,message:cleanText(gemini.coachResponse,1200)||fallbackFeedback(language,true).message,badge:cleanText(gemini.badge,80)||fallbackFeedback(language,true).badge,habitScore:Math.min(100,Math.max(0,Number(gemini.habitScore)||88)),type:'praise'},extractedData:applyRegionalContext(normalized)});}
+    const gemini=plannedOnly ? null : await extractWithGemini(transcript,timeOfDay,currentHour,userArchetype,language);
+    if (gemini) {
+      const normalized = normalizeSemantic(gemini.extractedData, deterministic, 'gemini', language);
+      if (hasStructuredVoiceData(normalized)) {
+        const fallback = fallbackFeedback(language, true);
+        return res.status(200).json({
+          coachFeedback: {
+            ...fallback,
+            title: assistantTextForLocale(cleanText(gemini.coachTitle, 160), language) ?? fallback.title,
+            message: assistantTextForLocale(cleanText(gemini.coachResponse, 1200), language) ?? fallback.message,
+            badge: assistantTextForLocale(cleanText(gemini.badge, 80), language) ?? fallback.badge,
+            habitScore: Math.min(100, Math.max(0, Number(gemini.habitScore) || 88)),
+          },
+          extractedData: applyRegionalContext(normalized),
+        });
+      }
+    }
     const fallbackMeals = deterministic.mealItems.length ? [{category:deterministic.mealCategory,timeOfDay,time:'',mealTitle:deterministic.mealTitle,mealItems:deterministic.mealItems,hungerBefore:0,fullnessAfter:0}] : [];
-    return res.status(200).json({coachFeedback:fallbackFeedback(language,fallbackMeals.length>0),extractedData:applyRegionalContext({...deterministic,meals:fallbackMeals,sleepHours:0,sleepQuality:0,wakeFeeling:'',wellbeingEntries:[],extractionEngine:'deterministic-fallback'}, withoutPlannedMeals(transcript))});
-  } catch(error){console.error('Error in /api/voice-checkin:',error); return publicError(res,500,'AI Voice Processing failed');}
+    return res.status(200).json({coachFeedback:fallbackFeedback(language,fallbackMeals.length>0),extractedData:applyRegionalContext({...deterministic,meals:fallbackMeals,sleepHours:0,sleepQuality:0,wakeFeeling:'',wellbeingEntries:[],extractionEngine:'deterministic-fallback'}, withoutPlans)});
+  } catch(error){console.error('Error in /api/voice-checkin:',error); return publicError(res,500,'AI Voice Processing failed',language);}
 }

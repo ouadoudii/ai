@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
-import { LIMITS, applyApiSecurityHeaders, cleanText, publicError, rateLimit } from './security.js';
+import { assistantTextForLocale } from '../src/utils/assistantLocale.js';
+import { LIMITS, applyApiSecurityHeaders, cleanText, publicError, rateLimit, requestAssistantLocale } from './security.js';
 
 type VoiceIntent = 'profile_goal' | 'journal' | 'meal' | 'other';
 
@@ -17,16 +18,17 @@ export default async function handler(req: Request, res: Response) {
   let allowed = false;
   rateLimit(req, res, () => { allowed = true; });
   if (!allowed) return;
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  const language = requestAssistantLocale(req);
+  if (req.method !== 'POST') return publicError(res, 405, 'Method not allowed', language);
 
   try {
     const transcript = cleanText(req.body?.transcript, LIMITS.transcript);
-    if (!transcript) return publicError(res, 400, 'Invalid transcript');
+    if (!transcript) return publicError(res, 400, 'Invalid transcript', language);
 
     const ai = getGeminiClient();
     if (!ai) return res.status(200).json({ intent: 'other' satisfies VoiceIntent, confidence: 0, reason: '' });
 
-    const languageInstruction = req.body?.language === 'ar'
+    const languageInstruction = language === 'ar'
       ? 'Return reason in natural Arabic or Darija.'
       : 'Return reason in concise English.';
 
@@ -51,7 +53,7 @@ export default async function handler(req: Request, res: Response) {
     const parsed = JSON.parse(response.text || '{}');
     const intent: VoiceIntent = ['profile_goal', 'journal', 'meal', 'other'].includes(parsed?.intent) ? parsed.intent : 'other';
     const confidence = Math.min(1, Math.max(0, Number(parsed?.confidence) || 0));
-    const reason = cleanText(parsed?.reason, 240) || '';
+    const reason = assistantTextForLocale(cleanText(parsed?.reason, 240), language) ?? '';
     return res.status(200).json({ intent, confidence, reason });
   } catch (error) {
     console.warn('Voice intent classification unavailable');

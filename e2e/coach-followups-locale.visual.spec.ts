@@ -59,21 +59,25 @@ test.describe('mobile coach', () => {
   }
 });
 
-for (const { saved, legacy, locale } of [
-  { saved: null, legacy: 'fr', locale: 'en' },
-  { saved: null, legacy: 'de', locale: 'en' },
-  { saved: 'en', legacy: 'de', locale: 'en' },
-  { saved: 'ar', legacy: 'fr', locale: 'ar' },
+for (const { saved, legacy, locale, provider } of [
+  { saved: null, legacy: 'fr', locale: 'en', provider: 'ar' },
+  { saved: null, legacy: 'de', locale: 'en', provider: 'ar' },
+  { saved: 'en', legacy: 'de', locale: 'en', provider: 'ar' },
+  { saved: 'en', legacy: 'de', locale: 'en', provider: 'en' },
+  { saved: 'ar', legacy: 'fr', locale: 'ar', provider: 'ar' },
 ] as const) {
-  test(`coach makes Arabic replies actionable for ${saved ?? legacy} → ${locale}`, async ({ page }, testInfo) => {
+  test(`coach makes replies actionable for ${saved ?? legacy} → ${locale} (provider ${provider})`, async ({ page }, testInfo) => {
     const question = 'Was passt zu بيض مسلوق + pain complet?';
-    const reply = 'يمكنك ملاحظة مستوى طاقتك بعد هذه الوجبة.';
+    const reply = provider === 'ar' ? 'يمكنك ملاحظة مستوى طاقتك بعد هذه الوجبة.'
+      : 'You can notice your energy after this meal.';
+    const expectedReply = provider === locale ? reply
+      : 'We can talk about your meals, hunger, fullness or rest today, at a pace that suits you.';
     const next = locale === 'ar'
       ? 'ما الخطوة الصغيرة التالية التي يمكنني تجربتها؟'
       : 'What is one small next step I could try?';
-    const requests: string[] = [];
+    const requests: Array<{ query: string; language: string }> = [];
     await page.route('**/api/coach-chat', async route => {
-      requests.push(route.request().postDataJSON().query);
+      requests.push(route.request().postDataJSON());
       await route.fulfill({ json: { reply } });
     });
     await page.addInitScript(({ saved, legacy }) => {
@@ -95,7 +99,10 @@ for (const { saved, legacy, locale } of [
     await composer.fill(question);
     await composer.press('Enter');
 
-    await expect(page.getByTestId('coach-chat-coach-message').last()).toHaveText(reply);
+    const coachReply = page.getByTestId('coach-chat-coach-message').last();
+    await expect(coachReply).toHaveText(expectedReply);
+    await expect(coachReply).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
+    await expect(page.getByRole('heading', { name: locale === 'ar' ? 'اسأل المرشد' : 'Ask the Coach' })).toBeVisible();
     await expect(page.getByTestId('coach-chat-user-message')).toHaveText(question);
     const followUps = page.getByTestId('cary-contextual-followups').last();
     await expect(followUps.getByRole('button')).toHaveCount(3);
@@ -107,6 +114,7 @@ for (const { saved, legacy, locale } of [
     await expect(composer).toHaveValue(next);
     await expect(page.getByTestId('coach-chat-user-message')).toHaveCount(1);
     expect(requests).toHaveLength(1);
-    expect(requests[0].split('\n').at(-1)).toBe(question);
+    expect(requests[0].query.split('\n').at(-1)).toBe(question);
+    expect(requests[0].language).toBe(locale);
   });
 }

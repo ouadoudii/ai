@@ -55,6 +55,23 @@ describe('voice intent endpoint',()=>{
     }));
   });
 
+  it.each([
+    ['ar', 'Je décris mon repas.', ''],
+    ['en', 'أصف وجبتي.', ''],
+    ['fr', 'Vous décrivez un repas.', ''],
+    [undefined, 'You reported eating bread.', 'You reported eating bread.'],
+  ])('keeps the classified intent and guards the reason for %j', async (language, reason, expected) => {
+    process.env.GEMINI_API_KEY = 'synthetic-test-key';
+    generateContent.mockResolvedValue({ text: JSON.stringify({ intent: 'meal', confidence: 1, reason }) });
+    const response = createResponse();
+    await handler({
+      method: 'POST', headers: { 'x-forwarded-for': '203.0.113.88' },
+      body: { transcript: 'كليت خبز avec du fromage', language },
+    } as any, response.res);
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toEqual({ intent: 'meal', confidence: 1, reason: expected });
+  });
+
   it('rejects an empty transcript',async()=>{
     delete process.env.GEMINI_API_KEY;
     const response=createResponse();
