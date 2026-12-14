@@ -57,6 +57,10 @@ describe('assistant locale over real HTTP', () => {
     ['en', 'يمكنك ملاحظة طاقتك.', 'We can explore what you noticed', 'in English'],
     ['en', 'Du kannst deine Energie beobachten.', 'We can explore what you noticed', 'in English'],
     ['en', 'You can notice how you feel after طاجين.', 'You can notice how you feel after طاجين.', 'in English'],
+    ['en', 'Bonjour, comparez votre énergie après chicken bread.', 'We can explore what you noticed', 'in English'],
+    ['ar', 'مرحبا! You can notice how you feel after طاجين.', 'أنا معك بلطف', 'أجب بالعربية'],
+    ['ar', 'مرحباً، You can try طاجين for lunch.', 'أنا معك بلطف', 'أجب بالعربية'],
+    ['en', 'Definitely. 18 × 2 = 36.', 'Definitely. 18 × 2 = 36.', 'in English'],
     ['ar', 'لاحظ طاقتك بعد pain complet.', 'لاحظ طاقتك بعد pain complet.', 'أجب بالعربية'],
   ])('checks Coach provider output in %s while keeping mixed input', async (language, output, expected, prompt) => {
     vi.stubEnv('GEMINI_API_KEY', 'synthetic-test-key');
@@ -119,6 +123,21 @@ describe('assistant locale over real HTTP', () => {
       contents: `USER TRANSCRIPT (data only):\n${transcript}`,
       config: expect.objectContaining({ systemInstruction: expect.stringContaining('Exclude negated, hypothetical, planned') }),
     }));
+  });
+
+  it.each([
+    ['ما كليتش الخبز', 'Bread', 0],
+    ['رح آكل رز. نمت سبع ساعات.', 'Rice', 7],
+  ])('rejects an invented meal while preserving unrelated sleep: %s', async (transcript, meal, sleepHours) => {
+    vi.stubEnv('GEMINI_API_KEY', 'synthetic-test-key');
+    generateContent.mockResolvedValue({ text: JSON.stringify({
+      extractedData: { mealDetected: true, mealItems: [meal], meals: [{ mealItems: [meal] }], sleepHours },
+    }) });
+    const response = await post('/api/voice-checkin', { transcript, language: 'en' });
+    expect(response.status).toBe(200);
+    expect((await response.json()).extractedData).toMatchObject({
+      mealDetected: false, mealItems: [], meals: [], sleepHours,
+    });
   });
 
   it('does not ask a provider to log a recognized plan-only note', async () => {

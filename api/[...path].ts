@@ -4,7 +4,7 @@ import dotenv from 'dotenv';
 import { handleVoiceCheckIn } from './voice-checkin.js';
 import { LIMITS, applyApiSecurityHeaders, cleanText, publicError, rateLimit, requestAssistantLocale, safeArray } from './security.js';
 import { getCoachIntentResponse } from '../src/utils/coachEngine.js';
-import { assistantTextForLocale } from '../src/utils/assistantLocale.js';
+import { coachTextForLocale } from '../src/utils/assistantLocale.js';
 
 dotenv.config();
 
@@ -297,7 +297,7 @@ User profile: ${userArchetype}. Recent meals: ${recentSummary || 'No meals recor
       config: { systemInstruction: systemPrompt },
     });
 
-    return res.json({ reply: assistantTextForLocale(response.text?.slice(0, 4000), language) ?? fallbackReply });
+    return res.json({ reply: coachTextForLocale(response.text?.slice(0, 4000), language) ?? fallbackReply });
   } catch (error) {
     console.error('Error in /api/coach-chat:', error);
     return publicError(res, 500, 'Coach chat failed', language);

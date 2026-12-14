@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
-import { extractMealItemsDeterministic, withoutPlannedMeals } from './meal-extractor.js';
+import { extractMealItemsDeterministic, hasExcludedMealWithoutAffirmation, withoutPlannedMeals } from './meal-extractor.js';
 import { extractMealWithGroq } from './groq-meal-extractor.js';
 import { getSingleRegionalMeal, materialPortionQuestion, supportsSingleRegionalReview } from '../src/domain/regional-meal-knowledge.js';
 import { assistantTextForLocale, resolveAssistantLocale } from '../src/utils/assistantLocale.js';
@@ -103,7 +103,11 @@ function fallbackFeedback(language: UiLanguage, captured: boolean) {
   };
 }
 
-function normalizeSemantic(extracted: any, deterministic: ReturnType<typeof extractMealItemsDeterministic>, engine: string, language: UiLanguage) {
+function normalizeSemantic(extracted: any, deterministic: ReturnType<typeof extractMealItemsDeterministic>, engine: string, language: UiLanguage, omitMeals: boolean) {
+  if (omitMeals) return {
+    ...extracted, mealDetected: false, mealItems: [], meals: [], mealTitle: '', mealCategory: '',
+    mealContext: '', clarificationQuestion: '', clarificationKind: undefined, regionalMeal: undefined, extractionEngine: engine,
+  };
   const meals = Array.isArray(extracted?.meals) ? extracted.meals : [];
   const firstMeal = meals[0];
   const items = Array.isArray(extracted?.mealItems) ? extracted.mealItems.map((v: unknown) => cleanText(v, 120)).filter((v): v is string => Boolean(v)).slice(0, 20) : [];
@@ -159,6 +163,7 @@ export async function handleVoiceCheckIn(req: Request, res: Response) {
     const withoutPlans = withoutPlannedMeals(transcript);
     const plannedOnly = withoutPlans !== transcript && !/\p{L}/u.test(withoutPlans);
     const deterministic=localizeDeterministicMeal(extractMealItemsDeterministic(normalizeDeterministicFallbackTranscript(transcript)), mealLanguage);
+    const omitMeals = !deterministic.mealDetected && hasExcludedMealWithoutAffirmation(transcript, withoutPlans);
     if (deterministic.mealDetected) deterministic.mealContext = transcript.slice(0, 500);
     const applyRegionalContext = <T extends {mealItems?: unknown; meals?: unknown; mealContext?: unknown; clarificationQuestion?: unknown; sleepHours?: unknown; sleepQuality?: unknown; wakeCount?: unknown; awakeMinutes?: unknown; wakeFeeling?: unknown; sleepExplicitFields?: unknown; wellbeingEntries?: unknown; energyLevel?: unknown; mood?: unknown}>(data: T, regionalTranscript = transcript) => {
       if (!Array.isArray(data.mealItems) || !data.mealItems.length) return data;
@@ -184,13 +189,15 @@ export async function handleVoiceCheckIn(req: Request, res: Response) {
     try {
       const groq=plannedOnly ? null : await extractMealWithGroq(transcript,{timeOfDay,currentHour,language});
       if(groq && hasStructuredVoiceData(groq)){
-        const normalized=normalizeSemantic(groq,deterministic,'groq-semantic',language);
-        return res.status(200).json({coachFeedback:fallbackFeedback(language,true),extractedData:applyRegionalContext(normalized)});
+        const normalized=normalizeSemantic(groq,deterministic,'groq-semantic',language,omitMeals);
+        if (hasStructuredVoiceData(normalized)) {
+          return res.status(200).json({coachFeedback:fallbackFeedback(language,true),extractedData:applyRegionalContext(normalized)});
+        }
       }
     } catch { console.warn('Groq semantic extraction unavailable'); }
     const gemini=plannedOnly ? null : await extractWithGemini(transcript,timeOfDay,currentHour,userArchetype,language);
     if (gemini) {
-      const normalized = normalizeSemantic(gemini.extractedData, deterministic, 'gemini', language);
+      const normalized = normalizeSemantic(gemini.extractedData, deterministic, 'gemini', language, omitMeals);
       if (hasStructuredVoiceData(normalized)) {
         const fallback = fallbackFeedback(language, true);
         return res.status(200).json({

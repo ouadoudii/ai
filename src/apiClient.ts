@@ -2,7 +2,7 @@ import { FoodMoment, DailyCheckIn, NutritionTypeProfile, CoachFeedback, CoachCha
 import { analyzeNutritionType as fallbackAnalyze } from './utils/nutritionTypeEngine';
 import { getCoachChatResponse as fallbackChat } from './utils/coachEngine';
 import { readCoachSession } from './utils/coachSession';
-import { assistantTextForLocale, resolveAssistantLocale } from './utils/assistantLocale';
+import { coachTextForLocale, resolveAssistantLocale } from './utils/assistantLocale';
 import type { UiLanguage } from './utils/uiLanguage';
 import type { RegionalMealKnowledge } from './domain/regional-meal-knowledge';
 
@@ -60,7 +60,7 @@ function readRecentCoachMessages(): CoachChatMessage[] {
 }
 
 export function ensureArabicCoachReply(reply: string, query: string, moments: FoodMoment[]): string {
-  return assistantTextForLocale(reply, 'ar') ?? fallbackChat(query, moments, 'ar');
+  return coachTextForLocale(reply, 'ar') ?? fallbackChat(query, moments, 'ar');
 }
 
 export async function askGeminiCoach(query: string, moments: FoodMoment[], checkIns: DailyCheckIn[] = [], userArchetype?: string, requestedLanguage?: unknown): Promise<string> {
@@ -75,7 +75,7 @@ export async function askGeminiCoach(query: string, moments: FoodMoment[], check
     if (!res.ok) throw new Error(`API returned status ${res.status}`);
     const data = await res.json();
     if (language === 'ar') return ensureArabicCoachReply(data?.reply, query, moments);
-    return assistantTextForLocale(data?.reply, language) ?? fallbackChat(query, moments, language);
+    return coachTextForLocale(data?.reply, language) ?? fallbackChat(query, moments, language);
   } catch (error) {
     console.warn('Backend /api/coach-chat not reachable, using local response fallback:', error);
     return fallbackChat(query, moments, language);

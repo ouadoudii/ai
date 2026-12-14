@@ -65,13 +65,21 @@ for (const { saved, legacy, locale, provider } of [
   { saved: 'en', legacy: 'de', locale: 'en', provider: 'ar' },
   { saved: 'en', legacy: 'de', locale: 'en', provider: 'en' },
   { saved: 'ar', legacy: 'fr', locale: 'ar', provider: 'ar' },
+  { saved: 'en', legacy: 'fr', locale: 'en', provider: 'fr-with-food' },
+  { saved: 'ar', legacy: 'en', locale: 'ar', provider: 'en-with-greeting' },
 ] as const) {
   test(`coach makes replies actionable for ${saved ?? legacy} → ${locale} (provider ${provider})`, async ({ page }, testInfo) => {
     const question = 'Was passt zu بيض مسلوق + pain complet?';
-    const reply = provider === 'ar' ? 'يمكنك ملاحظة مستوى طاقتك بعد هذه الوجبة.'
-      : 'You can notice your energy after this meal.';
+    const replies = {
+      ar: 'يمكنك ملاحظة مستوى طاقتك بعد هذه الوجبة.',
+      en: 'You can notice your energy after this meal.',
+      'fr-with-food': 'Bonjour, comparez votre énergie après chicken bread.',
+      'en-with-greeting': 'مرحبا! You can notice your energy after طاجين.',
+    };
+    const reply = replies[provider];
     const expectedReply = provider === locale ? reply
-      : 'We can talk about your meals, hunger, fullness or rest today, at a pace that suits you.';
+      : locale === 'en' ? 'We can talk about your meals, hunger, fullness or rest today, at a pace that suits you.'
+      : undefined;
     const next = locale === 'ar'
       ? 'ما الخطوة الصغيرة التالية التي يمكنني تجربتها؟'
       : 'What is one small next step I could try?';
@@ -100,7 +108,11 @@ for (const { saved, legacy, locale, provider } of [
     await composer.press('Enter');
 
     const coachReply = page.getByTestId('coach-chat-coach-message').last();
-    await expect(coachReply).toHaveText(expectedReply);
+    if (expectedReply) await expect(coachReply).toHaveText(expectedReply);
+    else {
+      await expect(coachReply).toContainText(/\p{Script=Arabic}/u);
+      await expect(coachReply).not.toContainText(/\p{Script=Latin}/u);
+    }
     await expect(coachReply).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
     await expect(page.getByRole('heading', { name: locale === 'ar' ? 'اسأل المرشد' : 'Ask the Coach' })).toBeVisible();
     await expect(page.getByTestId('coach-chat-user-message')).toHaveText(question);
