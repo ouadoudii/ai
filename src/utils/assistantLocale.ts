@@ -4,7 +4,7 @@ export function resolveAssistantLocale(value: unknown, missing: UiLanguage = 'en
   return isUiLanguage(value) ? value : value == null ? missing : 'en';
 }
 
-const englishCue = /\b(?:about|after|before|bread|certainly|definitely|exactly|roughly|approximately|yes|could|did|does|eat|feel|great|have|how|i|is|it|meal|might|notice|recorded|sleep|thanks|that|the|this|try|was|were|what|when|which|why|with|would|you|your)\b/i;
+const englishCue = /\b(?:about|after|before|bread|certainly|definitely|exactly|roughly|approximately|yes|consider|could|did|does|eat|feel|great|have|how|i|is|it|meal|might|notice|recorded|sleep|thanks|that|the|this|try|was|were|what|when|which|why|with|would|you|your)\b/i;
 
 // Check generated copy only. Input, quotes in context and food labels retain their source text.
 export function assistantTextForLocale(value: unknown, locale: UiLanguage): string | undefined {

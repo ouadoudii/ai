@@ -66,6 +66,7 @@ for (const { saved, legacy, locale, provider } of [
   { saved: 'en', legacy: 'de', locale: 'en', provider: 'en' },
   { saved: 'ar', legacy: 'fr', locale: 'ar', provider: 'ar' },
   { saved: 'en', legacy: 'fr', locale: 'en', provider: 'fr-with-food' },
+  { saved: 'en', legacy: 'ar', locale: 'en', provider: 'en-short' },
   { saved: 'ar', legacy: 'en', locale: 'ar', provider: 'en-with-greeting' },
 ] as const) {
   test(`coach makes replies actionable for ${saved ?? legacy} → ${locale} (provider ${provider})`, async ({ page }, testInfo) => {
@@ -73,11 +74,12 @@ for (const { saved, legacy, locale, provider } of [
     const replies = {
       ar: 'يمكنك ملاحظة مستوى طاقتك بعد هذه الوجبة.',
       en: 'You can notice your energy after this meal.',
+      'en-short': 'Consider small portions and regular breaks.',
       'fr-with-food': 'Bonjour, comparez votre énergie après chicken bread.',
       'en-with-greeting': 'مرحبا! You can notice your energy after طاجين.',
     };
     const reply = replies[provider];
-    const expectedReply = provider === locale ? reply
+    const expectedReply = (provider === locale || provider === 'en-short') ? reply
       : locale === 'en' ? 'We can talk about your meals, hunger, fullness or rest today, at a pace that suits you.'
       : undefined;
     const next = locale === 'ar'

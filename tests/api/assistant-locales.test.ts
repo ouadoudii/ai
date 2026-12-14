@@ -61,6 +61,7 @@ describe('assistant locale over real HTTP', () => {
     ['ar', 'مرحبا! You can notice how you feel after طاجين.', 'أنا معك بلطف', 'أجب بالعربية'],
     ['ar', 'مرحباً، You can try طاجين for lunch.', 'أنا معك بلطف', 'أجب بالعربية'],
     ['en', 'Definitely. 18 × 2 = 36.', 'Definitely. 18 × 2 = 36.', 'in English'],
+    ['en', 'Consider small portions and regular breaks.', 'Consider small portions and regular breaks.', 'in English'],
     ['ar', 'لاحظ طاقتك بعد pain complet.', 'لاحظ طاقتك بعد pain complet.', 'أجب بالعربية'],
   ])('checks Coach provider output in %s while keeping mixed input', async (language, output, expected, prompt) => {
     vi.stubEnv('GEMINI_API_KEY', 'synthetic-test-key');
