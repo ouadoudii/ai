@@ -7,6 +7,9 @@ on:
       - 'scripts/rhythm-release/**'
 permissions:
   contents: read
+  actions: read
+  checks: read
+  pull-requests: read
 concurrency:
   group: rhythm-release-shadow
   cancel-in-progress: false
@@ -22,3 +25,7 @@ jobs:
           persist-credentials: false
       - name: Run dependency-free policy tests
         run: node --test scripts/rhythm-release/gate.test.mjs
+      - name: Verify real GitHub evidence without writes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/rhythm-release/live-shadow.mjs
