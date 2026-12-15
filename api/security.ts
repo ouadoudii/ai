@@ -1,4 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
+import { resolveAssistantLocale } from '../src/utils/assistantLocale.js';
+import type { UiLanguage } from '../src/utils/uiLanguage.js';
 
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 30;
@@ -34,7 +36,7 @@ export function rateLimit(req: Request, res: Response, next: NextFunction) {
 
   if (bucket.count > MAX_REQUESTS) {
     res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)));
-    return res.status(429).json({ error: 'Too many requests' });
+    return publicError(res, 429, 'Too many requests', requestAssistantLocale(req));
   }
 
   next();
@@ -52,8 +54,33 @@ export function safeArray(value: unknown, maxItems: number): any[] | null {
   return value;
 }
 
-export function publicError(res: Response, status: number, error: string) {
-  return res.status(status).json({ error });
+export function requestAssistantLocale(req: Request, missing: UiLanguage = 'en'): UiLanguage {
+  return resolveAssistantLocale(req.body?.language ?? req.headers?.['x-ui-language'], missing);
+}
+
+const arabicErrors: Record<string, string> = {
+  'Too many requests': 'طلبات كثيرة. حاول مرة أخرى بعد قليل.',
+  'Method not allowed': 'طريقة الطلب غير مسموح بها.',
+  'Invalid transcript': 'أدخل نصًا صالحًا للرسالة الصوتية.',
+  'Invalid coach request': 'أدخل سؤالًا صالحًا للمرشد.',
+  'Coach chat failed': 'تعذّر الحصول على رد من المرشد الآن.',
+  'AI Voice Processing failed': 'تعذّرت معالجة الرسالة الصوتية الآن.',
+  'Request too large': 'حجم الطلب أكبر من الحد المسموح.',
+  'Invalid JSON': 'تنسيق الطلب غير صالح.',
+  'Internal server error': 'تعذّرت معالجة الطلب الآن.',
+  'Server transcription is not configured': 'تفريغ الصوت غير متاح حاليًا.',
+  'Unsupported audio type': 'صيغة الملف الصوتي غير مدعومة.',
+  'Missing audio': 'لم يصل تسجيل صوتي.',
+  'Empty transcription': 'لم يُعثر على كلام في التسجيل.',
+  'Audio too large': 'حجم التسجيل الصوتي أكبر من الحد المسموح.',
+  'Transcription rate limit reached': 'طلبات تفريغ كثيرة. حاول مرة أخرى بعد قليل.',
+  'Server transcription unavailable': 'يتعذّر تفريغ الصوت الآن.',
+};
+
+export function publicError(res: Response, status: number, error: string, language?: UiLanguage) {
+  // Keep the legacy error field for existing clients. The UI gets localized copy separately.
+  const message = language === 'ar' ? arabicErrors[error] ?? arabicErrors['Internal server error'] : error;
+  return res.status(status).json({ error, ...(language ? { message } : {}) });
 }
 
 export function applyApiSecurityHeaders(_req: Request, res: Response, next: NextFunction) {

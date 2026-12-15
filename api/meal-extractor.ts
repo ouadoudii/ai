@@ -268,6 +268,23 @@ function isNegated(words: string[], index: number): boolean {
   return lastPositiveVerb < 0;
 }
 
+// If a note explicitly rejects or plans a meal, a provider guess alone is
+// not evidence of consumption. Keep unfamiliar dishes when a positive verb
+// supplies evidence even if the deterministic food vocabulary has no match.
+export function hasExcludedMealWithoutAffirmation(transcript: string, withoutPlans: string): boolean {
+  const clauses = withoutPlans.split(CLAUSE_SEPARATOR).map(clause => normalize(clause).split(' ').filter(Boolean));
+  const hasDenial = clauses.some(words => NEGATIONS.some(negation => lastSequenceIndex(words, negation, true) >= 0));
+  if (!hasDenial && withoutPlans === transcript) return false;
+  return !clauses.some(words => words.some((word, index) => {
+    if (!isConsumptionVerb(word) || NON_AFFIRMATIVE_PREFIX.has(words[index - 1]) || isNegated(words, index)) return false;
+    const throughVerb = words.slice(0, index + 1);
+    return !NEGATIONS.some(negation => {
+      const end = lastSequenceIndex(throughVerb, negation, true);
+      return end >= 0 && end + normalize(negation).split(' ').length === throughVerb.length;
+    });
+  }));
+}
+
 function firstConsumedMention(words: string[], inflectedWords: string[], aliases: string[]) {
   for (const alias of aliases) {
     const first = findAliasIndex(words, alias);

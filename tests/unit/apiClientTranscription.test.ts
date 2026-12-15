@@ -43,6 +43,19 @@ describe('recorded audio transcription client', () => {
     await expect(transcribeRecordedAudio(audio, language)).resolves.toBe(transcript);
   });
 
+  it('sends the UI language separately from the voice hint', async () => {
+    const audio = new Blob(['voice-bytes'], { type: 'audio/webm' });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ text: 'بيض مسلوق' })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(transcribeRecordedAudio(audio, 'ar', 'en')).resolves.toBe('بيض مسلوق');
+    expect(fetchMock).toHaveBeenCalledWith('/api/transcribe-audio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'audio/webm', 'X-Voice-Language': 'ar', 'X-UI-Language': 'en' },
+      body: audio,
+    });
+  });
+
   it('rejects an empty recording before making a network request', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

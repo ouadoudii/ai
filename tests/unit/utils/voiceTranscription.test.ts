@@ -17,6 +17,7 @@ const localMock = vi.mocked(transcribeAudio);
 
 afterEach(() => {
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('voice transcription routing', () => {
@@ -25,7 +26,7 @@ describe('voice transcription routing', () => {
     serverMock.mockResolvedValue('بيض مسلوق وقهوة');
 
     await expect(transcribeVoiceRecording(audio, 'ar')).resolves.toBe('بيض مسلوق وقهوة');
-    expect(serverMock).toHaveBeenCalledWith(audio, 'ar');
+    expect(serverMock).toHaveBeenCalledWith(audio, 'ar', 'ar');
     expect(localMock).not.toHaveBeenCalled();
   });
 
@@ -35,8 +36,18 @@ describe('voice transcription routing', () => {
     localMock.mockResolvedValue('كسكس بالخضر');
 
     await expect(transcribeVoiceRecording(audio, 'ar')).resolves.toBe('كسكس بالخضر');
-    expect(serverMock).toHaveBeenCalledWith(audio, 'ar');
+    expect(serverMock).toHaveBeenCalledWith(audio, 'ar', 'ar');
     expect(localMock).toHaveBeenCalledWith(audio, 'ar');
+  });
+
+  it('keeps the Arabic speech hint when error messages should be English', async () => {
+    vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'rhythm_ui_language_v2' ? 'en' : null });
+    const audio = new Blob(['voice'], { type: 'audio/webm' });
+    serverMock.mockResolvedValue('بيضة مع pain complet');
+
+    await expect(transcribeVoiceRecording(audio, 'ar')).resolves.toBe('بيضة مع pain complet');
+    expect(serverMock).toHaveBeenCalledWith(audio, 'ar', 'en');
+    expect(localMock).not.toHaveBeenCalled();
   });
 
   it('keeps non-Arabic fallback recordings local', async () => {
