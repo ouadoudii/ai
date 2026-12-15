@@ -73,3 +73,14 @@ A later trusted release executor could enforce this check itself; do not
 replace the present CI checks or regard arbitrary human approvals as this
 bot's verdict. Keep the existing Check Run comparator separate until the
 production policy is independently proven.
+
+## Release executor simulation
+
+The isolated unit suite also drives a fake merge transport with an expiring
+request, exact intended head and base, and two fresh evidence reads. It
+simulates concurrency, duplicate delivery, a changed head, a 409 conflict,
+and transport timeout. It never has a write credential. Its in-memory lock
+and receipt map are not persistent; an actual executor additionally needs
+durable reservation across runners, tightly authenticated sender, GitHub's
+strict up-to-date branch protection, and reconciliation of ambiguous calls
+before allowing the next release. A simulated write is never live evidence.
