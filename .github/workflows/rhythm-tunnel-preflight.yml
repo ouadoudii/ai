@@ -1,0 +1,20 @@
+name: Rhythm tunnel network preflight
+on:
+  push:
+    branches: [experiment/rhythm-release-shadow-20261215]
+    paths: ['.github/workflows/rhythm-tunnel-preflight.yml']
+permissions: {}
+jobs:
+  preflight:
+    if: github.repository == 'ouadoudii/ai' && github.ref == 'refs/heads/experiment/rhythm-release-shadow-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check HTTPS egress without credentials or tunnel registration
+        shell: bash
+        run: |
+          set -euo pipefail
+          status="$(curl -q --silent --show-error --proto '=https' --connect-timeout 5 --max-time 12 --output /dev/null --write-out '%{http_code}' https://api.openai.com/v1/models)"
+          printf 'OpenAI HTTPS status without credentials: %s\n' "$status"
+          test "$status" = 401
+          printf '%s\n' 'HTTPS reachable; expected auth denial. No tunnel or model call attempted.'
