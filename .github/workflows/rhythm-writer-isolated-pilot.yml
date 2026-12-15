@@ -1,0 +1,66 @@
+name: Rhythm writer isolated pilot
+on:
+  push:
+    branches: [fix/rhythm-writer-pilot]
+    paths: [".github/rhythm-writer-pilot.trigger"]
+permissions:
+  contents: read
+concurrency:
+  group: rhythm-writer-isolated-pilot
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.repository == 'ouadoudii/ai' && github.ref == 'refs/heads/fix/rhythm-writer-pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify fixed target and refuse protected branches
+        shell: bash
+        run: |
+          set -euo pipefail
+          allowed() {
+            [[ "$1" == "ouadoudii/ai" && "$2" == "refs/heads/fix/rhythm-writer-pilot" ]]
+          }
+          allowed "$GITHUB_REPOSITORY" "$GITHUB_REF"
+          if allowed "$GITHUB_REPOSITORY" refs/heads/main || allowed "$GITHUB_REPOSITORY" refs/heads/production || allowed "ouadoudii/other" "$GITHUB_REF"; then
+            exit 1
+          fi
+          printf 'Refused main, production, and other repositories without requesting a credential.\n' >> "$GITHUB_STEP_SUMMARY"
+  writer:
+    needs: preflight
+    if: >-
+      github.repository == 'ouadoudii/ai' && github.ref == 'refs/heads/fix/rhythm-writer-pilot' &&
+      github.actor == 'ouadoudii' && github.event.head_commit.message == 'ci: arm isolated Rhythm writer pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: rhythm-writer-pilot
+    steps:
+      - name: Obtain short-lived, single-repository app token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ vars.RHYTHM_WRITER_CLIENT_ID }}
+          private-key: ${{ secrets.RHYTHM_WRITER_PRIVATE_KEY }}
+          owner: ouadoudii
+          repositories: ai
+          permission-contents: write
+      - name: Write fixed marker only if the pilot branch is unchanged
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "ouadoudii/ai" ]]
+          [[ "$GITHUB_REF" == "refs/heads/fix/rhythm-writer-pilot" ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          repo='ouadoudii/ai'
+          branch='fix/rhythm-writer-pilot'
+          base="$(gh api "repos/$repo/git/ref/heads/$branch" --jq '.object.sha')"
+          [[ "$base" == "$GITHUB_SHA" ]]
+          parent_tree="$(gh api "repos/$repo/git/commits/$base" --jq '.tree.sha')"
+          blob="$(printf 'Rhythm isolated GitHub App pilot only. Run %s.\n' "$GITHUB_RUN_ID" | jq -Rs '{content:.,encoding:"utf-8"}' | gh api --method POST "repos/$repo/git/blobs" --input - --jq '.sha')"
+          tree="$(jq -n --arg base "$parent_tree" --arg sha "$blob" '{base_tree:$base,tree:[{path:"docs/rhythm-writer-pilot.txt",mode:"100644",type:"blob",sha:$sha}]}' | gh api --method POST "repos/$repo/git/trees" --input - --jq '.sha')"
+          commit="$(jq -n --arg tree "$tree" --arg parent "$base" '{message:"docs: record isolated Rhythm GitHub App pilot",tree:$tree,parents:[$parent]}' | gh api --method POST "repos/$repo/git/commits" --input - --jq '.sha')"
+          jq -n --arg sha "$commit" '{sha:$sha,force:false}' | gh api --method PATCH "repos/$repo/git/refs/heads/$branch" --input - --jq '.object.sha'
+          [[ "$(gh api "repos/$repo/git/ref/heads/$branch" --jq '.object.sha')" == "$commit" ]]
+          printf 'Verified isolated pilot commit: %s\n' "$commit" >> "$GITHUB_STEP_SUMMARY"
