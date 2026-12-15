@@ -1,0 +1,24 @@
+name: Rhythm release shadow pilot
+on:
+  push:
+    branches: [experiment/rhythm-release-shadow-20261215]
+    paths:
+      - '.github/workflows/rhythm-release-shadow.yml'
+      - 'scripts/rhythm-release/**'
+permissions:
+  contents: read
+concurrency:
+  group: rhythm-release-shadow
+  cancel-in-progress: false
+jobs:
+  verify-shadow-policy:
+    if: github.repository == 'ouadoudii/ai' && github.ref == 'refs/heads/experiment/rhythm-release-shadow-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out pilot source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run dependency-free policy tests
+        run: node --test scripts/rhythm-release/gate.test.mjs
