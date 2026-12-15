@@ -1,6 +1,7 @@
 // Read-only hosted integration smoke: real records, no state changes.
 import assert from 'node:assert/strict';
 import { REPO, QA, CHECKS } from './gate.mjs';
+import { nativeQa, QA_ACTOR } from './native-qa.mjs';
 const LINK = 'https://api.github.com/repos/' + REPO;
 const revision = '5f6443f9f713a67bab0f15e1dd3459f249d9c7d8';
 const pilotHead = '3cfecbfa';
@@ -24,6 +25,12 @@ assert.equal(live.state,'open');
 assert.ok(live.head?.sha?.startsWith(pilotHead));
 assert.ok(pivot.some(r=>r.id===6261334907 && r.state==='COMMENTED' &&
   r.user?.login==='rhythm-qa-reviewer[bot]' && r.commit_id===live.head.sha));
+assert.ok(pivot.length < 100); // fail closed on possibly incomplete first page
+assert.equal(nativeQa({head:live.head.sha,reviews:pivot,complete:true,prAuthorId:live.user.id}).state,'HOLD');
+const historical = await get('/issues/comments/7701045195');
+assert.equal(historical.user.id,QA_ACTOR.id);
+assert.equal(historical.performed_via_github_app?.id,6130786);
+console.log('Verified native QA identity against historical GitHub evidence. Native #558 HOLD was not accepted as approval.');
 const liveChecks = await get('/commits/'+live.head.sha+'/check-runs?filter=latest&per_page=100');
 assert.ok(Array.isArray(liveChecks.check_runs));
 assert.ok(!liveChecks.check_runs.some(c=>c.name===QA && c.conclusion==='success'));

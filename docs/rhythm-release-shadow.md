@@ -56,3 +56,20 @@ is test input, **not** an authenticated wire protocol.
 See the GitHub [workflow events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows),
 [merge API](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request)
 and [required check rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+
+## One less permission to request: native QA approval
+
+Current GitHub evidence attributes the independent QA identity to GitHub App
+6130786, bot user 366889538. The historical evidence lists Pull requests write,
+not Checks write. An alternative to adding a new permission is to validate a
+formal GitHub APPROVED review from that exact bot and current head, after
+reading all review pages. A PASS comment, HOLD, dismissal, stale commit,
+different bot and incomplete collection are all HOLD. This is independent
+of Vercel authentication. The shadow pilot does not alter MainRules or post
+an approval. Evidence that the bot posted a native COMMENTED review on #558
+does not prove it may submit APPROVED. This must be proven after real QA
+on an isolated, suitable PR, not by approving the existing HOLD.
+A later trusted release executor could enforce this check itself; do not
+replace the present CI checks or regard arbitrary human approvals as this
+bot's verdict. Keep the existing Check Run comparator separate until the
+production policy is independently proven.

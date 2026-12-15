@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run dependency-free policy tests
-        run: node --test scripts/rhythm-release/gate.test.mjs
+        run: node --test scripts/rhythm-release/*.test.mjs
       - name: Verify real GitHub evidence without writes
         env:
           GH_TOKEN: ${{ github.token }}
