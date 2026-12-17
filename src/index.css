@@ -19,26 +19,39 @@ body{background-color:var(--moment-bg);background-image:radial-gradient(ellipse 
 #mobile-nav-today,#mobile-nav-coach,#mobile-nav-type,#mobile-nav-timeline{min-width:54px}#mobile-nav-voice-btn{width:56px!important;height:56px!important;background:linear-gradient(145deg,#3f7d68,#285d4d)!important;box-shadow:0 12px 28px rgba(46,105,86,.30)!important}#btn-add-moment-header{background:linear-gradient(135deg,#f1846f,#e76454)!important;box-shadow:0 8px 22px rgba(231,100,84,.20)!important}img[class*="object-cover"]{box-shadow:0 5px 16px rgba(57,45,35,.10)}
 @media(prefers-reduced-motion:reduce){html:focus-within{scroll-behavior:auto!important;}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;}}
 
-/* Rhythm editorial home: distinctive Arabic typography, spacious asymmetric desktop layout. */
+/* The Today header uses warm paper and ink; keep the editorial flow and controls. */
+.rhythm-organic-hero {
+  color: #30382c;
+  background: #faf7f2;
+  background-image: radial-gradient(ellipse at 92% 3%, rgba(220,168,85,.20), transparent 48%),
+                    linear-gradient(145deg, #fffbf4, #f8eee0);
+  border: 1px solid #eadcca;
+  box-shadow: 0 12px 32px rgba(79,57,33,.09);
+}
+.rhythm-organic-hero [data-testid="daily-heart-note"] {
+  margin-block-start: .875rem;
+  padding-block: .875rem;
+  box-shadow: none;
+}
+
+/* Rhythm editorial home: distinctive Arabic typography, asymmetric desktop layout. */
 @media (min-width: 1024px) {
   .rhythm-organic-hero {
-    border-radius: 48px 48px 28px 28px;
-    background-image: radial-gradient(circle at 85% 14%, rgba(235,193,128,.22), transparent 26%),linear-gradient(130deg,#243f37 0%,#33594c 54%,#7b6548 100%) !important;
-    box-shadow: 0 28px 70px rgba(39,66,52,.16);
+    border-radius: 36px 36px 28px 28px;
   }
   .rhythm-organic-hero > div.relative {
     display: grid;
     grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
-    column-gap: clamp(2rem, 5vw, 5rem);
+    column-gap: clamp(1.25rem, 3vw, 3rem);
     align-items: center;
-    padding: clamp(2.5rem, 4vw, 4.5rem);
+    padding: clamp(1.5rem, 3vw, 2.5rem);
   }
   .rhythm-organic-hero > div.relative > div:first-child { grid-column: 1; }
   .rhythm-organic-hero > div.relative > div:nth-child(2) { grid-column: 2; }
   .rhythm-organic-hero > div.relative > p,
   .rhythm-organic-hero > div.relative > div:nth-child(n+3) { grid-column: 1 / -1; }
   .rhythm-organic-hero h1 {
-    font-size: clamp(3.4rem, 5vw, 5.5rem);
+    font-size: clamp(2.375rem, 3.3vw, 3.625rem);
     letter-spacing: -.045em;
     line-height: 1.18;
     text-wrap: balance;
@@ -47,15 +60,17 @@ body{background-color:var(--moment-bg);background-image:radial-gradient(ellipse 
     min-height: 200px;
     border-radius: 36px;
     background: #fff8e9;
-    box-shadow: 0 20px 42px rgba(17,43,34,.22);
+    box-shadow: 0 6px 20px rgba(74,55,32,.10);
     transition: transform .2s ease, box-shadow .2s ease;
   }
   .rhythm-organic-hero [data-testid="voice-home-mic"]:hover {
     transform: translateY(-3px);
-    box-shadow: 0 26px 50px rgba(17,43,34,.28);
+    box-shadow: 0 9px 24px rgba(74,55,32,.16);
   }
 }
 @media (max-width: 767px) {
+  /* Keep the Today date below the fixed language and account controls. */
+  .rhythm-organic-hero > div.relative { padding-block-start: 4.5rem; }
   .rhythm-organic-hero h1 { letter-spacing: -.025em; line-height: 1.2; }
   .rhythm-organic-hero [data-testid="voice-home-mic"] { border-radius: 26px; }
 }
@@ -126,14 +141,12 @@ body{background-color:var(--moment-bg);background-image:radial-gradient(ellipse 
   .rhythm-today { padding-block-start: 0; }
   .rhythm-today .rhythm-organic-hero {
     border-radius: 2rem;
-    background-image: radial-gradient(ellipse at 92% 5%,#55715a 0%, transparent 52%),linear-gradient(130deg,#264439,#304c41 72%,#554c39) !important;
-    box-shadow: 0 16px 42px #23463720;
   }
   .rhythm-today .rhythm-organic-hero > div.relative {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
     align-items: start;
-    gap: 1rem 1.5rem;
-    padding: clamp(1.375rem, 2.75vw, 2.5rem);
+    gap: .875rem 1.5rem;
+    padding: clamp(1.125rem, 2.25vw, 2rem);
   }
   .rhythm-today .rhythm-organic-hero > div.relative > .rhythm-today-date {
     grid-column: 2;
@@ -173,10 +186,7 @@ body{background-color:var(--moment-bg);background-image:radial-gradient(ellipse 
     min-block-size: 9rem;
     border-radius: 1.5rem;
     background: #fffaf0;
-    box-shadow: 0 4px 16px #19392d40;
-  }
-  .rhythm-today .rhythm-organic-hero [data-testid="voice-home-mic"]:focus-visible {
-    outline-color: #ffdfac;
+    box-shadow: 0 4px 16px rgba(74,55,32,.12);
   }
   .rhythm-today .rhythm-organic-hero [data-testid="voice-home-mic"] > span:first-child {
     width: 4.25rem;

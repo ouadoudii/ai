@@ -13,6 +13,12 @@ describe('Today Arabic RTL home responsive layout', () => {
     expect(source).toContain('data-testid="today-organic-hero"');
   });
 
+  it('keeps the phone hero content-sized without a fixed height floor', () => {
+    const heroClasses = source.match(/data-testid="today-organic-hero" className="([^"]+)"/)?.[1];
+    expect(heroClasses).toBeDefined();
+    expect(heroClasses).not.toMatch(/(?:^|\s)(?:h|min-h)-\[/);
+  });
+
   it('keeps daily actions single-column on phones and two-column on desktop', () => {
     expect(source).toContain('grid-cols-1');
     expect(source).toContain('lg:grid-cols-2');

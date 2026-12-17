@@ -6,6 +6,8 @@ const source = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
 const css = source('src/index.css');
 const html = source('index.html');
 const today = source('src/components/TodayHomeView.tsx');
+const heroCss = /^\.rhythm-organic-hero \{([^}]+)\}/m.exec(css)?.[1] ?? '';
+const heroClassName = /data-testid="today-organic-hero" className="([^"]+)"/.exec(today)?.[1] ?? '';
 
 const token = (name: string) => {
   const value = new RegExp(`--moment-${name}:(#[0-9a-f]{6})`, 'i').exec(css)?.[1];
@@ -32,7 +34,9 @@ describe('organic Arabic-first design foundation', () => {
     expect(today).not.toContain('zellige-wall.svg');
     expect(today).toContain('data-testid="today-organic-hero"');
     expect(css).toContain('radial-gradient(ellipse');
-    expect(today).toContain('linear-gradient(145deg, #72563e');
+    expect(heroCss).toContain('linear-gradient(145deg, #fffbf4, #f8eee0)');
+    expect(heroCss).not.toContain('url(');
+    expect(heroClassName).toContain('rhythm-organic-hero');
   });
 
   it('loads and applies legible Arabic UI and display fonts', () => {
@@ -44,7 +48,8 @@ describe('organic Arabic-first design foundation', () => {
 
   it('keeps the Today home responsive across desktop and mobile', () => {
     expect(today).toContain('max-w-[1180px]');
-    expect(today).toContain('min-h-[620px] lg:min-h-0');
+    expect(heroClassName).toContain('lg:min-h-0');
+    expect(heroClassName).not.toMatch(/(?:^|\s)(?:h|min-h)-\[/);
     expect(today).toContain('grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2');
   });
 
@@ -52,8 +57,12 @@ describe('organic Arabic-first design foundation', () => {
     expect(contrast(token('ink'), token('bg'))).toBeGreaterThanOrEqual(7);
     expect(contrast(token('muted'), token('bg'))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(token('focus'), token('bg'))).toBeGreaterThanOrEqual(3);
-    for (const heroColor of ['#72563e', '#526348', '#244f43']) {
-      expect(contrast('#ffffff', heroColor)).toBeGreaterThanOrEqual(4.5);
+    const heroInk = /color:\s*(#[0-9a-f]{6})/i.exec(heroCss)?.[1];
+    expect(heroInk).toBe('#30382c');
+    // Include a conservatively darkened cream below the amber overlay.
+    for (const heroColor of ['#fffbf4', '#f8eee0', '#efdcc0']) {
+      expect(contrast(heroInk!, heroColor)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(token('focus'), heroColor)).toBeGreaterThanOrEqual(3);
     }
     expect(css).toContain(':focus-visible{outline:3px solid var(--moment-focus)');
     expect(css).toContain('prefers-reduced-motion:reduce');
