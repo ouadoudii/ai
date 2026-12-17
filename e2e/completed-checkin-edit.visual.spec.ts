@@ -95,6 +95,7 @@ for (const viewport of [
       moments: JSON.parse(localStorage.getItem("nimmapp_moments_v1") || "[]"),
     }));
     expect(stored.checkIns).toHaveLength(1);
+    expect(stored.checkIns[0]).toMatchObject({ id: existingCheckIn.id, createdAt: existingCheckIn.createdAt });
     expect(stored.checkIns[0].food).toMatchObject({
       mealTitle: "Harira + خبز",
       hungerBefore: 2,
@@ -110,7 +111,9 @@ for (const viewport of [
     });
     expect(stored.moments).toHaveLength(1);
     expect(stored.moments[0].title).toBe("Harira + خبز");
-    expect(stored.moments[0].tags).not.toContain("source-checkin:existing-midday");
+    expect(stored.moments[0].tags.filter((tag: string) => tag.startsWith("source-checkin:"))).toEqual([
+      `source-checkin:${existingCheckIn.id}`,
+    ]);
 
     await page.screenshot({
       path: testInfo.outputPath(`completed-checkin-edited-${viewport.name}.png`),

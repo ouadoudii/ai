@@ -364,9 +364,10 @@ export default function App({
     }
     const now = Date.now();
     const newCheckIn: DailyCheckIn = {
+      ...editingCheckIn,
       ...checkInData,
-      id: createEntityId("user-checkin", now),
-      createdAt: now,
+      id: editingCheckIn?.id ?? createEntityId("user-checkin", now),
+      createdAt: editingCheckIn?.createdAt ?? now,
     };
     const previousCheckIns = checkIns.filter(
       (c) =>

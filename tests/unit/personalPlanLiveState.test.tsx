@@ -25,11 +25,11 @@ describe('PersonalPlanHomeCard live state',()=>{
   });
 
   it('derives priorities from current props instead of the stale persisted snapshot',()=>{
-    const stale=renderToStaticMarkup(<PersonalPlanHomeCard onStart={vi.fn()} moments={[]} checkIns={[]}/>);
+    const stale=renderToStaticMarkup(<PersonalPlanHomeCard onStart={vi.fn()} moments={[]} checkIns={[]} completedPhases={new Set()} hour={13}/>);
     expect(stale).not.toContain('data-testid="today-priorities"');
 
     const liveMoments=[lunch('live-1','14:20'),lunch('live-2','14:35'),lunch('live-3','14:10')];
-    const fresh=renderToStaticMarkup(<PersonalPlanHomeCard onStart={vi.fn()} moments={liveMoments} checkIns={[]}/>);
+    const fresh=renderToStaticMarkup(<PersonalPlanHomeCard onStart={vi.fn()} moments={liveMoments} checkIns={[]} completedPhases={new Set()} hour={13}/>);
     expect(fresh).toContain('data-testid="today-priorities"');
     expect(JSON.parse(store.get('nimmapp_moments_v1')||'[]')).toEqual([]);
   });
