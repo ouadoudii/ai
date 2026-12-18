@@ -21,7 +21,7 @@ describe('Arabic mobile UX day simulation',()=>{
   it('uses an organic untiled hero and Arabic-only visible home copy',()=>{
     const html=renderToString(<LanguageProvider><TodayHomeView moments={[moment]} checkIns={[]} onOpenAddModal={noop} onOpenSnack={noop} onOpenCheckInModal={noop as any} onSelectMoment={noop as any} onNavigateToCoach={noop} onNavigateToTypeAnalysis={noop} onNavigateToTimeline={noop}/></LanguageProvider>);
     expect(html).toContain('data-testid="today-organic-hero"');
-    expect(html).toContain('linear-gradient(145deg, #72563e');
+    expect(html).toMatch(/<section data-testid="today-organic-hero" class="rhythm-organic-hero[^"]*">/);
     expect(html).not.toContain('/zellige-wall.svg');
     expect(html).toContain('مرحباً بك');
     expect(html).toContain('بيتزا نابولية');
