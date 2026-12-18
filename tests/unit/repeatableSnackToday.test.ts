@@ -13,7 +13,9 @@ describe('Today repeatable snack capture',()=>{
 
   it('presents an explicit add-another affordance in every supported UI language',()=>{
     expect(source).toContain("'Add another snack':'Ajouter une autre collation'");
-    expect(source).toContain("copy('Add another snack','أضف وجبة خفيفة أخرى','Weiteren Snack hinzufügen')");
-    expect(source).toContain('<Plus className="w-7 h-7"/>');
+    const snackButton = /<button[^>]*data-testid="today-snack"[^>]*>[\s\S]*?<\/button>/.exec(source)?.[0];
+    expect(snackButton).toContain("copy('Add another snack','أضف وجبة خفيفة أخرى','Weiteren Snack hinzufügen')");
+    expect(snackButton).toContain('onClick={openSnack}');
+    expect(snackButton).toContain('<span className="rhythm-moment-action" aria-hidden="true"><Plus/></span>');
   });
 });

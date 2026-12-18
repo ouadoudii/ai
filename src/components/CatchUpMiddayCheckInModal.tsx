@@ -1,3 +1,4 @@
+import { getMomentPersistenceMessage, type PersistenceFailure } from '../utils/momentPersistence';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Clock3, Utensils, X } from 'lucide-react';
@@ -9,7 +10,7 @@ import { AppLanguage, useLanguage } from '../i18n';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onSaveCheckIn: (checkIn: Omit<DailyCheckIn, 'id' | 'createdAt'>) => void;
+  onSaveCheckIn: (checkIn: Omit<DailyCheckIn, 'id' | 'createdAt'>) => true | PersistenceFailure | void;
 }
 
 const FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -47,6 +48,7 @@ export const CatchUpMiddayCheckInModal: React.FC<Props> = ({ isOpen, onClose, on
   const [hungerTouched, setHungerTouched] = React.useState(false);
   const [fullnessTouched, setFullnessTouched] = React.useState(false);
   const [energyTouched, setEnergyTouched] = React.useState(false);
+  const [saveFailure, setSaveFailure] = React.useState<PersistenceFailure | null>(null);
   const [note, setNote] = React.useState('');
 
   React.useEffect(() => {
@@ -55,6 +57,7 @@ export const CatchUpMiddayCheckInModal: React.FC<Props> = ({ isOpen, onClose, on
 
   React.useEffect(() => {
     if (!isOpen) return;
+    setSaveFailure(null);
     setMealTitle('');
     setHungerBefore(3);
     setFullnessAfter(3);
@@ -141,7 +144,8 @@ export const CatchUpMiddayCheckInModal: React.FC<Props> = ({ isOpen, onClose, on
       ...(note.trim() ? { note: note.trim() } : {}),
       voiceTranscription: '',
     };
-    onSaveCheckIn({ date: getLocalDateKey(), time, timeOfDay: 'midday', food, wellbeing, coachSummary: c.summary });
+    const result = onSaveCheckIn({ date: getLocalDateKey(), time, timeOfDay: 'midday', food, wellbeing, coachSummary: c.summary });
+    if (result === 'quota' || result === 'storage') { setSaveFailure(result); return; }
     onClose();
   };
 
@@ -177,6 +181,7 @@ export const CatchUpMiddayCheckInModal: React.FC<Props> = ({ isOpen, onClose, on
           <label className="block rounded-2xl border bg-stone-50 p-3 text-xs"><span className="mb-2 flex justify-between"><span>{c.energy}</span><strong>{energyTouched ? `${energyLevel}/5` : '—'}</strong></span><input aria-label={c.energy} className="w-full accent-emerald-700" type="range" min="1" max="5" value={energyLevel} onChange={event => { setEnergyLevel(+event.target.value); setEnergyTouched(true); }} /></label>
           <label className="block text-xs font-semibold">{c.note}<textarea rows={2} value={note} onChange={event => setNote(event.target.value)} placeholder={c.placeholder} className="mt-1.5 w-full rounded-2xl border bg-stone-50 p-3 text-sm font-normal" /></label>
         </div>
+        {saveFailure&&<p role="alert" className="mx-5 mb-2 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">{getMomentPersistenceMessage(language,saveFailure)}</p>}
         <div className="flex justify-between border-t bg-stone-50/70 p-4">
           <button type="button" onClick={onClose} className="px-4 py-2.5 text-xs">{c.later}</button>
           <button type="button" onClick={save} disabled={!hasMeaningfulInput} aria-disabled={!hasMeaningfulInput} className="flex gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"><Check className="h-4 w-4" />{c.add}</button>
