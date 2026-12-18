@@ -1,18 +1,54 @@
-import { FoodMoment } from '../types';
+import { DailyCheckIn, FoodMoment } from '../types';
 
 export const MOMENTS_STORAGE_KEY = 'nimmapp_moments_v1';
+export const CHECK_INS_STORAGE_KEY = 'nimmapp_checkins_v1';
+export type PersistenceFailure = 'quota' | 'storage';
+
+function persistenceFailure(error: unknown): PersistenceFailure {
+  return error instanceof DOMException && (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED')
+    ? 'quota' : 'storage';
+}
 
 export type MomentPersistenceResult =
   | { ok: true }
-  | { ok: false; reason: 'quota' | 'storage'; error: unknown };
+  | { ok: false; reason: PersistenceFailure; error: unknown };
 
-export function persistMoments(moments: FoodMoment[], storage: Pick<Storage, 'setItem'> = localStorage): MomentPersistenceResult {
+export function persistMoments(moments: FoodMoment[], storage?: Pick<Storage, 'setItem'>): MomentPersistenceResult {
   try {
-    storage.setItem(MOMENTS_STORAGE_KEY, JSON.stringify(moments));
+    (storage ?? localStorage).setItem(MOMENTS_STORAGE_KEY, JSON.stringify(moments));
     return { ok: true };
   } catch (error) {
-    const quota = error instanceof DOMException && (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED');
-    return { ok: false, reason: quota ? 'quota' : 'storage', error };
+    return { ok: false, reason: persistenceFailure(error), error };
+  }
+}
+
+// A check-in and its related food moment are one save from the user's perspective.
+export function persistCheckIn(
+  checkIns: DailyCheckIn[],
+  moments: FoodMoment[] | undefined,
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+): MomentPersistenceResult {
+  try {
+    const store = storage ?? localStorage;
+    const nextCheckIns = JSON.stringify(checkIns);
+    const nextMoments = moments === undefined ? undefined : JSON.stringify(moments);
+    const previousCheckIns = nextMoments === undefined ? null : store.getItem(CHECK_INS_STORAGE_KEY);
+    store.setItem(CHECK_INS_STORAGE_KEY, nextCheckIns);
+    if (nextMoments !== undefined) {
+      try {
+        store.setItem(MOMENTS_STORAGE_KEY, nextMoments);
+      } catch (error) {
+        // Best effort if the browser also blocks the rollback.
+        try {
+          if (previousCheckIns === null) store.removeItem(CHECK_INS_STORAGE_KEY);
+          else store.setItem(CHECK_INS_STORAGE_KEY, previousCheckIns);
+        } catch { /* Browser storage became unavailable during the save. */ }
+        return { ok: false, reason: persistenceFailure(error), error };
+      }
+    }
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, reason: persistenceFailure(error), error };
   }
 }
 

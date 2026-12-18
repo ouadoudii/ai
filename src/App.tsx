@@ -40,7 +40,9 @@ import { createEntityId } from "./utils/entityId";
 import { localizeCheckInMoment } from "./utils/localizeCheckInMoment";
 import { getCurrentPhase } from "./utils/phaseAvailability";
 import {
+  CHECK_INS_STORAGE_KEY as STORAGE_KEY_CHECKINS,
   getMomentPersistenceMessage,
+  persistCheckIn,
   persistMoments,
 } from "./utils/momentPersistence";
 import { trackUx } from "./utils/uxAnalytics";
@@ -56,7 +58,6 @@ import { repeatMeal } from "./utils/repeatMeal";
 import { buildDiscoveryCoachDraft } from "./utils/discoveryCoachDraft";
 
 const STORAGE_KEY = "nimmapp_moments_v1";
-const STORAGE_KEY_CHECKINS = "nimmapp_checkins_v1";
 const SEEDED_CHECKIN_IDS = new Set(["checkin-1", "checkin-2", "checkin-3"]);
 
 export default function App({
@@ -94,7 +95,10 @@ export default function App({
   const [momentPersistenceError, setMomentPersistenceError] = React.useState<
     "quota" | "storage" | null
   >(null);
+  const persistedMoments = React.useRef<FoodMoment[] | null>(null);
+  const persistedCheckIns = React.useRef<DailyCheckIn[] | null>(null);
   React.useEffect(() => {
+    if (persistedMoments.current === moments) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(moments));
     } catch (e) {
@@ -102,6 +106,7 @@ export default function App({
     }
   }, [moments]);
   React.useEffect(() => {
+    if (persistedCheckIns.current === checkIns) return;
     try {
       localStorage.setItem(STORAGE_KEY_CHECKINS, JSON.stringify(checkIns));
     } catch (e) {
@@ -351,17 +356,6 @@ export default function App({
   const handleSaveCheckIn = (
     checkInData: Omit<DailyCheckIn, "id" | "createdAt">,
   ) => {
-    if (checkinStartedAt.current) {
-      trackUx({
-        eventName: "flow_finished",
-        surface: "checkin",
-        language,
-        durationMs: Date.now() - checkinStartedAt.current,
-        outcome: "completed",
-        metadata: { phase: checkInData.timeOfDay, has_photo: false },
-      });
-      checkinStartedAt.current = null;
-    }
     const now = Date.now();
     const newCheckIn: DailyCheckIn = {
       ...editingCheckIn,
@@ -375,9 +369,9 @@ export default function App({
         c.timeOfDay === checkInData.timeOfDay &&
         !SEEDED_CHECKIN_IDS.has(c.id),
     );
-    setCheckIns((prev) => [
+    const nextCheckIns = [
       newCheckIn,
-      ...prev.filter(
+      ...checkIns.filter(
         (c) =>
           !(
             c.date === checkInData.date &&
@@ -385,7 +379,8 @@ export default function App({
             !SEEDED_CHECKIN_IDS.has(c.id)
           ),
       ),
-    ]);
+    ];
+    let nextMoments: FoodMoment[] | undefined;
     if (checkInData.food?.mealTitle) {
       const category = checkInData.food.category;
       const matchedPhoto = getDishPhoto(checkInData.food.mealTitle, category);
@@ -419,25 +414,36 @@ export default function App({
         ],
         createdAt: now,
       };
-      setMoments((prev) =>
-        reconcileCheckInMoments(
-          prev,
-          previousCheckIns,
-          checkInData.date,
-          checkInData.timeOfDay,
-          newMoment,
-        ),
+      nextMoments = reconcileCheckInMoments(
+        moments, previousCheckIns, checkInData.date, checkInData.timeOfDay, newMoment,
       );
-    } else if (previousCheckIns.length)
-      setMoments((prev) =>
-        reconcileCheckInMoments(
-          prev,
-          previousCheckIns,
-          checkInData.date,
-          checkInData.timeOfDay,
-        ),
+    } else if (previousCheckIns.length) {
+      const reconciled = reconcileCheckInMoments(
+        moments, previousCheckIns, checkInData.date, checkInData.timeOfDay,
       );
+      if (reconciled.length !== moments.length) nextMoments = reconciled;
+    }
+    const persistence = persistCheckIn(nextCheckIns, nextMoments);
+    if (persistence.ok === false) return persistence.reason;
+    persistedCheckIns.current = nextCheckIns;
+    setCheckIns(nextCheckIns);
+    if (nextMoments) {
+      persistedMoments.current = nextMoments;
+      setMoments(nextMoments);
+    }
+    if (checkinStartedAt.current) {
+      trackUx({
+        eventName: "flow_finished",
+        surface: "checkin",
+        language,
+        durationMs: Date.now() - checkinStartedAt.current,
+        outcome: "completed",
+        metadata: { phase: checkInData.timeOfDay, has_photo: false },
+      });
+      checkinStartedAt.current = null;
+    }
     setEditingCheckIn(null);
+    return true as const;
   };
 
   const applyVoiceJournal = React.useCallback(
@@ -677,7 +683,7 @@ export default function App({
           selectionOnly={mealFirst}
         />
         <div className="rhythm-workspace-content min-w-0">
-          {momentPersistenceError && (
+          {momentPersistenceError && !isAddModalOpen && (
             <div
               role="alert"
               data-testid="moment-persistence-error"
