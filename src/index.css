@@ -34,6 +34,54 @@ body{background-color:var(--moment-bg);background-image:radial-gradient(ellipse 
   box-shadow: none;
 }
 
+/* Compact Today moment links, with explicit text and a check for saved phases. */
+.rhythm-today-phases > .rhythm-moment-tile {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) 1.125rem;
+  align-items: center;
+  gap: .625rem;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 4.5rem;
+  padding: .625rem .75rem;
+  border: 1px solid #e9dac7;
+  border-radius: 1.125rem;
+  background: #fffaf3;
+  color: #30382c;
+  box-shadow: 0 3px 9px rgba(79,57,33,.05);
+}
+.rhythm-today-phases > .rhythm-moment-tile:hover { border-color: #aa855b; }
+.rhythm-today-phases > .rhythm-moment-tile[data-completed="true"] {
+  border-color: #d3dfc5;
+  background: #f4f7ee;
+}
+.rhythm-today-phases .rhythm-moment-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: .75rem;
+}
+.rhythm-today-phases .rhythm-moment-icon > svg { inline-size: 1.125rem; block-size: 1.125rem; }
+.rhythm-today-phases .rhythm-moment-snack-icon { background: #f6e6d8; color: #8a5231; }
+.rhythm-today-phases .rhythm-moment-copy { min-inline-size: 0; overflow-wrap: anywhere; }
+.rhythm-today-phases .rhythm-moment-copy strong {
+  display: block;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+.rhythm-today-phases .rhythm-moment-copy > span {
+  display: block;
+  margin-block-start: .125rem;
+  color: #64574c;
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+.rhythm-today-phases .rhythm-moment-action { color: #765337; }
+.rhythm-today-phases .rhythm-moment-action > svg { inline-size: 1.125rem; block-size: 1.125rem; }
+.rhythm-today-phases [data-completed="true"] .rhythm-moment-action { color: #466443; }
+
 /* Rhythm editorial home: distinctive Arabic typography, asymmetric desktop layout. */
 @media (min-width: 1024px) {
   .rhythm-organic-hero {
@@ -195,9 +243,6 @@ body{background-color:var(--moment-bg);background-image:radial-gradient(ellipse 
   .rhythm-today .rhythm-organic-hero > div.relative > p,
   .rhythm-today .rhythm-today-plan,
   .rhythm-today .rhythm-today-phases { margin-block-start: 0; }
-  .rhythm-today .rhythm-today-phases button { min-block-size: 6rem; }
-  .rhythm-today .rhythm-today-phases button > div:first-child { width: 3.5rem; height: 3.5rem; }
-  .rhythm-today .rhythm-today-phases button > div:last-child { width: 2.75rem; height: 2.75rem; }
   .rhythm-today [data-testid="late-night-evening-catch-up"] { grid-column: 1 / -1; margin-block-start: 0; }
 }
 

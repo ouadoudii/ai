@@ -67,5 +67,11 @@ describe("completed Today check-in editing", () => {
     expect(html).toContain('data-testid="today-phase-midday"');
     expect(html).toContain("تم تسجيل هذه اللحظة · راجع أو عدّل");
     expect(html).not.toContain('aria-disabled="true"');
+    const savedTile = /<button[^>]*data-testid="today-phase-midday"[^>]*>.*?<\/button>/.exec(html)?.[0];
+    expect(savedTile).toContain('data-completed="true"');
+    expect(savedTile).toContain('rhythm-moment-action" aria-hidden="true"');
+    expect(savedTile).toContain('lucide-check');
+    expect(savedTile).toContain('راجع أو عدّل');
+    expect(html).toContain('data-testid="today-snack"');
   });
 });
