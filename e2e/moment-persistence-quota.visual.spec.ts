@@ -44,7 +44,8 @@ test('quota failure never presents an unsaved moment as durable', async ({ page 
     const stored = JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]');
     return stored.some((moment:any) => moment.title.includes('Quota test snack'));
   })).toBe(false);
-  await expect(page.getByText('Quota test snack', { exact: false })).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByText('Quota test snack', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText('Quota test snack', { exact: false })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/moment-quota-recovery.png', fullPage: true });
 });
 
