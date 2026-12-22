@@ -1,4 +1,4 @@
-import { getMomentPersistenceMessage, type PersistenceFailure } from '../utils/momentPersistence';
+import { getMomentPersistenceMessage, type CheckInPersistenceFailure } from '../utils/momentPersistence';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Clock3, Utensils, X } from 'lucide-react';
@@ -10,7 +10,7 @@ import { AppLanguage, useLanguage } from '../i18n';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onSaveCheckIn: (checkIn: Omit<DailyCheckIn, 'id' | 'createdAt'>) => true | PersistenceFailure | void;
+  onSaveCheckIn: (checkIn: Omit<DailyCheckIn, 'id' | 'createdAt'>) => true | CheckInPersistenceFailure | void;
 }
 
 const FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -41,14 +41,14 @@ export const CatchUpMiddayCheckInModal: React.FC<Props> = ({ isOpen, onClose, on
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const closeButtonRef = React.useRef<HTMLButtonElement>(null);
   const onCloseRef = React.useRef(onClose);
-  const [mealTitle, setMealTitle] = React.useState('');
+  const [mealItems, setMealItems] = React.useState<string[]>([]);
   const [hungerBefore, setHungerBefore] = React.useState(3);
   const [fullnessAfter, setFullnessAfter] = React.useState(3);
   const [energyLevel, setEnergyLevel] = React.useState(3);
   const [hungerTouched, setHungerTouched] = React.useState(false);
   const [fullnessTouched, setFullnessTouched] = React.useState(false);
   const [energyTouched, setEnergyTouched] = React.useState(false);
-  const [saveFailure, setSaveFailure] = React.useState<PersistenceFailure | null>(null);
+  const [saveFailure, setSaveFailure] = React.useState<CheckInPersistenceFailure | null>(null);
   const [note, setNote] = React.useState('');
 
   React.useEffect(() => {
@@ -58,7 +58,7 @@ export const CatchUpMiddayCheckInModal: React.FC<Props> = ({ isOpen, onClose, on
   React.useEffect(() => {
     if (!isOpen) return;
     setSaveFailure(null);
-    setMealTitle('');
+    setMealItems([]);
     setHungerBefore(3);
     setFullnessAfter(3);
     setEnergyLevel(3);
@@ -129,6 +129,7 @@ export const CatchUpMiddayCheckInModal: React.FC<Props> = ({ isOpen, onClose, on
 
   if (!isOpen || typeof document === 'undefined') return null;
 
+  const mealTitle = mealItems.join(' + ');
   const hasMeaningfulInput = Boolean(mealTitle.trim() || note.trim() || hungerTouched || fullnessTouched || energyTouched);
   const save = () => {
     if (!hasMeaningfulInput) return;
@@ -145,7 +146,10 @@ export const CatchUpMiddayCheckInModal: React.FC<Props> = ({ isOpen, onClose, on
       voiceTranscription: '',
     };
     const result = onSaveCheckIn({ date: getLocalDateKey(), time, timeOfDay: 'midday', food, wellbeing, coachSummary: c.summary });
-    if (result === 'quota' || result === 'storage') { setSaveFailure(result); return; }
+    if (result === 'quota' || result === 'storage' || result === 'partial') {
+      setSaveFailure(previous => previous === 'partial' ? 'partial' : result);
+      return;
+    }
     onClose();
   };
 
@@ -173,7 +177,7 @@ export const CatchUpMiddayCheckInModal: React.FC<Props> = ({ isOpen, onClose, on
           <button ref={closeButtonRef} type="button" onClick={onClose} aria-label={c.close} className="p-2"><X className="h-5 w-5" /></button>
         </div>
         <div className="space-y-5 overflow-y-auto p-5">
-          <MealVisualPicker value={mealTitle} onChange={setMealTitle} timePhase="midday" />
+          <MealVisualPicker value={mealItems} onChange={setMealItems} timePhase="midday" />
           <div className="grid grid-cols-2 gap-3">
             <label className="rounded-2xl border bg-stone-50 p-3 text-xs"><span className="mb-2 flex justify-between"><span>{c.hunger}</span><strong>{hungerTouched ? `${hungerBefore}/5` : '—'}</strong></span><input aria-label={c.hunger} className="w-full accent-amber-600" type="range" min="1" max="5" value={hungerBefore} onChange={event => { setHungerBefore(+event.target.value); setHungerTouched(true); }} /></label>
             <label className="rounded-2xl border bg-stone-50 p-3 text-xs"><span className="mb-2 flex justify-between"><span>{c.fullness}</span><strong>{fullnessTouched ? `${fullnessAfter}/5` : '—'}</strong></span><input aria-label={c.fullness} className="w-full accent-amber-600" type="range" min="1" max="5" value={fullnessAfter} onChange={event => { setFullnessAfter(+event.target.value); setFullnessTouched(true); }} /></label>

@@ -2,32 +2,47 @@ import { expect, test, type Page } from '@playwright/test';
 const checkKey='nimmapp_checkins_v1';
 const mealKey='nimmapp_moments_v1';
 const seed={id:'qa-saved-midday',date:'2026-12-09',time:'12:00',timeOfDay:'midday',createdAt:1,wellbeing:{energyLevel:3}};
+const independentMeal={
+  id:'qa-unrelated-breakfast',title:'Oatmeal',label:'Breakfast',category:'breakfast',
+  date:'2026-12-09',time:'08:00',location:'Home',locationCategory:'home',imageUrl:'',
+  notes:'Keep this independent meal',tags:['morning'],createdAt:2,
+};
 test.use({timezoneId:'UTC'});
-async function setup(page:Page,origin:string,hasCheck=false) {
-  await page.clock.setFixedTime(new Date('2026-12-09T12:00:00Z'));
+async function setup(page:Page,origin:string,hasCheck=false,eveningArabic=false,preserveMeal=false) {
+  await page.clock.setFixedTime(new Date(eveningArabic?'2026-12-09T17:00:00Z':'2026-12-09T12:00:00Z'));
   await page.route('**/*',r=>{
     const u=new URL(r.request().url());
     if (u.origin!==origin||u.pathname.startsWith('/api/')) return r.abort();
     return r.continue();
   });
-  await page.addInitScript(({hasCheck,seed,checkKey,mealKey})=>{
-    localStorage.setItem('rhythm_ui_language_v2','en');
+  await page.addInitScript(({hasCheck,seed,checkKey,mealKey,eveningArabic,preserveMeal,independentMeal})=>{
+    localStorage.setItem('rhythm_ui_language_v2',eveningArabic?'ar':'en');
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
     if(!sessionStorage.getItem('local-qa-seeded')){
       localStorage.setItem(checkKey,JSON.stringify(hasCheck?[seed]:[]));
-      localStorage.setItem(mealKey,'[]');
+      localStorage.setItem(mealKey,JSON.stringify(preserveMeal?[independentMeal]:[]));
       sessionStorage.setItem('local-qa-seeded','true');
     }
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
     let key='';
+    let mealWriteFailed=false;
     const original=Storage.prototype.setItem;
     Storage.prototype.setItem=function(k,v){
-      if(this===localStorage&&k===key) throw new DOMException('Synthetic storage quota fixture','QuotaExceededError');
+      if(this===localStorage){
+        if(key==='partial'&&k===mealKey){
+          mealWriteFailed=true;
+          throw new DOMException('Synthetic meal quota fixture','QuotaExceededError');
+        }
+        if(key==='partial'&&mealWriteFailed&&k===checkKey){
+          throw new DOMException('Synthetic rollback fixture','SecurityError');
+        }
+        if(k===key) throw new DOMException('Synthetic storage quota fixture','QuotaExceededError');
+      }
       return original.call(this,k,v);
     };
-    addEventListener('qa-toggle-storage-fixture',event=>{key=(event as CustomEvent<string>).detail});
-  },{hasCheck,seed,checkKey,mealKey});
+    addEventListener('qa-toggle-storage-fixture',event=>{key=(event as CustomEvent<string>).detail;mealWriteFailed=false});
+  },{hasCheck,seed,checkKey,mealKey,eveningArabic,preserveMeal,independentMeal});
   await page.goto('/');
   await expect(page.getByTestId('today-organic-hero')).toBeVisible();
 }
@@ -78,4 +93,79 @@ test('check-in quota preserves the changed input and only commits on successful 
   await expect(dialog).toHaveCount(0);
   await page.reload();
   expect(await saved(page, checkKey)).toEqual([{...seed, wellbeing:{energyLevel:5}, coachSummary:expect.any(String)}]);
+});
+
+
+async function expectOneLinkedMeal(page:Page,title:string) {
+  await page.reload();
+  const checks=await saved(page,checkKey);
+  const meals=await saved(page,mealKey);
+  expect(checks).toEqual([expect.objectContaining({
+    timeOfDay:'midday',food:expect.objectContaining({mealTitle:title}),
+  })]);
+  expect(meals).toHaveLength(2);
+  expect(meals).toEqual(expect.arrayContaining([
+    expect.objectContaining({id:independentMeal.id,notes:independentMeal.notes}),
+    expect.objectContaining({
+      title,category:'lunch',tags:expect.arrayContaining([`source-checkin:${checks[0].id}`]),
+    }),
+  ]));
+}
+
+test('failed meal write and rollback give a persistent partial-save warning in the daily editor', async ({page, baseURL}) => {
+  await setup(page, new URL(baseURL!).origin, true, false, true);
+  await page.getByTestId('today-phase-midday').click();
+  const dialog=page.getByRole('dialog');
+  const meal=dialog.getByPlaceholder('What did you eat? Search or type…');
+  await meal.fill('Rice bowl');
+  await meal.press('Enter');
+  await dialog.getByRole('button',{name:'One more step',exact:true}).click();
+  const energy=dialog.getByRole('slider',{name:'How is your energy right now?'});
+  await energy.fill('5');
+  const save=dialog.getByRole('button',{name:'Save changes',exact:true});
+  await setQuota(page,'partial');
+  await save.click();
+
+  await expect(dialog.getByRole('alert')).toContainText('partially saved');
+  await expect(energy).toHaveValue('5');
+  expect(await saved(page,checkKey)).toEqual([expect.objectContaining({
+    id:seed.id,wellbeing:expect.objectContaining({energyLevel:5}),
+  })]);
+  expect(await saved(page,mealKey)).toEqual([expect.objectContaining({id:independentMeal.id})]);
+
+  // A later simple quota failure does not undo the earlier possible partial write.
+  await setQuota(page,checkKey);
+  await save.click();
+  await expect(dialog.getByRole('alert')).toContainText('partially saved');
+  await expect(energy).toHaveValue('5');
+
+  await setQuota(page,'');
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expectOneLinkedMeal(page,'Rice bowl');
+});
+
+test('the Arabic catch-up editor also keeps its draft when the meal write and rollback fail', async ({page, baseURL},testInfo) => {
+  await setup(page, new URL(baseURL!).origin, false, true, true);
+  await page.getByTestId(testInfo.project.name==='android-arabic'?'mobile-coach-nav':'desktop-coach-nav').click();
+  await page.getByRole('button',{name:'ابدأ تسجيل يومك',exact:true}).click();
+  const dialog=page.getByTestId('catchup-midday-dialog');
+  const meal=dialog.getByPlaceholder('ماذا أكلت؟ ابحث أو اكتب…');
+  await meal.fill('أرز بالدجاج');
+  await meal.press('Enter');
+  const notes=dialog.getByRole('textbox',{name:'شيء تحب تتذكره؟ (اختياري)'});
+  await notes.fill('وجبة متأخرة');
+  const save=dialog.getByRole('button',{name:'أضف اللحظة',exact:true});
+  await setQuota(page,'partial');
+  await save.click();
+
+  await expect(dialog.getByRole('alert')).toContainText('ربما تم حفظ تسجيلك جزئيًا فقط');
+  await expect(notes).toHaveValue('وجبة متأخرة');
+  expect(await saved(page,checkKey)).toHaveLength(1);
+  expect(await saved(page,mealKey)).toEqual([expect.objectContaining({id:independentMeal.id})]);
+
+  await setQuota(page,'');
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expectOneLinkedMeal(page,'أرز بالدجاج');
 });

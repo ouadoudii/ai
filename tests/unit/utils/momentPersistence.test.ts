@@ -53,6 +53,37 @@ describe('regular check-in persistence', () => {
     expect(storage.getItem(MOMENTS_STORAGE_KEY)).toBe('old meals');
   });
 
+  it.each(['old check-ins', null])('reports possible partial storage when restoring the previous check-in (%s) also fails', (previous) => {
+    const { entries, storage } = storageWithFailure(MOMENTS_STORAGE_KEY, previous);
+    const rollbackError = new DOMException('storage is unavailable', 'SecurityError');
+    const setItem = storage.setItem;
+    let checkInWrites = 0;
+    storage.setItem = (key, value) => {
+      if (key === CHECK_INS_STORAGE_KEY && ++checkInWrites > 1) throw rollbackError;
+      setItem(key, value);
+    };
+    storage.removeItem = () => { throw rollbackError; };
+
+    expect(persistCheckIn([], [], storage)).toMatchObject({
+      ok: false,
+      reason: 'partial',
+      error: expect.objectContaining({ name: 'QuotaExceededError' }),
+      rollbackError,
+    });
+    expect(entries.get(CHECK_INS_STORAGE_KEY)).toBe('[]');
+    expect(entries.get(MOMENTS_STORAGE_KEY)).toBe('old meals');
+  });
+
+  it('describes a possible partial save separately in every supported locale', () => {
+    for (const language of ['ar', 'de', 'en', 'fr']) {
+      const partial = getMomentPersistenceMessage(language, 'partial');
+      expect(partial).toBeTruthy();
+      expect(partial).not.toBe(getMomentPersistenceMessage(language, 'storage'));
+      expect(partial).not.toBe(getMomentPersistenceMessage(language, 'quota'));
+    }
+    expect(getMomentPersistenceMessage('en', 'partial')).toContain('partially saved');
+  });
+
   it('does not rewrite meals for a check-in with no meal changes', () => {
     const { storage } = storageWithFailure(MOMENTS_STORAGE_KEY, null);
     expect(persistCheckIn([], undefined, storage)).toEqual({ ok: true });
