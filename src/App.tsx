@@ -630,7 +630,13 @@ export default function App({
         prefillQuestion={coachDraft}
       />
     ) : mealFirst ? (
-      <VisualMealToday moments={localizedMoments} checkIns={checkIns} onRepeatMeal={handleRepeatMeal} onCapture={openCapture}
+      <VisualMealToday moments={localizedMoments} recordedMoments={moments} checkIns={checkIns} onRepeatMeal={handleRepeatMeal} onCapture={(category) => {
+        if (!category) { openCapture(); return; }
+        invalidateVoiceSubmission();
+        setEditingMoment(null);
+        setInitialMealCategory(category);
+        setIsVisualMealOpen(true);
+      }}
         onJournal={() => go("timeline")} onDiscoveries={() => go("type_analysis")}
         onCheckIn={() => setVisualCheckIn(getVisualCheckInSession(new Date()))}
         onSelectMoment={setSelectedMomentDetail} />
