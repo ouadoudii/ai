@@ -29,7 +29,7 @@ describe("mobile moments navigation", () => {
       'onNavigateToTimeline={()=>go("timeline")}',
     );
     expect(compactAppSource).toContain(
-      "constgo=(tab:ActiveTab)=>{invalidateVoiceSubmission();",
+      'constgo=(tab:ActiveTab,reviewDate:string|null=null)=>{setInitialJournalReviewDate(!mealFirst&&tab==="timeline"?reviewDate:null);invalidateVoiceSubmission();',
     );
     expect(compactAppSource).toContain(
       "<MobileBottomNavactiveTab={activeTab}setActiveTab={go}",
