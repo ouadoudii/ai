@@ -1,24 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 570,
-  "head": "f1a7d4a8dbb28cd57e2e8d14c0299a9d71f878d0",
-  "base": "1d2bd192cbd05b0fe7d624f8151551412216a141",
-  "tree": "f852a774a8ff2367047bb4b8b1b1ba6e62e90b8f",
-  "branch": "feat/549-journal-day-focus",
-  "owner": "f78cdb01-0a74-471c-baa1-29b0a05716d2",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "507ba9be8737abe0d4a312925aa7a330a49ad9cb",
+  "tree": null,
+  "branch": "feat/549-today-day-review",
+  "owner": "c4c7df26-a053-4ef0-a3e4-5c3eaf5022ed",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-JOURNAL-DAY-FOCUS-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "unit": 1759,
-    "browser": 108
-  },
-  "ci": 51304673273,
-  "merge": "507ba9be8737abe0d4a312925aa7a330a49ad9cb",
-  "deployment": "dpl_7hZKroQi6jcGnNaUKzXBz2Nx2VDU",
-  "smoke": 51310074454
+    "backlog": "RHY-549-TODAY-DAY-REVIEW-01"
+  }
 }
