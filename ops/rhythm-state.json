@@ -1,24 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 573,
-  "head": "003aaaf461fdb070403257918d0f479d99057020",
-  "base": "8e4bbb5d923d1de9cd43e92516f06af93b535363",
-  "tree": "75762a9a19f2113f474337e2972a5b882dbe2f1a",
-  "branch": "feat/549-guest-photo-matrix",
-  "owner": "a2472a94-54a8-4bf1-93f1-9813e9d09e5f",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "e8bcded1bcef27b6a541e36d280d28f3048539ce",
+  "tree": null,
+  "branch": "feat/549-guest-day-review",
+  "owner": "112cbea3-3e3f-4f00-8aa8-7c4d825d0753",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-GUEST-PHOTO-MATRIX-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "unit": 1771,
-    "browser": 89
-  },
-  "ci": 51333916015,
-  "merge": "e8bcded1bcef27b6a541e36d280d28f3048539ce",
-  "deployment": "dpl_3ZZhvTXSugzH1bEFKVhfW8fcu9c3",
-  "smoke": 51341532853
+    "backlog": "RHY-549-GUEST-DAY-REVIEW-01"
+  }
 }
