@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 573,
   "head": "003aaaf461fdb070403257918d0f479d99057020",
   "base": "8e4bbb5d923d1de9cd43e92516f06af93b535363",
   "tree": "75762a9a19f2113f474337e2972a5b882dbe2f1a",
   "branch": "feat/549-guest-photo-matrix",
-  "owner": "e09ec63a-02f9-4b89-a928-7f19ae11bfb2",
+  "owner": "a2472a94-54a8-4bf1-93f1-9813e9d09e5f",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-PHOTO-MATRIX-01"
@@ -16,5 +16,6 @@
     "verdict": "APPROVE",
     "unit": 1771,
     "browser": 89
-  }
+  },
+  "ci": 51333916015
 }
