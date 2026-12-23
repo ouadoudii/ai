@@ -79,6 +79,15 @@ for (const locale of ['ar','en'] as const) {
       await page.setViewportSize({width,height:844});
       expect(await journey.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
       expect((await start.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      // Real browser line boxes: each label is a single whole word, not a
+      // forced line break within Breakfast/Dinner/Energy (or Arabic words).
+      for (const label of await journey.getByTestId('journey-step-label').all()) {
+        const rects = await label.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return Array.from(range.getClientRects()).filter(r=>r.width>0).map(r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom}));});
+        expect(rects).toHaveLength(1);
+        const labelBox = await label.boundingBox();
+        expect(rects[0].left).toBeGreaterThanOrEqual(labelBox!.x-1);
+        expect(rects[0].right).toBeLessThanOrEqual(labelBox!.x+labelBox!.width+1);
+      }
     }
     await page.clock.setSystemTime(new Date('2026-01-08T22:00:00Z')); // 11 local
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));

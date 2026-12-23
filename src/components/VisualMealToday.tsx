@@ -24,12 +24,13 @@ type Props = {
   onRepeatMeal: (moment: FoodMoment) => void;
   onCapture: (category?: MomentCategory) => void;
   onJournal: () => void;
+  onJourneyJournal?: () => void;
   onCheckIn: () => void;
   onDiscoveries: () => void;
   onSelectMoment: (moment: FoodMoment) => void;
 };
 
-export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, onRepeatMeal, onCapture, onJournal, onCheckIn, onDiscoveries, onSelectMoment }) => {
+export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, onRepeatMeal, onCapture, onJournal, onJourneyJournal = onJournal, onCheckIn, onDiscoveries, onSelectMoment }) => {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const copy = text[locale];
@@ -80,7 +81,7 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
             })}
           </div>
         </section>
-        <GuestDayJourney moments={recordedMoments} checkIns={checkIns} locale={locale} journey={journey} onRefresh={refreshJourney} onCapture={onCapture} onCheckIn={onCheckIn} onJournal={onJournal} />
+        <GuestDayJourney moments={recordedMoments} checkIns={checkIns} locale={locale} journey={journey} onRefresh={refreshJourney} onCapture={onCapture} onCheckIn={onCheckIn} onJournal={onJourneyJournal} />
         <button type="button" data-testid="today-visual-check-in" onClick={onCheckIn}
           data-energy-state={evidence.energyAction}
           className="flex min-h-16 w-full items-center gap-3 rounded-[24px] border border-[#D9E2D3] bg-[#E9F0E3] p-4 text-start text-[#273C31] hover:bg-[#DFE9D8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#344F40]">

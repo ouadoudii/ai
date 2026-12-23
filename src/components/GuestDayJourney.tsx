@@ -64,15 +64,15 @@ export function GuestDayJourney({ moments, checkIns, locale, journey, onRefresh,
           const phaseLabel = group.phase === 'morning' ? c.morning : group.phase === 'midday' ? c.middayPhase : c.eveningPhase;
           return (
             <div key={group.phase} aria-current={current ? 'step' : undefined}
-              className={`min-w-0 rounded-xl border px-2 py-2 ${current ? 'border-[#C79A49] bg-[#FAEFD8]' : 'border-[#E5DAC6] bg-white'}`}>
-              <h3 className="mb-1 break-words text-xs font-black text-[#62513A]">{phaseLabel}</h3>
+              className={`min-w-0 rounded-xl border px-1.5 py-2 ${current ? 'border-[#C79A49] bg-[#FAEFD8]' : 'border-[#E5DAC6] bg-white'}`}>
+              <h3 className="mb-1 text-xs font-black text-[#62513A]">{phaseLabel}</h3>
               <ul className="space-y-1.5">
                 {group.steps.map(step => {
                   const Icon = step.status === 'recorded' ? Check : step.status === 'partial' ? Minus : step.status === 'later' ? Clock3 : Circle;
                   return <li key={step.id} data-testid={`journey-step-${step.id}`} data-state={step.status}
                     className="min-w-0 text-xs leading-tight">
-                    <span className="flex min-w-0 items-center gap-1 font-bold"><Icon size={12} aria-hidden="true" className="shrink-0 text-[#87550F]" /><span className="min-w-0 break-words">{c[step.id]}</span></span>
-                    <span className="block break-words text-[10px] text-[#5E5A52]">{c[step.status]}</span>
+                    <span data-testid="journey-step-label" className="block font-bold">{c[step.id]}</span>
+                    <span className="block text-[10px] text-[#5E5A52]"><Icon size={12} aria-hidden="true" className="me-1 inline-block align-text-bottom text-[#87550F]" />{c[step.status]}</span>
                   </li>;
                 })}
               </ul>
