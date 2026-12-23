@@ -3,19 +3,13 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 574,
-  "head": "f12d9f7a0abdbea9093cbcbc2927d7ce6552b956",
+  "head": "46816f4d1314a2ab55997777c57b6bcf6fa2c0f3",
   "base": "e8bcded1bcef27b6a541e36d280d28f3048539ce",
-  "tree": "2f262d4c40ba0fa390ef2ac6b6d3c9afec44cb4b",
+  "tree": "5245a86b8269f8ea4c7ceea1de093ea8677b2f1e",
   "branch": "feat/549-guest-day-review",
   "owner": "112cbea3-3e3f-4f00-8aa8-7c4d825d0753",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-DAY-REVIEW-01"
-  },
-  "qa": {
-    "verdict": "HOLD",
-    "reason": "INVALID_CHECKIN_PHASE_CLOCK",
-    "unit": 1775,
-    "browser": 134
   }
 }
