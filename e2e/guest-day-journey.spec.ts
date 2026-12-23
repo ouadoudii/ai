@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 test.use({ storageState: { cookies: [], origins: [] }, timezoneId: 'Pacific/Auckland' });
 const copy = {
@@ -6,6 +6,30 @@ const copy = {
   ar: { lang:'العربية',first:/سجّل أول وجبة/,dish:'شكشوكة',breakfast:'فطور',lunch:'غداء',dinner:'عشاء',save:'احفظ الوجبة',edit:'تعديل',remove:'حذف',wake:'عادي',saveAnswers:'احفظ الإجابات',duration:'كم ساعة نمت؟ (اختياري)' },
 } as const;
 const keys = ['nimmapp_moments_v1','nimmapp_checkins_v1'];
+
+async function expectWholeLabels(journey: Locator) {
+  // Real browser line boxes: do not allow a whole-word label to split or
+  // overflow its own column, including with differing CI font metrics.
+  for (const label of await journey.getByTestId('journey-step-label').all()) {
+    const rects = await label.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return Array.from(range.getClientRects()).filter(r=>r.width>0).map(r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom}));});
+    expect(rects).toHaveLength(1);
+    const labelBox = await label.boundingBox();
+    expect(rects[0].left).toBeGreaterThanOrEqual(labelBox!.x-1);
+    expect(rects[0].right).toBeLessThanOrEqual(labelBox!.x+labelBox!.width+1);
+  }
+}
+
+async function expectResponsivePhaseGrid(journey: Locator) {
+  const grid=journey.getByTestId('journey-phase-grid');
+  const layout=await grid.evaluate(el=>{
+    const cols=(node:Element)=>getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length;
+    return {width:el.getBoundingClientRect().width,columns:cols(el),slotColumns:Array.from(el.querySelectorAll('ul')).map(cols)};
+  });
+  const wide = layout.width>=400;
+  expect(layout.columns).toBe(wide?3:1);
+  expect(layout.slotColumns).toEqual([wide?1:2,wide?1:2,wide?1:2]);
+  expect(await journey.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+}
 
 for (const locale of ['ar','en'] as const) {
   const c = copy[locale];
@@ -79,15 +103,8 @@ for (const locale of ['ar','en'] as const) {
       await page.setViewportSize({width,height:844});
       expect(await journey.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
       expect((await start.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-      // Real browser line boxes: each label is a single whole word, not a
-      // forced line break within Breakfast/Dinner/Energy (or Arabic words).
-      for (const label of await journey.getByTestId('journey-step-label').all()) {
-        const rects = await label.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return Array.from(range.getClientRects()).filter(r=>r.width>0).map(r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom}));});
-        expect(rects).toHaveLength(1);
-        const labelBox = await label.boundingBox();
-        expect(rects[0].left).toBeGreaterThanOrEqual(labelBox!.x-1);
-        expect(rects[0].right).toBeLessThanOrEqual(labelBox!.x+labelBox!.width+1);
-      }
+      await expectWholeLabels(journey);
+      await expectResponsivePhaseGrid(journey);
     }
     await page.clock.setSystemTime(new Date('2026-01-08T22:00:00Z')); // 11 local
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
@@ -108,5 +125,27 @@ for (const locale of ['ar','en'] as const) {
     await expect(editor).toHaveCount(0);
     await expect(journey).toHaveAttribute('data-journey-date','2026-01-10');
     await expect(step('breakfast')).toHaveAttribute('data-state','later');
+  });
+  test(`guest guided day ${locale}: actual container breakpoints and wide fallback fonts preserve whole labels`, async ({page})=>{
+    await page.goto('/');
+    await page.getByTestId('ui-language-choice').filter({visible:true}).getByRole('button',{name:c.lang,exact:true}).click();
+    await page.getByRole('button',{name:c.first}).click();
+    await page.keyboard.press('Escape');
+    const journey=page.getByTestId('guest-day-journey');
+    await expect(journey).toBeVisible();
+    await page.addStyleTag({content:'[data-testid="journey-step-label"] {font-family:"DejaVu Sans", Arial, sans-serif !important;font-size:15px !important;font-weight:800 !important;letter-spacing:0.04em !important}'});
+    await page.evaluate(()=>document.fonts.ready);
+    for(const width of [320,390,480,1440]){
+      await page.setViewportSize({width,height:844});
+      await expectResponsivePhaseGrid(journey);
+      await expectWholeLabels(journey);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+      expect((await page.getByTestId('guest-journey-continue').boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    // A narrow actual card inside a wide viewport must still stack phases.
+    await journey.evaluate((el:HTMLElement)=>{el.style.maxWidth='280px';});
+    await expectResponsivePhaseGrid(journey);
+    await expectWholeLabels(journey);
+    expect(await journey.getByTestId('journey-phase-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length)).toBe(1);
   });
 }

@@ -52,21 +52,24 @@ export function GuestDayJourney({ moments, checkIns, locale, journey, onRefresh,
   return (
     <section aria-labelledby={heading} data-testid="guest-day-journey" data-journey-date={journey.date}
       data-journey-phase={journey.phase} data-journey-next={journey.next ?? 'journal'}
-      className="min-w-0 rounded-[24px] border border-[#E5DAC6] bg-[#FFFCF7] p-4 text-[#1E2433] shadow-[0_8px_26px_rgba(51,40,27,.06)]">
+      className="@container min-w-0 rounded-[24px] border border-[#E5DAC6] bg-[#FFFCF7] p-4 text-[#1E2433] shadow-[0_8px_26px_rgba(51,40,27,.06)]">
       <div className="flex items-center gap-2">
         <Route aria-hidden="true" className="h-5 w-5 shrink-0 text-[#87550F]" />
         <h2 id={heading} className="text-base font-black">{c.heading}</h2>
       </div>
       <p className="mt-1 text-sm text-[#5E5A52]">{c.description}</p>
-      <div className="mt-3 grid grid-cols-3 gap-1.5">
+      {/* The actual card content width, not device width, determines whether
+          three phases can fit. Narrow cards use full-width phase rows with
+          two spacious evidence slots, including on mobile with wide fonts. */}
+      <div data-testid="journey-phase-grid" className="mt-3 grid grid-cols-1 gap-1.5 @[400px]:grid-cols-3">
         {journey.groups.map(group => {
           const current = journey.available && journey.phase === group.phase;
           const phaseLabel = group.phase === 'morning' ? c.morning : group.phase === 'midday' ? c.middayPhase : c.eveningPhase;
           return (
             <div key={group.phase} aria-current={current ? 'step' : undefined}
-              className={`min-w-0 rounded-xl border px-1.5 py-2 ${current ? 'border-[#C79A49] bg-[#FAEFD8]' : 'border-[#E5DAC6] bg-white'}`}>
+              className={`min-w-0 rounded-xl border p-2 ${current ? 'border-[#C79A49] bg-[#FAEFD8]' : 'border-[#E5DAC6] bg-white'}`}>
               <h3 className="mb-1 text-xs font-black text-[#62513A]">{phaseLabel}</h3>
-              <ul className="space-y-1.5">
+              <ul className="grid grid-cols-2 gap-2 @[400px]:grid-cols-1 @[400px]:gap-1.5">
                 {group.steps.map(step => {
                   const Icon = step.status === 'recorded' ? Check : step.status === 'partial' ? Minus : step.status === 'later' ? Clock3 : Circle;
                   return <li key={step.id} data-testid={`journey-step-${step.id}`} data-state={step.status}
