@@ -1,9 +1,15 @@
 import type { DailyCheckIn, FoodMoment, TimeOfDayPhase } from '../types';
 import { getGuestDayReviews, guestReviewTime } from './guestDayReview';
 import { getCurrentPhase, isPhaseAvailable } from './phaseAvailability';
-import { getVisualCheckInSession } from './visualCheckIn';
+import { getVisualCheckInSession, type VisualCheckInSession } from './visualCheckIn';
 
 export type JourneyStepId = 'sleep' | 'breakfast' | 'lunch' | 'midday' | 'dinner' | 'evening';
+export type JourneyCheckInTarget = 'sleep' | 'midday' | 'evening';
+export const isJourneyCheckInTarget = (id: JourneyStepId): id is JourneyCheckInTarget =>
+  id === 'sleep' || id === 'midday' || id === 'evening';
+export const canSelectJourneyStep = (id: JourneyStepId, session: VisualCheckInSession): boolean =>
+  !isJourneyCheckInTarget(id) || (id === 'sleep' ? session.sleepAvailable : session.energyPhase === id);
+
 type JourneyStatus = 'recorded' | 'partial' | 'not-recorded' | 'later';
 const phases: ReadonlyArray<{ phase: TimeOfDayPhase; ids: readonly JourneyStepId[] }> = [
   { phase: 'morning', ids: ['sleep', 'breakfast'] },
@@ -37,6 +43,7 @@ export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: rea
     phase: group.phase,
     steps: group.ids.map(id => ({
       id,
+      selectable: canSelectJourneyStep(id, session),
       status: !isPhaseAvailable(group.phase, hour) && statuses[id] === 'not-recorded' ? 'later' as const : statuses[id],
     })),
   }));
@@ -47,6 +54,7 @@ export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: rea
   const next = candidates.find(step => step.status === 'not-recorded')?.id ?? candidates[0]?.id;
   return {
     date: session.date,
+    session,
     phase,
     available,
     groups,
@@ -54,4 +62,16 @@ export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: rea
     next,
     started: Boolean(meals.length || sleepPartial || review?.midday !== undefined || review?.evening !== undefined),
   };
+}
+
+// Re-evaluate the exact selected moment rather than silently redirecting to
+// a different slot when the rendered date or availability window is stale.
+export function getJourneySelection(
+  id: JourneyStepId, rendered: ReturnType<typeof getGuestDayJourney>, now: Date,
+): 'refresh' | 'unavailable' | 'capture' | 'check-in' {
+  const session = getVisualCheckInSession(now);
+  if (session.date !== rendered.session.date || session.sleepAvailable !== rendered.session.sleepAvailable ||
+      session.energyPhase !== rendered.session.energyPhase) return 'refresh';
+  if (!canSelectJourneyStep(id, session)) return 'unavailable';
+  return isJourneyCheckInTarget(id) ? 'check-in' : 'capture';
 }
