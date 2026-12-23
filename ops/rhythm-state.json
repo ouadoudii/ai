@@ -11,5 +11,10 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-DAY-HUB-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "unit": 1767,
+    "browser": 106
   }
 }
