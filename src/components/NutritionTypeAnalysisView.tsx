@@ -6,6 +6,7 @@ import { buildPatternInsights } from '../utils/patternInsights';
 import { localizePatternInsight, localizePairedEvidenceBadge } from '../utils/patternInsightLocalization';
 import { patternTitles } from '../utils/patternTitleLocalization';
 import { analyzeNutritionType } from '../utils/nutritionTypeEngine';
+import { countInsightsObservedDays } from '../utils/insightsObservedDays';
 import { buildEarlyOrientationCopy } from '../utils/earlyOrientation';
 import { getRecurringMeals } from '../utils/recurringMeals';
 import { deriveRecurringMealMemory } from '../recurringMealMemory';
@@ -13,7 +14,7 @@ import { getMealRhythmShift, localizeMealRhythmShift } from '../utils/mealRhythm
 import { getMealVarietyInsight } from '../utils/mealVariety';
 import { useLanguage, type AppLanguage } from '../i18n';
 
-interface Props { moments: FoodMoment[]; checkIns: DailyCheckIn[]; onOpenCheckIn: () => void; onOpenAddMoment: () => void; onAskCoach?: (observation: string) => void; }
+interface Props { moments: FoodMoment[]; recordedMoments?: readonly FoodMoment[]; checkIns: DailyCheckIn[]; onOpenCheckIn: () => void; onOpenAddMoment: () => void; onAskCoach?: (observation: string) => void; }
 
 const intro: Record<AppLanguage, string> = { ar: 'كل لحظة تضيف جزءاً من الصورة. عندما يتكرر شيء مفيد، ستجده هنا — ببساطة ومن دون أحكام.', de: 'Jeder Moment ergänzt ein Stück des Bildes. Wenn sich etwas Hilfreiches wiederholt, findest du es hier — einfach und ohne zu urteilen.', fr: 'Chaque moment complète ton image. Quand un signal utile se répète, tu le trouveras ici — simplement et sans jugement.', en: 'Every moment adds a piece to the picture. When something useful repeats, you’ll find it here — simply and without judgment.' };
 const askCoachLabels: Record<AppLanguage, string> = { en: 'Ask the coach', de: 'Coach fragen', fr: 'Demander au coach', ar: 'اسأل المرشد' };
@@ -26,6 +27,12 @@ const varietyCopy: Record<AppLanguage, { title: string; body: (distinct: number,
   fr: { title: 'La variété récente de tes repas', body: (d,t) => `Tu as enregistré ${d} repas différents parmi tes ${t} dernières entrées avec un plat identifié.`, note: 'Une observation de ton journal, pas un jugement nutritionnel.' },
   ar: { title: 'تنوع وجباتك مؤخراً', body: (d,t) => `سجّلت ${d} وجبات مختلفة ضمن آخر ${t} تدوينات لأطباق معروفة.`, note: 'ملاحظة من سجلك فقط، وليست تقييماً غذائياً.' },
 };
+const observedDaysCopy: Record<AppLanguage, (n: number) => string> = {
+  en: n => n === 0 ? 'No days with recorded meals yet' : `Days with recorded meals: ${n}`,
+  de: n => n === 0 ? 'Noch keine Tage mit erfassten Mahlzeiten' : `Tage mit erfassten Mahlzeiten: ${n}`,
+  fr: n => n === 0 ? 'Aucun jour avec des repas enregistrés pour le moment' : `Jours avec des repas enregistrés : ${n}`,
+  ar: n => n === 0 ? 'لا توجد أيام سُجّلت فيها وجبات بعد' : `أيام سُجّلت فيها وجبات: ${n}`,
+};
 const recurringCopy: Record<AppLanguage, { title: string; description: string; count: (n: number) => string }> = {
   de: { title: 'Deine wiederkehrenden Mahlzeiten', description: 'Was bei dir öfter auf dem Teller landet – aus deinen echten Momenten erkannt.', count: n => `${n}× erfasst` },
   en: { title: 'Your recurring meals', description: 'What keeps coming back to your plate, detected from your real moments.', count: n => `logged ${n}×` },
@@ -33,7 +40,7 @@ const recurringCopy: Record<AppLanguage, { title: string; description: string; c
   ar: { title: 'وجباتك المتكررة', description: 'ما يتكرر في طبقك، بناءً على لحظاتك الحقيقية.', count: n => `سُجّلت ${n}×` },
 };
 
-export const NutritionTypeAnalysisView: React.FC<Props> = ({ moments, checkIns, onOpenCheckIn, onOpenAddMoment, onAskCoach }) => {
+export const NutritionTypeAnalysisView: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, onOpenCheckIn, onOpenAddMoment, onAskCoach }) => {
   const { language, t } = useLanguage();
   const insights = React.useMemo(() => buildPatternInsights(moments, checkIns), [moments, checkIns]);
   const recurringMeals = React.useMemo(() => getRecurringMeals(moments), [moments]);
@@ -42,6 +49,8 @@ export const NutritionTypeAnalysisView: React.FC<Props> = ({ moments, checkIns, 
   const mealRhythmShift = React.useMemo(() => getMealRhythmShift(moments), [moments]);
   const localizedRhythmShift = mealRhythmShift ? localizeMealRhythmShift(mealRhythmShift, language) : null;
   const profile = React.useMemo(() => analyzeNutritionType(moments, checkIns), [moments, checkIns]);
+  // Count stored titles, not synthesized visual display fallbacks.
+  const observedDays = React.useMemo(() => countInsightsObservedDays(recordedMoments), [recordedMoments]);
   const real = profile.dataPointsCurrent;
   const orientation = buildEarlyOrientationCopy(language, profile.archetype, real, profile.dataPointsNeeded);
   const confidence = (value: ReturnType<typeof buildPatternInsights>[number]['confidence'], id: string) => {
@@ -56,7 +65,7 @@ export const NutritionTypeAnalysisView: React.FC<Props> = ({ moments, checkIns, 
   const askCoachButton = (observation: string, id: string) => onAskCoach && observation.trim() ? <button type="button" data-testid={`ask-cary-${id}`} onClick={() => onAskCoach(observation)} className="mt-4 inline-flex items-center rounded-full bg-[#293D34] px-4 py-2.5 text-xs font-black text-white">{askCoachLabels[language]}</button> : null;
 
   return <div className="max-w-3xl mx-auto pb-10">
-    <section className="pt-5 sm:pt-9"><p className="flex items-center gap-2 text-xs font-black uppercase tracking-[.14em] text-[#6D765F]"><Activity className="w-4 h-4" />{t('yourData')}</p><h1 className="mt-3 text-5xl sm:text-7xl font-display font-black tracking-[-.04em] text-[#252824]">{t('patterns')}</h1><p className="mt-3 max-w-xl text-sm sm:text-base leading-relaxed text-[#706F68]">{intro[language]}</p></section>
+    <section className="pt-5 sm:pt-9"><p className="flex items-center gap-2 text-xs font-black uppercase tracking-[.14em] text-[#6D765F]"><Activity className="w-4 h-4" />{t('yourData')}</p><h1 className="mt-3 text-5xl sm:text-7xl font-display font-black tracking-[-.04em] text-[#252824]">{t('patterns')}</h1><p className="mt-3 max-w-xl text-sm sm:text-base leading-relaxed text-[#706F68]">{intro[language]}</p><p data-testid="insights-observed-days" className="mt-4 inline-flex max-w-full items-center gap-2 rounded-xl border border-[#E8DFD3] bg-[#FFF8EB] px-3 py-2 text-xs font-semibold leading-relaxed text-[#493C2A]"><span className="h-2 w-2 shrink-0 rounded-full bg-[#A76B28]" aria-hidden="true" /><span className="min-w-0 break-words">{observedDaysCopy[language](observedDays)}</span></p></section>
     <section data-testid="early-personal-orientation" className="mt-8 rounded-[30px] bg-[#293D34] p-6 sm:p-7 text-white shadow-[0_18px_45px_rgba(41,61,52,.18)]"><div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3"><span data-testid="orientation-status" className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.1em]"><Sparkles className="h-3.5 w-3.5 shrink-0" />{orientation.label}</span></div><h2 className="mt-4 text-2xl sm:text-3xl font-display font-black" dir="auto">{orientation.title}</h2><p className="mt-3 max-w-xl text-sm leading-relaxed text-white/75" dir="auto">{orientation.description}</p><p data-testid="orientation-gentle-progress" className="mt-5 text-sm leading-relaxed text-white/80">{orientation.progress}</p><p data-testid="orientation-data-basis" className="mt-2 text-xs text-white/65">{orientation.dataBasis}</p>{real === 0 && <button type="button" onClick={onOpenAddMoment} className="mt-5 inline-flex items-center gap-2 rounded-full bg-white px-4 py-3 text-xs font-black text-[#293D34]"><Plus className="h-4 w-4" />{t('add')}</button>}</section>
 
     {localizedRhythmShift && <section data-testid="meal-rhythm-shift-insight" className="mt-4 rounded-[30px] border border-[#E5E0D7] bg-white p-6 sm:p-7 text-[#292B27]"><div className="flex items-start gap-3"><span className="rounded-2xl bg-[#EEF2E9] p-2.5 text-[#526B48]"><Clock3 className="h-5 w-5" /></span><div><h2 className="text-xl sm:text-2xl font-display font-black" dir="auto">{localizedRhythmShift.title}</h2><p data-testid="meal-rhythm-shift-observation" className="mt-2 text-sm leading-relaxed text-[#5F625C]" dir="auto">{localizedRhythmShift.observation}</p><p className="mt-2 text-xs leading-relaxed text-[#8B887F]" dir="auto">{localizedRhythmShift.evidence}</p></div></div>{askCoachButton(`${localizedRhythmShift.title}: ${localizedRhythmShift.observation}`, 'rhythm-shift')}</section>}

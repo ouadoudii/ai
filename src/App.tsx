@@ -600,6 +600,7 @@ export default function App({
     ) : activeTab === "type_analysis" ? (
       <NutritionTypeAnalysisView
         moments={localizedMoments}
+        recordedMoments={moments}
         checkIns={checkIns}
         onOpenCheckIn={openCapture}
         onOpenAddMoment={openCapture}
