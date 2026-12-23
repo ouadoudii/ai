@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 578,
+  "head": "8b5b625865cf23a9b2e9a08e2bba2c718b033d3c",
   "base": "70654134961e5b267b23b7e3145bd68dcd1d9912",
-  "tree": null,
+  "tree": "44bc52f1945d7a275046190864ea9b3a4f318ea6",
   "branch": "feat/549-guest-history-cards",
   "owner": "7a8b5094-686c-48f5-8fe1-065fe862455f",
   "source": {
