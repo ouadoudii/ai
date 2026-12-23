@@ -1,11 +1,12 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VisualMealToday } from '../../../src/components/VisualMealToday';
 import type { DailyCheckIn, FoodMoment } from '../../../src/types';
 
 vi.mock('../../../src/i18n', () => ({ useLanguage: () => ({ language: 'en' }) }));
-vi.mock('../../../src/utils/useLocalNow', () => ({ useLocalNow: () => new Date(2026, 10, 20, 13) }));
+beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 10, 20, 13)); });
+afterEach(() => vi.useRealTimers());
 
 const noop = () => {};
 const renderToday = (moments: FoodMoment[] = [], checkIns: DailyCheckIn[] = [], recordedMoments = moments) =>
@@ -49,6 +50,9 @@ describe('picture-first Today', () => {
       { ...meal('meal-no-category', date), category: 'meal' },
       { ...meal('lunch-real', date), category: 'lunch' },
       { ...meal('future', '2026-11-21'), category: 'dinner' },
+      { ...meal('duplicate', date), category: 'breakfast' },
+      { ...meal('duplicate', '2026-11-19'), category: 'breakfast' },
+      { ...meal('badclock', date), category: 'breakfast', time: '99:99' },
       { ...meal('invalid-date', '2026-11-40'), category: 'dinner' },
       { ...meal('blank-snack', date), title: '', category: 'snack' },
     ];
