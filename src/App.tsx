@@ -613,6 +613,8 @@ export default function App({
     ) : activeTab === "timeline" ? (
       <FoodCalendarView
         moments={localizedMoments}
+        recordedMoments={moments}
+        checkIns={checkIns}
         onSelectMoment={setSelectedMomentDetail}
         onOpenAddModal={openCapture}
         selectionOnly={mealFirst}
