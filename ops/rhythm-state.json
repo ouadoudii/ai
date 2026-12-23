@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 580,
+  "head": "0bd19dcf11977175abc10663d1aa8dfd27d3e02c",
   "base": "498cae866e9e4fa40b3111b7b268b558a12d9f72",
-  "tree": null,
+  "tree": "01f26658c9baa58be88547f214d10065e2e371b4",
   "branch": "feat/549-guest-today-report",
   "owner": "8d21bd22-d33e-4154-9afb-1c96a0d3031e",
   "source": {
