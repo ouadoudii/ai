@@ -1,25 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 577,
-  "head": "cb7db1ce2e6de97351662111ede7719ce954a3bc",
-  "base": "649079cdb4418a463e81da83cd08f612f22ea06c",
-  "tree": "4a1a937e07a62100f4cca1fb4025f5579ef1af90",
-  "branch": "feat/549-guest-navigation",
-  "owner": "985e96a9-b5a3-447c-9391-42b7b0b9127b",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "70654134961e5b267b23b7e3145bd68dcd1d9912",
+  "tree": null,
+  "branch": "feat/549-guest-history-cards",
+  "owner": "7a8b5094-686c-48f5-8fe1-065fe862455f",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-GUEST-NAV-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "unit": 1798,
-    "browser": 168
-  },
-  "ci": 51401182717,
-  "merge": "70654134961e5b267b23b7e3145bd68dcd1d9912",
-  "deployment": "dpl_64iTgCzgHLvsFzJqER42nL1SAc9J",
-  "smoke": 51407309824,
-  "mainCi": 51406939048
+    "backlog": "RHY-549-GUEST-HISTORY-CARDS-01"
+  }
 }
