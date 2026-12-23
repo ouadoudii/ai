@@ -1,25 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 578,
-  "head": "8b5b625865cf23a9b2e9a08e2bba2c718b033d3c",
-  "base": "70654134961e5b267b23b7e3145bd68dcd1d9912",
-  "tree": "44bc52f1945d7a275046190864ea9b3a4f318ea6",
-  "branch": "feat/549-guest-history-cards",
-  "owner": "a6fe6654-89ba-47e3-a0b8-2c4660ada619",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "156407424d6c6f390f2257cffa941b7d13c69c96",
+  "tree": null,
+  "branch": "feat/549-guest-journey-select",
+  "owner": "7c7bf761-ca02-4ee9-b552-0999b72783e3",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-GUEST-HISTORY-CARDS-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "unit": 1799,
-    "browser": 124
-  },
-  "ci": 51414719751,
-  "merge": "156407424d6c6f390f2257cffa941b7d13c69c96",
-  "deployment": "dpl_HGcc7wwyr1eqojePEkkRsPAx33w1",
-  "smoke": 51422541075,
-  "mainCi": 51422172311
+    "backlog": "RHY-549-GUEST-JOURNEY-SELECT-01"
+  }
 }
