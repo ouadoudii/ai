@@ -36,7 +36,15 @@ const text = {
 };
 
 const mealTypes = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
-const choiceStyle = 'min-h-11 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-stone-800 aria-pressed:border-[#526B48] aria-pressed:bg-[#E6EFE0] aria-pressed:text-[#33442E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]';
+const choiceStyle = 'min-h-11 min-w-11 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-[#1E2433] aria-pressed:border-amber-700 aria-pressed:bg-amber-50 aria-pressed:text-amber-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E2433]';
+
+// Only explicit catalog IDs, an explicit unlisted choice or an existing local
+// encoded photo can be saved. A damaged legacy selection is not a dish choice.
+const isLocalPhoto = (value: unknown): value is string =>
+  typeof value === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
+const isMealChoice = (selection: MealSelection | undefined, photo: unknown) =>
+  Boolean(getCatalogDish(selection)) || selection?.kind === 'unlisted' ||
+  (selection?.kind === 'own-photo' && isLocalPhoto(photo));
 
 export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMoment, onClose, onSave }) => {
   const { language } = useLanguage();
@@ -47,12 +55,17 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
   const heading = React.useId();
   const filePicker = React.useRef<HTMLInputElement>(null);
   const photoRequest = React.useRef(0);
-  const [selection, setSelection] = React.useState<MealSelection | undefined>(initialMoment?.mealSelection);
+  const hasImportedPhoto = initialMoment?.mealSelection?.kind === 'own-photo';
+  const importedPhoto = hasImportedPhoto && isLocalPhoto(initialMoment.imageUrl) ? initialMoment.imageUrl : '';
+  const [selection, setSelection] = React.useState<MealSelection | undefined>(() =>
+    !hasImportedPhoto && isMealChoice(initialMoment?.mealSelection, '') ? initialMoment?.mealSelection : undefined);
   const [category, setCategory] = React.useState<MomentCategory | undefined>(initialMoment?.category ?? initialCategory ?? undefined);
   const [fullness, setFullness] = React.useState<MealFullness | undefined>(initialMoment?.mealFullness);
-  const [photo, setPhoto] = React.useState(initialMoment?.mealSelection?.kind === 'own-photo' ? initialMoment.imageUrl : '');
-  const [readingPhoto, setReadingPhoto] = React.useState(false);
-  const [photoError, setPhotoError] = React.useState(false);
+  // Imported bytes are not a selection until the browser has actually decoded
+  // them. A syntactically plausible data URL may contain no photograph at all.
+  const [photo, setPhoto] = React.useState('');
+  const [readingPhoto, setReadingPhoto] = React.useState(Boolean(importedPhoto));
+  const [photoError, setPhotoError] = React.useState(Boolean(hasImportedPhoto && !importedPhoto));
   const [saveError, setSaveError] = React.useState<Exclude<SaveResult, true> | null>(null);
 
   React.useEffect(() => {
@@ -78,6 +91,31 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
       }
     };
   }, [initialMoment?.id]);
+
+  React.useEffect(() => {
+    if (!importedPhoto) return;
+    const request = ++photoRequest.current;
+    const image = new Image();
+    image.src = importedPhoto;
+    const verify = async () => {
+      try {
+        await image.decode();
+        if (!image.naturalWidth || !image.naturalHeight) throw new Error('Invalid imported photo');
+        if (request !== photoRequest.current) return;
+        // Preserve the original valid bytes; no re-encoding or persistence here.
+        setPhoto(importedPhoto);
+        setSelection({ kind: 'own-photo' });
+      } catch {
+        if (request === photoRequest.current) setPhotoError(true);
+      } finally {
+        if (request === photoRequest.current) setReadingPhoto(false);
+      }
+    };
+    void verify();
+    return () => {
+      if (request === photoRequest.current) photoRequest.current += 1;
+    };
+  }, [importedPhoto]);
 
   const choose = (next: MealSelection | undefined) => {
     photoRequest.current += 1;
@@ -109,7 +147,7 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
   };
 
   const save = () => {
-    if (!selection || readingPhoto) return;
+    if (!selection || !isMealChoice(selection, photo) || readingPhoto) return;
     const dish = getCatalogDish(selection);
     // This records the day of the entry, not an inferred time of consumption.
     const now = new Date();
@@ -138,28 +176,28 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
 
   return (
     <dialog ref={modal} aria-labelledby={heading} data-testid="visual-meal-dialog"
-      className="m-auto max-h-[calc(100dvh_-_1rem)] w-[min(calc(100%_-_1rem),38rem)] max-w-none overflow-auto rounded-[22px] border border-stone-200 bg-[#FFFDF8] p-0 text-stone-900 shadow-2xl backdrop:bg-stone-900/65"
+      className="m-auto max-h-[calc(100dvh_-_1rem)] w-[min(calc(100%_-_1rem),38rem)] max-w-none overflow-auto rounded-[22px] border border-stone-200 bg-[#FFFDF8] p-0 text-[#1E2433] shadow-2xl backdrop:bg-stone-900/65"
       onCancel={event => { event.preventDefault(); onClose(); }}>
-      <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-4 py-4 sm:px-6">
+      <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-3 py-3 sm:px-5">
         <div>
-          <h2 id={heading} className="text-2xl font-black">{initialMoment ? copy.edit : copy.add}</h2>
-          <p className="mt-1 text-sm text-stone-600">{copy.intro}</p>
+          <h2 id={heading} className="text-xl font-extrabold tracking-tight">{initialMoment ? copy.edit : copy.add}</h2>
+          <p className="mt-1 text-sm leading-relaxed text-stone-600">{copy.intro}</p>
         </div>
         <button ref={dismiss} type="button" aria-label={copy.close} className={choiceStyle} onClick={onClose}><X size={19} aria-hidden="true" /></button>
       </div>
-      <div className="space-y-4 px-4 py-4 sm:px-6">
+      <div className="space-y-4 px-3 py-3 sm:px-5">
         <fieldset>
-          <legend className="sr-only">{copy.dishes}</legend>
-          <div className="grid grid-cols-2 gap-3">
+          <legend className="mb-2 px-1 text-sm font-bold text-stone-700">{copy.dishes}</legend>
+          <div data-testid="visual-dish-grid" className="grid grid-cols-2 items-stretch gap-2 rounded-2xl border border-stone-200 bg-[#FAF7F2] p-2 min-[360px]:grid-cols-3">
             {dishPhotos.map(dish => (
               <button key={dish.id} type="button" data-testid={`visual-dish-${dish.id}`}
                 aria-pressed={selection?.kind === 'catalog' && selection.id === dish.id}
-                className="relative overflow-hidden rounded-2xl border-2 border-stone-200 bg-white text-start text-sm font-bold aria-pressed:border-[#526B48] aria-pressed:bg-[#E6EFE0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]"
+                className="relative flex min-w-0 flex-col overflow-hidden rounded-xl border-2 border-stone-200 bg-white text-start text-sm font-bold shadow-xs aria-pressed:border-amber-700 aria-pressed:bg-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E2433]"
                 onClick={() => choose({ kind: 'catalog', id: dish.id })}>
-                <img src={dish.imageUrl} alt="" width={384} height={384} className="aspect-[4/3] w-full object-cover" />
+                <img src={dish.imageUrl} alt="" width={384} height={384} className="aspect-square w-full object-cover" />
                 {selection?.kind === 'catalog' && selection.id === dish.id &&
-                  <span className="absolute top-2 end-2 rounded-full bg-[#526B48] p-1 text-white"><Check size={18} aria-hidden="true" /></span>}
-                <span className="block min-h-11 p-2">{dish[locale]}</span>
+                  <span data-testid="visual-dish-selected" aria-hidden="true" className="absolute top-1.5 end-1.5 rounded-full border-2 border-white bg-amber-700 p-1 text-white shadow-sm"><Check size={16} strokeWidth={3} /></span>}
+                <span className="flex min-h-11 w-full flex-1 items-center px-1.5 py-2 text-xs leading-snug [overflow-wrap:anywhere] sm:px-2 sm:text-sm">{dish[locale]}</span>
               </button>
             ))}
           </div>
@@ -206,8 +244,8 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
       </div>
       <div className="sticky bottom-0 flex justify-end gap-3 border-t border-stone-200 bg-[#FFFDF8] px-4 py-3 sm:px-6">
         <button type="button" className={choiceStyle} onClick={onClose}>{copy.cancel}</button>
-        <button type="button" disabled={!selection || readingPhoto} onClick={save}
-          className="min-h-11 rounded-xl bg-[#395332] px-5 py-2 text-sm font-bold text-white disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]">{copy.save}</button>
+        <button type="button" disabled={!isMealChoice(selection, photo) || readingPhoto} onClick={save}
+          className="min-h-11 rounded-xl bg-[#1E2433] px-5 py-2 text-sm font-bold text-white disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E2433]">{copy.save}</button>
       </div>
     </dialog>
   );
