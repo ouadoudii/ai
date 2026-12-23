@@ -16,5 +16,13 @@
     "verdict": "APPROVE",
     "unit": 1786,
     "browser": 202
+  },
+  "ciFailure": {
+    "verdict": "HOLD",
+    "run": 51358757894,
+    "job": 158673913489,
+    "reason": "NARROW_LABEL_GEOMETRY_CI",
+    "browserPassed": 1263,
+    "browserFailed": 1
   }
 }
