@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-PHOTO-MATRIX-01"
+  },
+  "qa": {
+    "verdict": "HOLD",
+    "reason": "CORRUPT_OWN_PHOTO_DECODE",
+    "unit": 1770,
+    "browser": 64
   }
 }
