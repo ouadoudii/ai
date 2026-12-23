@@ -1,25 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 579,
-  "head": "836427da49c1fa89407e64b4df85c8e7da4eb2ba",
-  "base": "156407424d6c6f390f2257cffa941b7d13c69c96",
-  "tree": "c950c79018d72f6d2789a9e207be65f3d3bf01a5",
-  "branch": "feat/549-guest-journey-select",
-  "owner": "5df0c203-196c-4c36-9dab-a5586a1a7337",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "498cae866e9e4fa40b3111b7b268b558a12d9f72",
+  "tree": null,
+  "branch": "feat/549-guest-today-report",
+  "owner": "8d21bd22-d33e-4154-9afb-1c96a0d3031e",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-GUEST-JOURNEY-SELECT-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "unit": 1812,
-    "browser": 114
-  },
-  "ci": 51434903974,
-  "merge": "498cae866e9e4fa40b3111b7b268b558a12d9f72",
-  "deployment": "dpl_AogiUyfPysQjTJdcdnYqNiyXgsFL",
-  "smoke": 51440230005,
-  "mainCi": 51439903871
+    "backlog": "RHY-549-GUEST-TODAY-REPORT-01"
+  }
 }
