@@ -11,6 +11,7 @@ import { VisualMealDialog } from "./components/VisualMealDialog";
 import { VisualSleepEnergyDiscoveries } from "./components/VisualSleepEnergyDiscoveries";
 import { eligibleGuestSleepEnergyCheckIns, getGuestSleepEnergy } from "./utils/guestSleepEnergy";
 import { VisualCheckInDialog } from "./components/VisualCheckInDialog";
+import { canSelectJourneyStep, type JourneyCheckInTarget } from "./utils/guestDayJourney";
 import { getVisualCheckInSession, saveVisualCheckIn, type VisualCheckInSession } from "./utils/visualCheckIn";
 import { VisualMealToday } from "./components/VisualMealToday";
 import { visualMealImage, visualMealTitle } from "./utils/visualMealCatalog";
@@ -137,7 +138,7 @@ export default function App({
   React.useEffect(() => {
     if (openFirstMeal) consumeFirstMeal?.();
   }, [openFirstMeal, consumeFirstMeal]);
-  const [visualCheckIn, setVisualCheckIn] = React.useState<(VisualCheckInSession & { energyOnlyAt?: Date }) | null>(null);
+  const [visualCheckIn, setVisualCheckIn] = React.useState<(VisualCheckInSession & { energyOnlyAt?: Date; journeyTarget?: JourneyCheckInTarget }) | null>(null);
   const pendingNavigationFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | "timeline-heading" | "rhythm-main" | null>(null);
   React.useLayoutEffect(() => {
     const target = pendingNavigationFocus.current;
@@ -653,6 +654,13 @@ export default function App({
       }}
         onJournal={() => go("timeline")} onJourneyJournal={() => { pendingNavigationFocus.current = "timeline-heading"; go("timeline"); }} onDiscoveries={() => go("type_analysis")}
         onCheckIn={() => setVisualCheckIn(getVisualCheckInSession(new Date()))}
+        onJourneyCheckIn={(target, rendered) => {
+          const now = new Date();
+          const session = getVisualCheckInSession(now);
+          if (session.date !== rendered.date || session.sleepAvailable !== rendered.sleepAvailable ||
+              session.energyPhase !== rendered.energyPhase || !canSelectJourneyStep(target, session)) return;
+          setVisualCheckIn({ ...session, journeyTarget: target, ...(target !== "sleep" ? { energyOnlyAt: now } : {}) });
+        }}
         onSelectMoment={setSelectedMomentDetail} />
     ) : (
       <TodayHomeView
@@ -958,13 +966,25 @@ export default function App({
         targetDate={requestedCheckInDate}
       />
       {mealFirst && visualCheckIn && (
-        <VisualCheckInDialog session={visualCheckIn} energyOnly={Boolean(visualCheckIn.energyOnlyAt)}
+        <VisualCheckInDialog session={visualCheckIn} energyOnly={Boolean(visualCheckIn.energyOnlyAt)} journeyTarget={visualCheckIn.journeyTarget}
           checkIns={visualCheckIn.energyOnlyAt ? eligibleGuestSleepEnergyCheckIns(checkIns, visualCheckIn.energyOnlyAt) : checkIns}
           moments={localizedMoments}
           onCancel={() => setVisualCheckIn(null)}
           onSave={delta => {
             try {
-              const result = saveVisualCheckIn(localStorage, { checkIns, moments }, delta, new Date(),
+              // The selected journey target is locked for the lifetime of this dialog.
+              // Do not let a stale phase/date silently publish another observation.
+              const target = visualCheckIn.journeyTarget;
+              const now = new Date();
+              if (target) {
+                const session = getVisualCheckInSession(now);
+                if (session.date !== visualCheckIn.date || !canSelectJourneyStep(target, session)) return "expired";
+                if (delta.meal !== undefined ||
+                    (target === "sleep" ? delta.energy !== undefined :
+                      delta.sleepDuration !== undefined || delta.wakeFeeling !== undefined || delta.energyPhase !== target))
+                  return "changed";
+              }
+              const result = saveVisualCheckIn(localStorage, { checkIns, moments }, delta, now,
                 { refreshEnergyClock: Boolean(visualCheckIn.energyOnlyAt) });
               if (result.ok === false) return result.reason;
               setCheckIns(result.data.checkIns);

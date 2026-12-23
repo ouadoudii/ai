@@ -27,6 +27,13 @@ for (const locale of ['ar', 'en'] as const) {
       await page.keyboard.press('Tab');
       await expect(areas.getByTestId(`guest-meal-${category}`)).toBeFocused();
     }
+    // The journey is now directly selectable. Preserve the existing
+    // capture → journey → check-in → discoveries sequence and assert every
+    // added focus stop (including explained, temporarily unavailable slots).
+    for (const step of ['sleep', 'breakfast', 'lunch', 'midday', 'dinner', 'evening']) {
+      await page.keyboard.press('Tab');
+      await expect(areas.getByTestId(`journey-select-${step}`)).toBeFocused();
+    }
     await page.keyboard.press('Tab');
     await expect(areas.getByTestId('guest-journey-continue')).toBeFocused();
     if (await areas.getByTestId('guest-journey-skip').count()) {

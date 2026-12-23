@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DailyCheckIn, FoodMoment } from '../../src/types';
-import { getGuestDayJourney } from '../../src/utils/guestDayJourney';
+import { getGuestDayJourney, getJourneySelection } from '../../src/utils/guestDayJourney';
 import { getLocalDateKey } from '../../src/utils/dateKey';
 
 const at = (h: number, m = 0, day = 9) => new Date(2026, 0, day, h, m);
@@ -49,5 +49,34 @@ describe('voluntary guest day journey', () => {
     expect(getGuestDayJourney(rows,[],at(12)).next).toBe('midday');
     const nextDay = getGuestDayJourney(rows,[energy],at(5,0,10));
     expect(nextDay).toMatchObject({ date:getLocalDateKey(at(5,0,10)),next:'sleep',started:false });
+  });
+});
+
+describe('direct journey step selection', () => {
+  it.each([
+    [4,59,false,false,false], [5,0,true,false,false], [10,59,true,false,false],
+    [11,0,true,true,false], [17,59,true,true,false], [18,0,true,false,true], [23,59,true,false,true],
+  ] as const)('uses the exact session at %s:%s', (hour, minute, sleep, midday, evening) => {
+    const now = at(hour, minute), journey = getGuestDayJourney([], [], now);
+    const select = (id: Parameters<typeof getJourneySelection>[0]) => getJourneySelection(id, journey, now);
+    for (const id of ['breakfast', 'lunch', 'dinner'] as const) expect(select(id)).toBe('capture');
+    for (const [id, allowed] of [['sleep',sleep],['midday',midday],['evening',evening]] as const) {
+      expect(journey.groups.flatMap(group => group.steps).find(step => step.id === id)?.selectable).toBe(allowed);
+      expect(select(id)).toBe(allowed ? 'check-in' : 'unavailable');
+    }
+  });
+  it.each([[at(4,59), at(5)], [at(10,59), at(11)], [at(17,59), at(18)], [at(23,59), at(0,0,10)]])(
+    'rejects all stale tiles across availability, phase or local date boundaries', (before, after) => {
+      const rendered = getGuestDayJourney([], [], before);
+      for (const id of ['sleep','breakfast','lunch','midday','dinner','evening'] as const)
+        expect(getJourneySelection(id, rendered, after)).toBe('refresh');
+    },
+  );
+  it('keeps already recorded categories selectable without altering facts or suggestions', () => {
+    const rows = [meal('l')], noon = at(12);
+    const model = getGuestDayJourney(rows, [], noon);
+    expect(model.groups[1].steps[0]).toMatchObject({ status:'recorded', selectable:true });
+    expect(getJourneySelection('lunch', model, noon)).toBe('capture');
+    expect(model.next).toBe('midday');
   });
 });

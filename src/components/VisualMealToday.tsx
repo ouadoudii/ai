@@ -6,8 +6,9 @@ import { dishPhotos } from '../utils/visualMealCatalog';
 import { getGuestSleepEnergy } from '../utils/guestSleepEnergy';
 import { useLocalNow } from '../utils/useLocalNow';
 import { getLocalDateKey } from '../utils/dateKey';
-import { getGuestDayJourney } from '../utils/guestDayJourney';
+import { getGuestDayJourney, type JourneyCheckInTarget } from '../utils/guestDayJourney';
 import { getMomentCategoryLabel } from '../utils/momentCardCopy';
+import type { VisualCheckInSession } from '../utils/visualCheckIn';
 import { GuestDayJourney } from './GuestDayJourney';
 import { MealDayCoverageCard } from './MealDayCoverageCard';
 import { PinnedMealsShortcutCard } from './PinnedMealsShortcutCard';
@@ -26,11 +27,12 @@ type Props = {
   onJournal: () => void;
   onJourneyJournal?: () => void;
   onCheckIn: () => void;
+  onJourneyCheckIn: (target: JourneyCheckInTarget, session: VisualCheckInSession) => void;
   onDiscoveries: () => void;
   onSelectMoment: (moment: FoodMoment) => void;
 };
 
-export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, onRepeatMeal, onCapture, onJournal, onJourneyJournal = onJournal, onCheckIn, onDiscoveries, onSelectMoment }) => {
+export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, onRepeatMeal, onCapture, onJournal, onJourneyJournal = onJournal, onCheckIn, onJourneyCheckIn, onDiscoveries, onSelectMoment }) => {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const copy = text[locale];
@@ -81,7 +83,7 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
             })}
           </div>
         </section>
-        <GuestDayJourney moments={recordedMoments} checkIns={checkIns} locale={locale} journey={journey} onRefresh={refreshJourney} onCapture={onCapture} onCheckIn={onCheckIn} onJournal={onJourneyJournal} />
+        <GuestDayJourney moments={recordedMoments} checkIns={checkIns} locale={locale} journey={journey} onRefresh={refreshJourney} onCapture={onCapture} onCheckIn={onCheckIn} onJourneyCheckIn={onJourneyCheckIn} onJournal={onJourneyJournal} />
         <button type="button" data-testid="today-visual-check-in" onClick={onCheckIn}
           data-energy-state={evidence.energyAction}
           className="flex min-h-16 w-full items-center gap-3 rounded-[24px] border border-[#D9E2D3] bg-[#E9F0E3] p-4 text-start text-[#273C31] hover:bg-[#DFE9D8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#344F40]">
