@@ -11,5 +11,12 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-DAY-JOURNEY-01"
+  },
+  "qa": {
+    "verdict": "HOLD",
+    "reason": "NARROW_EN_LABEL_WORD_BREAK_AND_JOURNAL_FOCUS_REGRESSION",
+    "unit": 1786,
+    "browserPassed": 200,
+    "browserFailed": 2
   }
 }
