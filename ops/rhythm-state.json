@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 571,
+  "head": "e6714db9370eb1d3365f34e928b810eabdcf68eb",
   "base": "507ba9be8737abe0d4a312925aa7a330a49ad9cb",
-  "tree": null,
+  "tree": "ded8b43cf2a11012fe85c30c7cf8b53487cff73d",
   "branch": "feat/549-today-day-review",
   "owner": "c4c7df26-a053-4ef0-a3e4-5c3eaf5022ed",
   "source": {
