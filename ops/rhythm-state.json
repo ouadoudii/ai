@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-DAY-REVIEW-01"
+  },
+  "qa": {
+    "verdict": "HOLD",
+    "reason": "INVALID_CHECKIN_PHASE_CLOCK",
+    "unit": 1775,
+    "browser": 134
   }
 }
