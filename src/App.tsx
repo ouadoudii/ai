@@ -639,7 +639,7 @@ export default function App({
         setInitialMealCategory(category);
         setIsVisualMealOpen(true);
       }}
-        onJournal={() => go("timeline")} onDiscoveries={() => go("type_analysis")}
+        onJournal={() => go("timeline")} onJourneyJournal={() => { pendingNavigationFocus.current = "timeline-heading"; go("timeline"); }} onDiscoveries={() => go("type_analysis")}
         onCheckIn={() => setVisualCheckIn(getVisualCheckInSession(new Date()))}
         onSelectMoment={setSelectedMomentDetail} />
     ) : (

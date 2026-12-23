@@ -28,6 +28,12 @@ for (const locale of ['ar', 'en'] as const) {
       await expect(areas.getByTestId(`guest-meal-${category}`)).toBeFocused();
     }
     await page.keyboard.press('Tab');
+    await expect(areas.getByTestId('guest-journey-continue')).toBeFocused();
+    if (await areas.getByTestId('guest-journey-skip').count()) {
+      await page.keyboard.press('Tab');
+      await expect(areas.getByTestId('guest-journey-skip')).toBeFocused();
+    }
+    await page.keyboard.press('Tab');
     await expect(check).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(discoveries).toBeFocused();

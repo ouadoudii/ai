@@ -1,0 +1,97 @@
+import React from 'react';
+import { ArrowRight, Check, Circle, Clock3, Minus, MoonStar, Route } from 'lucide-react';
+import type { DailyCheckIn, FoodMoment, MomentCategory } from '../types';
+import { getGuestDayJourney, type JourneyStepId } from '../utils/guestDayJourney';
+
+const copy = {
+  ar: {
+    heading: 'رحلة يومك', description: 'خطوات اختيارية حسب وقتك. سجّل فقط ما تعرفه.',
+    start: 'ابدأ', continue: 'تابع', review: 'افتح يومياتك', skip: 'تخطّ الآن',
+    wait: 'يمكنك تسجيل وجبة في أي وقت.', noNext: 'يمكنك مراجعة تسجيلاتك أو إضافة وجبة في أي وقت.',
+    morning: 'الصباح', middayPhase: 'منتصف اليوم', eveningPhase: 'المساء',
+    sleep: 'النوم', breakfast: 'فطور', lunch: 'غداء', midday: 'الطاقة', dinner: 'عشاء', evening: 'الطاقة',
+    energyMidday: 'طاقة منتصف اليوم', energyEvening: 'طاقة المساء',
+    recorded: 'تم التسجيل', partial: 'تسجيل جزئي', 'not-recorded': 'لا تسجيل بعد', later: 'لاحقاً',
+  },
+  en: {
+    heading: 'Your day journey', description: 'Optional steps for your time of day. Record only what you know.',
+    start: 'Start', continue: 'Continue', review: 'Open your journal', skip: 'Skip for now',
+    wait: 'You can log a meal at any time.', noNext: 'Review your entries or add a meal whenever you like.',
+    morning: 'Morning', middayPhase: 'Midday', eveningPhase: 'Evening',
+    sleep: 'Sleep', breakfast: 'Breakfast', lunch: 'Lunch', midday: 'Energy', dinner: 'Dinner', evening: 'Energy',
+    energyMidday: 'Midday energy', energyEvening: 'Evening energy',
+    recorded: 'Recorded', partial: 'Partly recorded', 'not-recorded': 'Not recorded', later: 'Later',
+  },
+} as const;
+
+type Props = {
+  moments: FoodMoment[];
+  checkIns: DailyCheckIn[];
+  locale: 'ar' | 'en';
+  journey: ReturnType<typeof getGuestDayJourney>;
+  onRefresh: () => void;
+  onCapture: (category: MomentCategory) => void;
+  onCheckIn: () => void;
+  onJournal: () => void;
+};
+
+export function GuestDayJourney({ moments, checkIns, locale, journey, onRefresh, onCapture, onCheckIn, onJournal }: Props) {
+  const c = copy[locale];
+  const heading = React.useId();
+  const stepName = (id: JourneyStepId) => id === 'midday' ? c.energyMidday : id === 'evening' ? c.energyEvening : c[id];
+  const open = () => {
+    const freshNow = new Date();
+    const actual = getGuestDayJourney(moments, checkIns, freshNow);
+    // Do not silently launch another step if a boundary was crossed since
+    // render; show the new suggestion and wait for affirmative user action.
+    if (actual.date !== journey.date || actual.phase !== journey.phase || actual.next !== journey.next) { onRefresh(); return; }
+    if (!actual.next) onJournal();
+    else if (actual.next === 'sleep' || actual.next === 'midday' || actual.next === 'evening') onCheckIn();
+    else onCapture(actual.next);
+  };
+  return (
+    <section aria-labelledby={heading} data-testid="guest-day-journey" data-journey-date={journey.date}
+      data-journey-phase={journey.phase} data-journey-next={journey.next ?? 'journal'}
+      className="@container min-w-0 rounded-[24px] border border-[#E5DAC6] bg-[#FFFCF7] p-4 text-[#1E2433] shadow-[0_8px_26px_rgba(51,40,27,.06)]">
+      <div className="flex items-center gap-2">
+        <Route aria-hidden="true" className="h-5 w-5 shrink-0 text-[#87550F]" />
+        <h2 id={heading} className="text-base font-black">{c.heading}</h2>
+      </div>
+      <p className="mt-1 text-sm text-[#5E5A52]">{c.description}</p>
+      {/* The actual card content width, not device width, determines whether
+          three phases can fit. Narrow cards use full-width phase rows with
+          two spacious evidence slots, including on mobile with wide fonts. */}
+      <div data-testid="journey-phase-grid" className="mt-3 grid grid-cols-1 gap-1.5 @[400px]:grid-cols-3">
+        {journey.groups.map(group => {
+          const current = journey.available && journey.phase === group.phase;
+          const phaseLabel = group.phase === 'morning' ? c.morning : group.phase === 'midday' ? c.middayPhase : c.eveningPhase;
+          return (
+            <div key={group.phase} aria-current={current ? 'step' : undefined}
+              className={`min-w-0 rounded-xl border p-2 ${current ? 'border-[#C79A49] bg-[#FAEFD8]' : 'border-[#E5DAC6] bg-white'}`}>
+              <h3 className="mb-1 text-xs font-black text-[#62513A]">{phaseLabel}</h3>
+              <ul className="grid grid-cols-2 gap-2 @[400px]:grid-cols-1 @[400px]:gap-1.5">
+                {group.steps.map(step => {
+                  const Icon = step.status === 'recorded' ? Check : step.status === 'partial' ? Minus : step.status === 'later' ? Clock3 : Circle;
+                  return <li key={step.id} data-testid={`journey-step-${step.id}`} data-state={step.status}
+                    className="min-w-0 text-xs leading-tight">
+                    <span data-testid="journey-step-label" className="block font-bold">{c[step.id]}</span>
+                    <span className="block text-[10px] text-[#5E5A52]"><Icon size={12} aria-hidden="true" className="me-1 inline-block align-text-bottom text-[#87550F]" />{c[step.status]}</span>
+                  </li>;
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+      {!journey.next && <p className="mt-3 text-xs text-[#5E5A52]">{journey.available ? c.noNext : c.wait}</p>}
+      <button type="button" data-testid="guest-journey-continue" onClick={open}
+        className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1E2433] px-3 py-2 text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">
+        {journey.next === 'sleep' && <MoonStar aria-hidden="true" size={17} className="shrink-0 text-amber-200" />}
+        <span>{journey.next ? `${journey.started ? c.continue : c.start}: ${stepName(journey.next)}` : c.review}</span>
+        <ArrowRight aria-hidden="true" size={17} className="shrink-0 rtl:-scale-x-100" />
+      </button>
+      {journey.next && <button type="button" onClick={onJournal} data-testid="guest-journey-skip"
+        className="mt-1 min-h-11 w-full rounded-xl text-sm font-bold text-[#62513A] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">{c.skip}</button>}
+    </section>
+  );
+}
