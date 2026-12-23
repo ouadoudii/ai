@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 577,
+  "head": "bf11eeb9062e3d3c20a934510629e0c6448f2c74",
   "base": "649079cdb4418a463e81da83cd08f612f22ea06c",
-  "tree": null,
+  "tree": "50a219d306436145a640f409e54ea3d35ab66293",
   "branch": "feat/549-guest-navigation",
   "owner": "dafd1955-ddb7-4005-a745-9b2370a2c516",
   "source": {
