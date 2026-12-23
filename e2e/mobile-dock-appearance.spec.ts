@@ -24,7 +24,7 @@ for (const locale of ['ar', 'en'] as const) {
         const destinations = nav.getByRole('button');
 
         await expect(nav).toBeVisible();
-        await expect(destinations).toHaveCount(mealFirst ? 4 : 6);
+        await expect(destinations).toHaveCount(mealFirst ? 5 : 6);
         await expect(current).toHaveCount(1);
         await expect(today).toHaveAttribute('aria-current', 'page');
         await expect(today.locator('span[aria-hidden="true"]')).toHaveCSS('background-color', 'rgb(245, 223, 183)');
@@ -53,8 +53,29 @@ for (const locale of ['ar', 'en'] as const) {
 
         await capture.focus();
         await page.keyboard.press('Tab');
-        await expect(today).toBeFocused();
-        await expect(today).toHaveCSS('outline-style', 'solid');
+        if (mealFirst) {
+          const discoveries = nav.getByTestId('mobile-discoveries-nav');
+          await expect(discoveries).toBeFocused();
+          await expect(discoveries).toHaveCSS('outline-style', 'solid');
+          await page.keyboard.press('Enter');
+          await expect(page.getByTestId('guest-sleep-energy-heading')).toBeFocused();
+          await expect(current).toHaveCount(1);
+          await expect(discoveries).toHaveAttribute('aria-current', 'page');
+          await expect(discoveries.locator('span[aria-hidden="true"]')).toHaveCSS('background-color', 'rgb(245, 223, 183)');
+          await expect(discoveries.locator('svg')).toHaveCSS('stroke-width', '2.75px');
+          await expect(today.locator('svg')).toHaveCSS('stroke-width', '2px');
+          await expect(today.locator('span[aria-hidden="true"]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+          await today.click();
+          await expect(page.getByTestId('guest-day-hub')).toBeVisible();
+          await expect(current).toHaveCount(1);
+          await expect(today).toHaveAttribute('aria-current', 'page');
+          await expect(today.locator('span[aria-hidden="true"]')).toHaveCSS('background-color', 'rgb(245, 223, 183)');
+          await expect(today.locator('svg')).toHaveCSS('stroke-width', '2.75px');
+          await expect(discoveries.locator('svg')).toHaveCSS('stroke-width', '2px');
+        } else {
+          await expect(today).toBeFocused();
+          await expect(today).toHaveCSS('outline-style', 'solid');
+        }
         await moments.click();
         await expect(page.getByTestId('moments-timeline')).toBeVisible();
         await expect(current).toHaveCount(1);

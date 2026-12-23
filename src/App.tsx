@@ -138,13 +138,13 @@ export default function App({
     if (openFirstMeal) consumeFirstMeal?.();
   }, [openFirstMeal, consumeFirstMeal]);
   const [visualCheckIn, setVisualCheckIn] = React.useState<(VisualCheckInSession & { energyOnlyAt?: Date }) | null>(null);
-  const pendingNavigationFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | "timeline-heading" | null>(null);
+  const pendingNavigationFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | "timeline-heading" | "rhythm-main" | null>(null);
   React.useLayoutEffect(() => {
     const target = pendingNavigationFocus.current;
     if (!target) return;
     pendingNavigationFocus.current = null;
-    const heading = document.querySelector<HTMLElement>(`[data-testid="${target}"]`);
-    if (target === "timeline-heading" && heading) {
+    const heading = target === "rhythm-main" ? document.getElementById(target) : document.querySelector<HTMLElement>(`[data-testid="${target}"]`);
+    if ((target === "timeline-heading" || target === "rhythm-main") && heading) {
       heading.focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: "instant" });
     } else {
@@ -585,6 +585,14 @@ export default function App({
     }
     setActiveTab(tab === "type_analysis" || tab === "timeline" || tab === "coach" ? tab : "today");
   };
+  const goFromGuestNavigation = (tab: ActiveTab) => {
+    // Re-selecting the active tab preserves an open day review. The in-page
+    // Back action still returns to the selected-date picker or Today shortcut.
+    if (!mealFirst || tab === activeTab || !["today", "timeline", "type_analysis"].includes(tab)) return;
+    go(tab);
+    if (tab === "today") pendingNavigationFocus.current = "rhythm-main";
+    if (tab === "timeline") pendingNavigationFocus.current = "timeline-heading";
+  };
   const askCoachFromDiscovery = (observation: string) => {
     invalidateVoiceSubmission();
     const draft = buildDiscoveryCoachDraft(observation, language);
@@ -718,6 +726,7 @@ export default function App({
           activeTab={activeTab}
           setActiveTab={go}
           onOpenAddModal={openCapture}
+          onGuestNavigate={goFromGuestNavigation}
           selectionOnly={mealFirst}
         />
         <div className="rhythm-workspace-content min-w-0">
@@ -754,6 +763,7 @@ export default function App({
         setActiveTab={go}
         onCapture={openCapture}
         favoriteCount={0}
+        onGuestNavigate={goFromGuestNavigation}
         selectionOnly={mealFirst}
       />
       <CaptureChoiceModal

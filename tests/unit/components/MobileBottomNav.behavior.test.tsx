@@ -48,7 +48,8 @@ describe('mobile dock route and visual selection contract', () => {
 
   it.each([
     { selectionOnly: false, activeTab: 'coach', testId: 'mobile-bottom-coach-nav', label: 'المرشد', count: 6 },
-    { selectionOnly: true, activeTab: 'timeline', testId: 'mobile-moments-nav', label: 'لحظاتي', count: 4 },
+    { selectionOnly: true, activeTab: 'timeline', testId: 'mobile-moments-nav', label: 'اليوميات', count: 5 },
+    { selectionOnly: true, activeTab: 'type_analysis', testId: 'mobile-discoveries-nav', label: 'اكتشافاتك', count: 5 },
   ] as const)('renders a sole current destination and a decorative CSS-driven marker: $activeTab', ({
     selectionOnly, activeTab, testId, label, count,
   }) => {
@@ -66,6 +67,22 @@ describe('mobile dock route and visual selection contract', () => {
     expect(buttons.find(button => button.includes('data-testid="primary-capture-button"')))
       .not.toContain('group-aria-[current=page]');
     if (selectionOnly) expect(html).not.toContain('data-testid="mobile-bottom-coach-nav"');
+  });
+
+  it('routes guest discoveries, journal and Today through the guest callback without analytics', async () => {
+    const setActiveTab = vi.fn();
+    const onGuestNavigate = vi.fn();
+    const buttons = hostButtons(await MobileBottomNav({
+      activeTab: 'today', setActiveTab, onGuestNavigate, onCapture: vi.fn(), favoriteCount: 0, selectionOnly: true,
+    }));
+    for (const id of ['mobile-discoveries-nav', 'mobile-moments-nav', 'mobile-today-nav']) {
+      const handler = buttons.find(button => button.props['data-testid'] === id)?.props.onClick;
+      expect(handler).toBeTypeOf('function');
+      handler?.();
+    }
+    expect(onGuestNavigate.mock.calls).toEqual([['type_analysis'], ['timeline'], ['today']]);
+    expect(setActiveTab).not.toHaveBeenCalled();
+    expect(trackUx).not.toHaveBeenCalled();
   });
 
   it.each([false, true])('keeps navigation and capture callbacks in selectionOnly=%s', async selectionOnly => {
