@@ -11,5 +11,10 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-INSIGHTS-DAYS-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "unit": 1754,
+    "browser": 94
   }
 }
