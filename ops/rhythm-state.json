@@ -11,5 +11,10 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-JOURNAL-DAY-FOCUS-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "unit": 1759,
+    "browser": 108
   }
 }
