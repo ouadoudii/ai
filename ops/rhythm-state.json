@@ -1,15 +1,21 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 579,
   "head": "836427da49c1fa89407e64b4df85c8e7da4eb2ba",
   "base": "156407424d6c6f390f2257cffa941b7d13c69c96",
   "tree": "c950c79018d72f6d2789a9e207be65f3d3bf01a5",
   "branch": "feat/549-guest-journey-select",
-  "owner": "7c7bf761-ca02-4ee9-b552-0999b72783e3",
+  "owner": "5df0c203-196c-4c36-9dab-a5586a1a7337",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-JOURNEY-SELECT-01"
-  }
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "unit": 1812,
+    "browser": 114
+  },
+  "ci": 51434903974
 }
