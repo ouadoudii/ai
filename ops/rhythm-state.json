@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-INSIGHTS-DAYS-01"
+  },
+  "qa": {
+    "verdict": "HOLD",
+    "reason": "INVALID_MEAL_EVIDENCE",
+    "unit": 1752,
+    "browser": 56
   }
 }
