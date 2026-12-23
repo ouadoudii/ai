@@ -56,3 +56,14 @@ describe('direct review of today’s saved meal day',()=>{
   }
  });
 });
+
+describe('guest insights direct day intent',()=>{
+ it('opens the actual guest report only for the separate guest intent, without changing regular journal',()=>{
+  const rows=[meal('old',previous),meal('today',today())];
+  const render=(date:string, selectionOnly:boolean)=>renderToStaticMarkup(<FoodCalendarView moments={rows} onSelectMoment={noop} onOpenAddModal={noop} initialGuestReviewDate={date} selectionOnly={selectionOnly}/>);
+  expect(render(previous,true)).toContain('guest-review-meal-old');
+  expect(render(previous,true)).not.toContain('guest-review-meal-today');
+  expect(render('2020-01-02',true)).toContain('timeline-moment-today');
+  expect(render(previous,false)).toContain('timeline-moment-today');
+ });
+});

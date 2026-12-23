@@ -123,6 +123,7 @@ export default function App({
 
   const [activeTab, setActiveTab] = React.useState<ActiveTab>("today");
   const [initialJournalReviewDate, setInitialJournalReviewDate] = React.useState<string | null>(null);
+  const [initialGuestReviewDate, setInitialGuestReviewDate] = React.useState<string | null>(null);
   const [coachDraft, setCoachDraft] = React.useState("");
   const [isCaptureOpen, setIsCaptureOpen] = React.useState(false);
   const [isVoiceCaptureOpen, setIsVoiceCaptureOpen] = React.useState(false);
@@ -574,6 +575,7 @@ export default function App({
   const go = (tab: ActiveTab, reviewDate: string | null = null) => {
     setInitialJournalReviewDate(!mealFirst && tab === "timeline" ? reviewDate : null);
     invalidateVoiceSubmission();
+    setInitialGuestReviewDate(mealFirst && tab === "timeline" ? reviewDate : null);
     setCoachDraft("");
     if (mealFirst) {
       if (tab === "type_analysis" && activeTab !== "type_analysis") pendingNavigationFocus.current = "guest-sleep-energy-heading";
@@ -594,7 +596,8 @@ export default function App({
 
   const content =
     activeTab === "type_analysis" && mealFirst ? (
-      <VisualSleepEnergyDiscoveries checkIns={checkIns} onBack={() => go("today")}
+      <VisualSleepEnergyDiscoveries moments={moments} checkIns={checkIns} onBack={() => go("today")}
+        onReviewDay={(date) => go("timeline", date)}
         onEnergy={() => {
           const now = new Date();
           if (getGuestSleepEnergy(checkIns, now).energyAction === "available")
@@ -619,6 +622,7 @@ export default function App({
         onOpenAddModal={openCapture}
         selectionOnly={mealFirst}
         initialReviewDate={initialJournalReviewDate}
+        initialGuestReviewDate={initialGuestReviewDate}
       />
     ) : activeTab === "coach" ? (
       <FoodCoachView
