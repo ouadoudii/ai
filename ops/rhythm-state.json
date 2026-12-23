@@ -11,5 +11,10 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-PHOTO-MATRIX-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "unit": 1771,
+    "browser": 89
   }
 }
