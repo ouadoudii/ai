@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "release",
-  "status": "MERGED_AWAITING_PRODUCTION",
+  "status": "VERIFIED",
   "pr": 568,
   "head": "eceb4f89c7bc9d5318e83aad8b7187f2d60a2b78",
   "base": "16ec9dcc69c9d7d5a97f56e37f8bc7319c1a2ee9",
@@ -18,5 +18,6 @@
     "backlog": "RHY-549-JOURNAL-DAY-JUMP-01"
   },
   "merge": "ac07e69b9415b60cbf9c2915d51055c9618174a5",
-  "deployment": "dpl_4DKT1NUi8cPv9nngfCVsuGnvW1u6"
+  "deployment": "dpl_4DKT1NUi8cPv9nngfCVsuGnvW1u6",
+  "smoke": 51293133976
 }
