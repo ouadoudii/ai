@@ -1,15 +1,31 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 580,
   "head": "0bd19dcf11977175abc10663d1aa8dfd27d3e02c",
   "base": "498cae866e9e4fa40b3111b7b268b558a12d9f72",
   "tree": "01f26658c9baa58be88547f214d10065e2e371b4",
   "branch": "feat/549-guest-today-report",
-  "owner": "8d21bd22-d33e-4154-9afb-1c96a0d3031e",
+  "owner": "5ac26f5f-9ada-4755-a8d2-5d29d1c48f0c",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-TODAY-REPORT-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-580-20261223T2212Z",
+    "unit": 1815,
+    "browser": 138
+  },
+  "ci": {
+    "run": 51449259465,
+    "conclusion": "success",
+    "jobs": [
+      158986280413,
+      158986279923,
+      158986918536,
+      159000705766
+    ]
   }
 }
