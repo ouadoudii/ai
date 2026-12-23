@@ -1,23 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 568,
-  "head": "eceb4f89c7bc9d5318e83aad8b7187f2d60a2b78",
-  "base": "16ec9dcc69c9d7d5a97f56e37f8bc7319c1a2ee9",
-  "tree": "272c63ecb671c02a8b396dab7d6c12e5c3df087f",
-  "ci": 51281761571,
-  "qa": {
-    "verdict": "APPROVE",
-    "unit": 1747,
-    "browser": 96
-  },
-  "owner": "f33e6a9c-8d65-4a9c-a12f-79375177eae4",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "ac07e69b9415b60cbf9c2915d51055c9618174a5",
+  "tree": null,
+  "branch": "feat/549-insights-observed-days",
+  "owner": "95907d0d-3d25-4a6b-bf93-e7a738d34840",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-JOURNAL-DAY-JUMP-01"
-  },
-  "merge": "ac07e69b9415b60cbf9c2915d51055c9618174a5",
-  "deployment": "dpl_4DKT1NUi8cPv9nngfCVsuGnvW1u6",
-  "smoke": 51293133976
+    "backlog": "RHY-549-INSIGHTS-DAYS-01"
+  }
 }
