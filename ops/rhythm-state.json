@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 576,
+  "head": "a0fb013b11e9d7fe7b57cf63090282db4e0820e1",
   "base": "1ba9d2210e29f9c3d27e6ec3b1843158c9b17250",
-  "tree": null,
+  "tree": "ef53197206b1daceb96299407d2f5d5af17cd194",
   "branch": "feat/549-guest-insights-overview",
   "owner": "9f2cd974-e093-480b-a778-58f3042d0c12",
   "source": {
