@@ -37,5 +37,10 @@
       ]
     }
   ],
-  "buildCommand": "npm run quality:deploy && npm run build"
+  "buildCommand": "npm run quality:deploy && npm run build",
+  "git": {
+    "deploymentEnabled": {
+      "ops/rhythm-state": false
+    }
+  }
 }
