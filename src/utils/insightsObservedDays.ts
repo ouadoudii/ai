@@ -1,54 +1,39 @@
-import type { DailyCheckIn, FoodMoment, VoiceExplicitField } from '../types';
-import { isSeedDemoCheckIn, isSeedDemoMoment } from './nutritionTypeEngine';
-import { getRecordedCheckInObservation, isObservationDateKey, isSleepDuration, isWakeFeeling } from './visualObservation';
+import type { FoodMoment } from '../types';
+import { isSeedDemoMoment } from './nutritionTypeEngine';
+import { getCatalogDish } from './visualMealCatalog';
+import { isObservationDateKey } from './visualObservation';
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
-const inRange = (value: unknown, min: number, max: number): boolean =>
-  typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
-const isClockTime = (value: unknown): boolean =>
-  typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
-const moods = ['energized', 'satisfied', 'light', 'indulgent', 'comfort', 'joyful'];
 
-// Keep this deliberately separate from the nutrition type confidence calculation.
-// An empty legacy or inferred check-in is not, by itself, an observed day.
-function hasRecordedCheckInFact(row: DailyCheckIn): boolean {
-  if (row.id.startsWith('visual-checkin:')) {
-    return Boolean(getRecordedCheckInObservation(row, 'sleep.durationHours')
-      || getRecordedCheckInObservation(row, 'sleep.wakeFeeling')
-      || getRecordedCheckInObservation(row, 'wellbeing.energyLevel'));
+// Storage accepts older rows without deeply validating mealSelection. Do not
+// treat an arbitrary truthy object, unknown catalog ID or generated photo title
+// as evidence. Explicit unlisted meals still count as recorded meals.
+function hasRecordedMeal(moment: FoodMoment): boolean {
+  const selection = moment.mealSelection;
+  if (selection === undefined) return isText(moment.title);
+  if (!selection || typeof selection !== 'object' || Array.isArray(selection)) return false;
+  if (selection.kind === 'catalog') return Boolean(getCatalogDish(selection));
+  if (selection.kind === 'unlisted') return true;
+  // The local photo editor always encodes a JPEG data URL before saving.
+  // Check the format and JPEG markers without decoding the full stored image.
+  if (selection.kind === 'own-photo') {
+    const image = moment.imageUrl;
+    if (typeof image !== 'string' || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(image)) return false;
+    const payload = image.slice('data:image/jpeg;base64,'.length);
+    return payload.length >= 8 && payload.length % 4 === 0
+      && atob(payload.slice(-8)).endsWith('\xFF\xD9');
   }
-  const voice = row.id.startsWith('voice-checkin-');
-  const explicit = (field: VoiceExplicitField) =>
-    !voice || (Array.isArray(row.voiceExplicitFields) && row.voiceExplicitFields.includes(field));
-
-  // Manual forms save touched answers only. Voice fields must also have explicit
-  // provenance; a generated summary/transcription alone does not count.
-  const sleep = row.sleep;
-  const wellbeing = row.wellbeing;
-  return (explicit('sleep.durationHours') && isSleepDuration(sleep?.durationHours))
-    || (explicit('sleep.wakeFeeling') && isWakeFeeling(sleep?.wakeFeeling))
-    || (explicit('sleep.quality') && inRange(sleep?.quality, 1, 5))
-    || (explicit('sleep.wakeCount') && inRange(sleep?.wakeCount, 0, 30))
-    || (explicit('sleep.awakeMinutes') && inRange(sleep?.awakeMinutes, 0, 1440))
-    || (explicit('wellbeing.energyLevel') && inRange(wellbeing?.energyLevel, 1, 5))
-    || (explicit('wellbeing.mood') && isText(wellbeing?.mood) && moods.includes(wellbeing.mood))
-    || (explicit('wellbeing.stressLevel') && inRange(wellbeing?.stressLevel, 1, 5))
-    || (explicit('wellbeing.waterGlasses') && inRange(wellbeing?.waterGlasses, 0, 30))
-    || (!voice && (isClockTime(sleep?.bedtime) || isClockTime(sleep?.wakeTime)
-      || isText(row.food?.mealTitle)));
+  return false;
 }
 
-/** Counts only distinct recorded calendar dates, never a date range or confidence score. */
-export function countInsightsObservedDays(moments: readonly FoodMoment[], checkIns: readonly DailyCheckIn[]): number {
+/** Counts distinct recorded meal dates, never a date span or check-in confidence.
+ * Check-in provenance is not sufficient to distinguish manual edits from
+ * voice-inferred fields; the UI explicitly labels this as meal days only. */
+export function countInsightsObservedDays(moments: readonly FoodMoment[]): number {
   const days = new Set<string>();
   for (const moment of moments) {
     if (isText(moment.id) && !isSeedDemoMoment(moment)
-      && (isText(moment.title) || moment.mealSelection)
-      && isObservationDateKey(moment.date)) days.add(moment.date);
-  }
-  for (const checkIn of checkIns) {
-    if (isText(checkIn.id) && !isSeedDemoCheckIn(checkIn)
-      && isObservationDateKey(checkIn.date) && hasRecordedCheckInFact(checkIn)) days.add(checkIn.date);
+      && hasRecordedMeal(moment) && isObservationDateKey(moment.date)) days.add(moment.date);
   }
   return days.size;
 }

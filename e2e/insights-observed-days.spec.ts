@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const copy = {
-  en: { discover: 'Discoveries', journal: 'Open journal', zero: 'No observation days yet',
-    count: (n: number) => `Based on ${n} observed ${n === 1 ? 'day' : 'days'}`, remove: 'Delete' },
-  ar: { discover: 'اكتشافاتك', journal: 'افتح اليوميات', zero: 'لا توجد أيام مسجّلة بعد',
-    count: (n: number) => `بناءً على أيام الملاحظة المسجّلة: ${n}`, remove: 'حذف' },
+  en: { discover: 'Discoveries', journal: 'Open journal', zero: 'No days with recorded meals yet',
+    count: (n: number) => `Days with recorded meals: ${n}`, remove: 'Delete' },
+  ar: { discover: 'اكتشافاتك', journal: 'افتح اليوميات', zero: 'لا توجد أيام سُجّلت فيها وجبات بعد',
+    count: (n: number) => `أيام سُجّلت فيها وجبات: ${n}`, remove: 'حذف' },
 };
 
 const meals = [
@@ -13,11 +13,22 @@ const meals = [
   { id: 'moment-1', title: 'Demo sample', label: 'Meal', category: 'lunch', date: '2026-09-22', time: '13:00', location: '', imageUrl: '', tags: [], createdAt: 3 },
 ];
 const checks = [
+  { id: 'observed-overlap', date: '2026-09-20', time: '13:00', timeOfDay: 'midday', wellbeing: { energyLevel: 3 }, createdAt: 3 },
   { id: 'observed-check', date: '2026-09-21', time: '13:00', timeOfDay: 'midday', wellbeing: { energyLevel: 4 }, createdAt: 1 },
   { id: 'observed-empty', date: '2026-09-23', time: '13:00', timeOfDay: 'midday', wellbeing: {}, createdAt: 2 },
 ];
 
-async function seed(page: Page, locale: 'ar' | 'en', empty = false) {
+const malformedAndValidMeals = [
+  { ...meals[0], id: 'valid-catalog', date: '2026-10-01', title: '', mealSelection: { kind: 'catalog', id: 'shakshuka' } },
+  { ...meals[0], id: 'valid-unlisted', date: '2026-10-02', title: '', mealSelection: { kind: 'unlisted' } },
+  { ...meals[0], id: 'valid-legacy', date: '2026-10-03', title: 'Harira' },
+  { ...meals[0], id: 'unknown-catalog', date: '2026-10-04', title: ' ', mealSelection: { kind: 'catalog', id: 'no-such-dish' } },
+  { ...meals[0], id: 'invalid-selection', date: '2026-10-05', title: ' ', mealSelection: {} },
+  { ...meals[0], id: 'missing-photo', date: '2026-10-06', title: 'Meal with my photo', mealSelection: { kind: 'own-photo' } },
+  { ...meals[0], id: 'empty-legacy', date: '2026-10-07', title: ' ' },
+];
+
+async function seed(page: Page, locale: 'ar' | 'en', empty = false, mixed = false, checkOnly = false) {
   await page.addInitScript(({ locale, meals, checks }) => {
     if (sessionStorage.getItem('observed-days-seeded')) return;
     sessionStorage.setItem('observed-days-seeded', 'true');
@@ -28,7 +39,7 @@ async function seed(page: Page, locale: 'ar' | 'en', empty = false) {
     localStorage.setItem('rhythm_guest_meal_first_v1', 'false');
     localStorage.setItem('nimmapp_moments_v1', JSON.stringify(meals));
     localStorage.setItem('nimmapp_checkins_v1', JSON.stringify(checks));
-  }, { locale, meals: empty ? [] : meals, checks: empty ? [] : checks });
+  }, { locale, meals: empty || checkOnly ? [] : mixed ? malformedAndValidMeals : meals, checks: empty || mixed ? [] : checks });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
 }
@@ -48,7 +59,7 @@ for (const locale of ['ar', 'en'] as const) {
     const discoveries = nav.getByRole('button', { name: copy[locale].discover, exact: true });
     const badge = page.getByTestId('insights-observed-days');
     await discoveries.click();
-    await expect(badge).toHaveText(copy[locale].count(2));
+    await expect(badge).toHaveText(copy[locale].count(1));
     for (const width of isMobile ? [320, 390] : [1440]) {
       await page.setViewportSize({ width, height: 900 });
       await badge.scrollIntoViewIfNeeded();
@@ -64,9 +75,9 @@ for (const locale of ['ar', 'en'] as const) {
     const otherLocale = locale === 'ar' ? 'en' : 'ar';
     await picker.getByRole('button', { name: otherLocale === 'ar' ? 'العربية' : 'English' }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', otherLocale === 'ar' ? 'rtl' : 'ltr');
-    await expect(badge).toHaveText(copy[otherLocale].count(2));
+    await expect(badge).toHaveText(copy[otherLocale].count(1));
     await picker.getByRole('button', { name: locale === 'ar' ? 'العربية' : 'English' }).click();
-    await expect(badge).toHaveText(copy[locale].count(2));
+    await expect(badge).toHaveText(copy[locale].count(1));
     expect(await stored(page)).toEqual(before);
 
     const today = nav.getByRole('button', { name: locale === 'ar' ? 'اليوم' : 'Today', exact: true });
@@ -75,7 +86,7 @@ for (const locale of ['ar', 'en'] as const) {
     await page.getByTestId('timeline-moment-observed-a').click();
     await page.getByTestId('moment-detail-repeat').click();
     await discoveries.click();
-    await expect(badge).toHaveText(copy[locale].count(3));
+    await expect(badge).toHaveText(copy[locale].count(2));
 
     await today.click();
     await page.getByRole('button', { name: copy[locale].journal, exact: true }).click();
@@ -85,7 +96,7 @@ for (const locale of ['ar', 'en'] as const) {
       await page.getByRole('button', { name: copy[locale].remove, exact: true }).click();
     }
     await discoveries.click();
-    await expect(badge).toHaveText(copy[locale].count(2));
+    await expect(badge).toHaveText(copy[locale].count(1));
     expect((await stored(page))[1]).toBe(before[1]);
   });
 
@@ -95,3 +106,20 @@ for (const locale of ['ar', 'en'] as const) {
     await expect(page.getByTestId('insights-observed-days')).toHaveText(copy[locale].zero);
   });
 }
+
+test('persisted malformed meal choices cannot invent observation days', async ({ page, isMobile }) => {
+  await seed(page, 'en', false, true);
+  const before = await stored(page);
+  await navFor(page, isMobile).getByRole('button', { name: copy.en.discover, exact: true }).click();
+  await expect(page.getByTestId('insights-observed-days')).toHaveText(copy.en.count(3));
+  expect(await stored(page)).toEqual(before);
+});
+
+test('check-in-only days do not count as recorded meal days', async ({ page, isMobile }) => {
+  await seed(page, 'en', false, false, true);
+  const before = await stored(page);
+  expect(JSON.parse(before[1] || '[]').length).toBeGreaterThan(0);
+  await navFor(page, isMobile).getByRole('button', { name: copy.en.discover, exact: true }).click();
+  await expect(page.getByTestId('insights-observed-days')).toHaveText(copy.en.zero);
+  expect(await stored(page)).toEqual(before);
+});

@@ -28,10 +28,10 @@ const varietyCopy: Record<AppLanguage, { title: string; body: (distinct: number,
   ar: { title: 'تنوع وجباتك مؤخراً', body: (d,t) => `سجّلت ${d} وجبات مختلفة ضمن آخر ${t} تدوينات لأطباق معروفة.`, note: 'ملاحظة من سجلك فقط، وليست تقييماً غذائياً.' },
 };
 const observedDaysCopy: Record<AppLanguage, (n: number) => string> = {
-  en: n => n === 0 ? 'No observation days yet' : `Based on ${n} observed ${n === 1 ? 'day' : 'days'}`,
-  de: n => n === 0 ? 'Noch keine Beobachtungstage' : `Basis: ${n} ${n === 1 ? 'beobachteter Tag' : 'beobachtete Tage'}`,
-  fr: n => n === 0 ? 'Aucun jour observé pour le moment' : `Sur la base de ${n} ${n === 1 ? 'jour observé' : 'jours observés'}`,
-  ar: n => n === 0 ? 'لا توجد أيام مسجّلة بعد' : `بناءً على أيام الملاحظة المسجّلة: ${n}`,
+  en: n => n === 0 ? 'No days with recorded meals yet' : `Days with recorded meals: ${n}`,
+  de: n => n === 0 ? 'Noch keine Tage mit erfassten Mahlzeiten' : `Tage mit erfassten Mahlzeiten: ${n}`,
+  fr: n => n === 0 ? 'Aucun jour avec des repas enregistrés pour le moment' : `Jours avec des repas enregistrés : ${n}`,
+  ar: n => n === 0 ? 'لا توجد أيام سُجّلت فيها وجبات بعد' : `أيام سُجّلت فيها وجبات: ${n}`,
 };
 const recurringCopy: Record<AppLanguage, { title: string; description: string; count: (n: number) => string }> = {
   de: { title: 'Deine wiederkehrenden Mahlzeiten', description: 'Was bei dir öfter auf dem Teller landet – aus deinen echten Momenten erkannt.', count: n => `${n}× erfasst` },
@@ -49,7 +49,7 @@ export const NutritionTypeAnalysisView: React.FC<Props> = ({ moments, checkIns, 
   const mealRhythmShift = React.useMemo(() => getMealRhythmShift(moments), [moments]);
   const localizedRhythmShift = mealRhythmShift ? localizeMealRhythmShift(mealRhythmShift, language) : null;
   const profile = React.useMemo(() => analyzeNutritionType(moments, checkIns), [moments, checkIns]);
-  const observedDays = React.useMemo(() => countInsightsObservedDays(moments, checkIns), [moments, checkIns]);
+  const observedDays = React.useMemo(() => countInsightsObservedDays(moments), [moments]);
   const real = profile.dataPointsCurrent;
   const orientation = buildEarlyOrientationCopy(language, profile.archetype, real, profile.dataPointsNeeded);
   const confidence = (value: ReturnType<typeof buildPatternInsights>[number]['confidence'], id: string) => {
