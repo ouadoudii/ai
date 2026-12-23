@@ -10,7 +10,7 @@ import { filterMoments,type MomentListFilter,type MomentDateRange,type MomentSea
 import { sortJournalMoments,type JournalSortOrder } from '../utils/journalSort';
 import { getMomentCategoryLabel } from '../utils/momentCardCopy';
 
-interface FoodCalendarViewProps{selectionOnly?:boolean;initialReviewDate?:string|null;moments:FoodMoment[];recordedMoments?:FoodMoment[];checkIns?:DailyCheckIn[];onSelectMoment:(moment:FoodMoment)=>void;onOpenAddModal:()=>void;}
+interface FoodCalendarViewProps{selectionOnly?:boolean;initialReviewDate?:string|null;initialGuestReviewDate?:string|null;moments:FoodMoment[];recordedMoments?:FoodMoment[];checkIns?:DailyCheckIn[];onSelectMoment:(moment:FoodMoment)=>void;onOpenAddModal:()=>void;}
 const localeByLanguage:Record<AppLanguage,string>={en:'en-US',de:'de-DE',fr:'fr-FR',ar:'ar'};
 const copy:Record<AppLanguage,{archive:string;title:string;description:string;add:string;today:string;yesterday:string;entry:string;entries:string;timeSuffix:string;all:string;favorites:string;emptyFavorites:string;emptyJournal:string;emptyRange:string;showAllDays:string;search:string;emptySearch:string;newest:string;oldest:string;sortLabel:string;rangeLabel:string;rangeAll:string;range7:string;range30:string;searchScopeLabel:string;scopeAll:string;scopeNotes:string;categories:Record<string,string>;moods:Record<string,string>}>= {
  en:{archive:'Chronological archive',title:'Journal & timeline',description:'Your food journey day by day, ordered by breakfast, lunch and dinner.',add:'Add entry',today:'Today',yesterday:'Yesterday',entry:'entry',entries:'entries',timeSuffix:'',all:'All',favorites:'Favorites',emptyFavorites:'No favorites yet.',emptyJournal:'Your journal is ready whenever you are. Add a meal when you feel like it.',emptyRange:'Your earlier entries are still here. There are no entries in this period, and that is okay.',showAllDays:'Show all days',search:'Search meals, places, notes or tags',emptySearch:'No matching meals found.',newest:'Newest first',oldest:'Oldest first',sortLabel:'Journal order',rangeLabel:'History range',rangeAll:'All time',range7:'Last 7 days',range30:'Last 30 days',searchScopeLabel:'Search in',scopeAll:'All fields',scopeNotes:'Notes only',categories:{breakfast:'Breakfast',lunch:'Lunch',dinner:'Dinner',snack:'Snack',coffee:'Coffee & cake',dessert:'Dessert',drinks:'Drinks & bar',travel:'Culinary travel'},moods:{energized:'Energized',satisfied:'Satisfied',light:'Light',indulgent:'Indulgent',comfort:'Comfort food',joyful:'Joyful'}},
@@ -45,7 +45,7 @@ const unknownTimeByLanguage:Record<AppLanguage,string>={en:'Time unknown',de:'Ze
 export const shouldOfferFullJournal=(totalCount:number,visibleCount:number,dateRange:MomentDateRange,filter:MomentListFilter,query:string,category:MomentCategoryFilter):boolean=>
  totalCount>0&&visibleCount===0&&dateRange!=='all'&&filter==='all'&&!query.trim()&&category==='all';
 
-export const FoodCalendarView:React.FC<FoodCalendarViewProps>=({moments,recordedMoments=moments,checkIns=[],onSelectMoment,onOpenAddModal,selectionOnly,initialReviewDate=null})=>{
+export const FoodCalendarView:React.FC<FoodCalendarViewProps>=({moments,recordedMoments=moments,checkIns=[],onSelectMoment,onOpenAddModal,selectionOnly,initialReviewDate=null,initialGuestReviewDate=null})=>{
  const {language}=useLanguage();const c=copy[language];const [filter,setFilter]=React.useState<MomentListFilter>('all');const [query,setQuery]=React.useState('');const [sortOrder,setSortOrder]=React.useState<JournalSortOrder>('newest');const [dateRange,setDateRange]=React.useState<MomentDateRange>('all');const [searchScope,setSearchScope]=React.useState<MomentSearchScope>('all');const [category,setCategory]=React.useState<MomentCategoryFilter>('all');
  const favoriteCount=moments.filter(moment=>moment.isFavorite).length;
  const favoriteFilterLabel=language==='de'?'Gespeicherte Mahlzeiten anzeigen':language==='fr'?'Afficher les repas enregistrés':language==='ar'?'عرض الوجبات المحفوظة':'Show saved meals';
@@ -94,13 +94,13 @@ export const FoodCalendarView:React.FC<FoodCalendarViewProps>=({moments,recorded
   heading.focus({preventScroll:true});
   heading.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
  };
- const [guestDate,setGuestDate]=React.useState<string|null>(null);
+ const [guestDate,setGuestDate]=React.useState<string|null>(()=>selectionOnly?initialGuestReviewDate:null);
  const guestDays=selectionOnly?getGuestDayReviews(recordedMoments,checkIns):[];
  const guestDay=guestDays.find(day=>day.date===guestDate);
  const guestHeading=React.useRef<HTMLHeadingElement>(null);
  const guestTrigger=React.useRef<HTMLButtonElement>(null);
- const guestFocusPending=React.useRef(false);
- const lastGuestDate=React.useRef<string|null>(null);
+ const guestFocusPending=React.useRef(Boolean(selectionOnly&&initialGuestReviewDate));
+ const lastGuestDate=React.useRef<string|null>(selectionOnly?initialGuestReviewDate:null);
  const openedGuestMeal=React.useRef<string|null>(null);
  const guestReview=(date:string|null)=>{if(date)lastGuestDate.current=date;openedGuestMeal.current=null;guestFocusPending.current=true;setGuestDate(date);};
  if(guestDate!==null&&!guestDay){guestFocusPending.current=true;openedGuestMeal.current=null;setGuestDate(null);}
