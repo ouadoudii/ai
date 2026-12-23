@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 571,
   "head": "e6714db9370eb1d3365f34e928b810eabdcf68eb",
   "base": "507ba9be8737abe0d4a312925aa7a330a49ad9cb",
@@ -16,5 +16,6 @@
     "verdict": "APPROVE",
     "unit": 1766,
     "browser": 82
-  }
+  },
+  "ci": 51313074012
 }
