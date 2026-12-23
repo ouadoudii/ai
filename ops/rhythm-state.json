@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 574,
   "head": "46816f4d1314a2ab55997777c57b6bcf6fa2c0f3",
   "base": "e8bcded1bcef27b6a541e36d280d28f3048539ce",
   "tree": "5245a86b8269f8ea4c7ceea1de093ea8677b2f1e",
   "branch": "feat/549-guest-day-review",
-  "owner": "112cbea3-3e3f-4f00-8aa8-7c4d825d0753",
+  "owner": "7e6f5b24-e26c-4650-9753-ae97b7f41e8d",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-DAY-REVIEW-01"
@@ -16,5 +16,6 @@
     "verdict": "APPROVE",
     "unit": 1776,
     "browser": 188
-  }
+  },
+  "ci": 51346509218
 }
