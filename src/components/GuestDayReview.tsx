@@ -8,8 +8,8 @@ import { getMomentCategoryLabel } from '../utils/momentCardCopy';
 import { visualMealTitle } from '../utils/visualMealCatalog';
 
 const labels = {
-  en: { title: 'Day review', intro: 'Look back at what you recorded on one day.', date: 'Recorded day', open: 'Review day', back: 'Back to journal', meals: 'Recorded meals', facts: 'Recorded sleep & energy', unknownCategory: 'Category unknown', unknownTime: 'Time unknown', noMeals: 'No recorded meals for this day.', noFacts: 'No explicit sleep or energy entries for this day.', sleep: 'Sleep duration', hours: 'hours', wake: 'Feeling on waking', midday: 'Midday energy', evening: 'Evening energy', refreshed: 'Refreshed', normal: 'Normal', tired: 'Tired', exhausted: 'Exhausted' },
-  ar: { title: 'مراجعة اليوم', intro: 'راجع ما سجّلته في يوم واحد.', date: 'اليوم المسجّل', open: 'راجع اليوم', back: 'العودة إلى اليوميات', meals: 'الوجبات المسجّلة', facts: 'النوم والطاقة المسجّلان', unknownCategory: 'الفئة غير معروفة', unknownTime: 'الوقت غير معروف', noMeals: 'لا توجد وجبات مسجّلة لهذا اليوم.', noFacts: 'لا توجد تدوينات صريحة للنوم أو الطاقة لهذا اليوم.', sleep: 'مدة النوم', hours: 'ساعات', wake: 'الشعور عند الاستيقاظ', midday: 'طاقة منتصف اليوم', evening: 'طاقة المساء', refreshed: 'منتعش', normal: 'عادي', tired: 'متعب', exhausted: 'مرهق' },
+  en: { recent: 'Recent recorded days', title: 'Day review', intro: 'Look back at what you recorded on one day.', date: 'Recorded day', open: 'Review day', back: 'Back to journal', meals: 'Recorded meals', facts: 'Recorded sleep & energy', unknownCategory: 'Category unknown', unknownTime: 'Time unknown', noMeals: 'No recorded meals for this day.', noFacts: 'No explicit sleep or energy entries for this day.', sleep: 'Sleep duration', hours: 'hours', wake: 'Feeling on waking', midday: 'Midday energy', evening: 'Evening energy', refreshed: 'Refreshed', normal: 'Normal', tired: 'Tired', exhausted: 'Exhausted' },
+  ar: { recent: 'الأيام المسجّلة الأخيرة', title: 'مراجعة اليوم', intro: 'راجع ما سجّلته في يوم واحد.', date: 'اليوم المسجّل', open: 'راجع اليوم', back: 'العودة إلى اليوميات', meals: 'الوجبات المسجّلة', facts: 'النوم والطاقة المسجّلان', unknownCategory: 'الفئة غير معروفة', unknownTime: 'الوقت غير معروف', noMeals: 'لا توجد وجبات مسجّلة لهذا اليوم.', noFacts: 'لا توجد تدوينات صريحة للنوم أو الطاقة لهذا اليوم.', sleep: 'مدة النوم', hours: 'ساعات', wake: 'الشعور عند الاستيقاظ', midday: 'طاقة منتصف اليوم', evening: 'طاقة المساء', refreshed: 'منتعش', normal: 'عادي', tired: 'متعب', exhausted: 'مرهق' },
 } as const;
 const focusStyle = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E2433]';
 const formatDate = (date: string, language: 'ar' | 'en') => new Intl.DateTimeFormat(language === 'ar' ? 'ar' : 'en-US', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
@@ -21,6 +21,39 @@ function ReviewPhoto({ meal }: { meal: FoodMoment }) {
     <div className="absolute inset-0 grid place-items-center text-stone-500" data-testid={`guest-review-image-fallback-${meal.id}`}><ImageOff className="h-5 w-5" /></div>
     {src && failed !== src && <img src={src} alt="" onError={() => setFailed(src)} className="relative h-full w-full object-cover" />}
   </div>;
+}
+
+function recordedFacts(day: RecordedDay, locale: 'ar' | 'en'): string[][] {
+  const c = labels[locale];
+  const formatNumber = (number: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 20 }).format(number);
+  return [
+    day.duration === undefined ? null : [c.sleep, `${formatNumber(day.duration)} ${c.hours}`],
+    day.wake === undefined ? null : [c.wake, c[day.wake]],
+    day.midday === undefined ? null : [c.midday, `${formatNumber(day.midday)} / ${formatNumber(5)}`],
+    day.evening === undefined ? null : [c.evening, `${formatNumber(day.evening)} / ${formatNumber(5)}`],
+  ].filter((fact): fact is string[] => fact !== null);
+}
+
+export function GuestReviewCards({ days, onReview, cardRef }: { days: RecordedDay[]; onReview: (date: string) => void; cardRef: (date: string, button: HTMLButtonElement | null) => void }) {
+  const { language } = useLanguage();
+  const locale = language === 'ar' ? 'ar' : 'en';
+  const c = labels[locale];
+  if (!days.length) return null;
+  return <section data-testid="guest-history-cards" className="mx-auto w-full max-w-2xl rounded-3xl border border-[#E5DCCF] bg-[#FAF7F2] p-3 text-[#1E2433] sm:p-5">
+    <h3 className="mb-3 flex items-center gap-2 font-display text-lg font-bold"><CalendarDays aria-hidden="true" className="h-5 w-5 shrink-0 text-amber-800" />{c.recent}</h3>
+    <ul className="grid min-w-0 gap-2">
+      {days.slice(0, 5).map(day => <li key={day.date} className="min-w-0">
+        <button type="button" ref={button => { cardRef(day.date, button); }} data-testid={`guest-history-card-${day.date}`} onClick={() => onReview(day.date)} className={`flex min-h-11 w-full min-w-0 items-center gap-2 rounded-2xl border border-[#E5DCCF] bg-white p-3 text-start hover:bg-amber-50 sm:p-4 ${focusStyle}`}>
+          <span className="min-w-0 flex-1">
+            <span className="block break-words font-display font-bold text-amber-800">{formatDate(day.date, locale)}</span>
+            <span className="mt-1 block text-sm font-semibold">{c.meals}: <bdi>{new Intl.NumberFormat(locale).format(day.meals.length)}</bdi></span>
+            {recordedFacts(day, locale).map(([label, value]) => <span key={label} className="mt-1 block break-words text-xs text-stone-700">{label}: <bdi>{value}</bdi></span>)}
+          </span>
+          <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0 rtl:rotate-180" />
+        </button>
+      </li>)}
+    </ul>
+  </section>;
 }
 
 export function GuestReviewPicker({ days, initialChoice, onReview, triggerRef }: { days: RecordedDay[]; initialChoice: string|null; onReview: (date: string) => void; triggerRef: React.Ref<HTMLButtonElement> }) {
@@ -44,13 +77,7 @@ export function GuestDayReview({ day, onBack, headingRef, onSelectMeal }: { day:
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const c = labels[locale];
-  const formatNumber = (number: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 20 }).format(number);
-  const facts = [
-    day.duration === undefined ? null : [c.sleep, `${formatNumber(day.duration)} ${c.hours}`],
-    day.wake === undefined ? null : [c.wake, c[day.wake]],
-    day.midday === undefined ? null : [c.midday, `${formatNumber(day.midday)} / ${formatNumber(5)}`],
-    day.evening === undefined ? null : [c.evening, `${formatNumber(day.evening)} / ${formatNumber(5)}`],
-  ].filter((fact): fact is string[] => fact !== null);
+  const facts = recordedFacts(day, locale);
   return <section data-testid="guest-day-review" dir={locale === 'ar' ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-2xl space-y-4 rounded-3xl border border-[#E5DCCF] bg-[#FAF7F2] p-3 text-[#1E2433] sm:p-5">
     <header className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0"><p className="text-sm font-semibold text-amber-800">{c.title}</p><h2 ref={headingRef} tabIndex={-1} data-testid="guest-review-heading" className={`mt-1 break-words font-display text-xl font-bold ${focusStyle}`}>{formatDate(day.date, locale)}</h2></div>

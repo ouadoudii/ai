@@ -1,7 +1,8 @@
 import { displayMealLocation } from '../utils/mealLocation';
 import React from 'react';
 import { DailyCheckIn, FoodMoment } from '../types';
-import { GuestDayReview, GuestReviewPicker } from './GuestDayReview';
+import { GuestDayReview, GuestReviewCards, GuestReviewPicker } from './GuestDayReview';
+import { getLocalDateKey } from '../utils/dateKey';
 import { getGuestDayReviews } from '../utils/guestDayReview';
 import { MOODS } from '../data/momentsData';
 import { Calendar as CalendarIcon,Clock,MapPin,Plus,Bookmark,Search } from 'lucide-react';
@@ -95,19 +96,22 @@ export const FoodCalendarView:React.FC<FoodCalendarViewProps>=({moments,recorded
   heading.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
  };
  const [guestDate,setGuestDate]=React.useState<string|null>(()=>selectionOnly?initialGuestReviewDate:null);
- const guestDays=selectionOnly?getGuestDayReviews(recordedMoments,checkIns):[];
+ const guestNow=new Date();
+ const guestDays=selectionOnly?getGuestDayReviews(recordedMoments,checkIns,guestNow).filter(day=>day.date<=getLocalDateKey(guestNow)):[];
  const guestDay=guestDays.find(day=>day.date===guestDate);
  const guestHeading=React.useRef<HTMLHeadingElement>(null);
  const guestTrigger=React.useRef<HTMLButtonElement>(null);
+ const guestCards=React.useRef(new Map<string,HTMLButtonElement>());
+ const originatingGuestCard=React.useRef<string|null>(null);
  const guestFocusPending=React.useRef(Boolean(selectionOnly&&initialGuestReviewDate));
  const lastGuestDate=React.useRef<string|null>(selectionOnly?initialGuestReviewDate:null);
  const openedGuestMeal=React.useRef<string|null>(null);
- const guestReview=(date:string|null)=>{if(date)lastGuestDate.current=date;openedGuestMeal.current=null;guestFocusPending.current=true;setGuestDate(date);};
+ const guestReview=(date:string|null,fromCard=false)=>{if(date){if(!guestDays.some(day=>day.date===date))return;lastGuestDate.current=date;originatingGuestCard.current=fromCard?date:null;}openedGuestMeal.current=null;guestFocusPending.current=true;setGuestDate(date);};
  if(guestDate!==null&&!guestDay){guestFocusPending.current=true;openedGuestMeal.current=null;setGuestDate(null);}
  if(guestDay&&openedGuestMeal.current!==null&&!guestDay.meals.some(meal=>meal.id===openedGuestMeal.current)){openedGuestMeal.current=null;guestFocusPending.current=true;}
  React.useLayoutEffect(()=>{
   if(!guestFocusPending.current)return;
-  const target=guestDate?guestHeading.current:guestTrigger.current??journalHeading.current;
+  const target=guestDate?guestHeading.current:(originatingGuestCard.current?guestCards.current.get(originatingGuestCard.current):null)??guestTrigger.current??journalHeading.current;
   const focus=()=>{
    if(!target?.isConnected)return;
    guestFocusPending.current=false;
@@ -123,6 +127,7 @@ export const FoodCalendarView:React.FC<FoodCalendarViewProps>=({moments,recorded
  const resetSearch=()=>{setQuery('');setFilter('all');setSearchScope('all');setCategory('all');};
  return <div className="space-y-6 animate-in fade-in duration-200" dir={language==='ar'?'rtl':'ltr'}>
   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 sm:p-6 rounded-3xl border border-stone-200/80 shadow-xs"><div><span className="text-xs font-semibold text-amber-600 block mb-1">{c.archive}</span><h2 ref={journalHeading} data-testid="timeline-heading" tabIndex={-1} className="rounded-sm font-display font-bold text-xl sm:text-2xl text-stone-900 flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]"><CalendarIcon aria-hidden="true" className="w-5 h-5 text-amber-600"/><span>{c.title}</span></h2><p className="text-xs text-stone-500 mt-1">{c.description}</p></div><button onClick={onOpenAddModal} className="self-start sm:self-auto flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors"><Plus className="w-4 h-4"/><span>{c.add}</span></button></div>
+  {selectionOnly&&<GuestReviewCards days={guestDays} cardRef={(date,button)=>{if(button)guestCards.current.set(date,button);else guestCards.current.delete(date);}} onReview={date=>guestReview(date,true)}/>}
   {selectionOnly&&<GuestReviewPicker days={guestDays} initialChoice={lastGuestDate.current} triggerRef={guestTrigger} onReview={guestReview}/>}
   <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3"><div className="flex items-center gap-2" role="group" aria-label={c.sortLabel}><button type="button" data-testid="timeline-sort-newest" aria-pressed={sortOrder==='newest'} onClick={()=>setSortOrder('newest')} className="rounded-full px-3 py-2 text-xs font-bold border bg-white border-stone-200 text-stone-700">{c.newest}</button><button type="button" data-testid="timeline-sort-oldest" aria-pressed={sortOrder==='oldest'} onClick={()=>setSortOrder('oldest')} className="rounded-full px-3 py-2 text-xs font-bold border bg-white border-stone-200 text-stone-700">{c.oldest}</button></div><label className="flex items-center gap-2 text-xs font-semibold text-stone-600"><span>{c.rangeLabel}</span><select data-testid="timeline-date-range" value={dateRange} onChange={event=>setDateRange(event.target.value as MomentDateRange)} className="rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-xs text-stone-800 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100"><option value="all">{c.rangeAll}</option><option value="7d">{c.range7}</option><option value="30d">{c.range30}</option></select></label><div className="flex items-center gap-2" role="group" aria-label={c.favorites}><button type="button" data-testid="timeline-filter-all" aria-pressed={filter==='all'} onClick={()=>setFilter('all')} className={`rounded-full px-4 py-2 text-xs font-bold border ${filter==='all'?'bg-stone-900 text-white border-stone-900':'bg-white border-stone-200 text-stone-700'}`}>{c.all}</button><button type="button" data-testid="timeline-filter-favorites" aria-label={favoriteFilterLabel} aria-pressed={filter==='favorites'} onClick={()=>setFilter('favorites')} className={`rounded-full px-4 py-2 text-xs font-bold border flex items-center gap-1.5 ${filter==='favorites'?'bg-amber-500 text-white border-amber-500':'bg-white border-stone-200 text-stone-700'}`}><Bookmark className="w-3.5 h-3.5"/>{c.favorites} <span aria-hidden="true">({favoriteCount})</span></button></div>{!selectionOnly&&<><label className="flex items-center gap-2 text-xs font-semibold text-stone-600"><span>{c.searchScopeLabel}</span><select data-testid="timeline-search-scope" value={searchScope} onChange={event=>setSearchScope(event.target.value as MomentSearchScope)} className="rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-xs text-stone-800 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100"><option value="all">{c.scopeAll}</option><option value="notes">{c.scopeNotes}</option></select></label><label className="relative flex-1 sm:max-w-sm"><span className="sr-only">{c.search}</span><Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" aria-hidden="true"/><input data-testid="timeline-search" type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder={c.search} className="w-full rounded-xl border border-stone-200 bg-white py-2.5 ps-9 pe-3 text-sm text-stone-800 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100"/></label></>}</div>
   <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label={categoryFilterLabel} data-testid="timeline-category-filters"><button type="button" data-testid="timeline-category-all" aria-pressed={category==='all'} onClick={()=>setCategory('all')} className={`shrink-0 rounded-full px-3 py-2 text-xs font-semibold border ${category==='all'?'bg-amber-500 text-white border-amber-500':'bg-white border-stone-200 text-stone-700'}`}>{c.all}</button>{categoryOptions.map(option=><button key={option} type="button" data-testid={`timeline-category-${option}`} aria-pressed={category===option} onClick={()=>setCategory(option)} className={`shrink-0 rounded-full px-3 py-2 text-xs font-semibold border ${category===option?'bg-amber-500 text-white border-amber-500':'bg-white border-stone-200 text-stone-700'}`}>{c.categories[option]}</button>)}</div>
