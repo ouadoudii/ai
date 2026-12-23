@@ -135,11 +135,18 @@ export default function App({
     if (openFirstMeal) consumeFirstMeal?.();
   }, [openFirstMeal, consumeFirstMeal]);
   const [visualCheckIn, setVisualCheckIn] = React.useState<(VisualCheckInSession & { energyOnlyAt?: Date }) | null>(null);
-  const pendingGuestFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | null>(null);
+  const pendingNavigationFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | "timeline-heading" | null>(null);
   React.useLayoutEffect(() => {
-    if (!pendingGuestFocus.current) return;
-    document.querySelector<HTMLElement>(`[data-testid="${pendingGuestFocus.current}"]`)?.focus();
-    pendingGuestFocus.current = null;
+    const target = pendingNavigationFocus.current;
+    if (!target) return;
+    pendingNavigationFocus.current = null;
+    const heading = document.querySelector<HTMLElement>(`[data-testid="${target}"]`);
+    if (target === "timeline-heading" && heading) {
+      heading.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    } else {
+      heading?.focus();
+    }
   }, [activeTab]);
   const [isCheckInModalOpen, setIsCheckInModalOpen] = React.useState(false);
   const [requestedPhase, setRequestedPhase] =
@@ -566,8 +573,8 @@ export default function App({
     invalidateVoiceSubmission();
     setCoachDraft("");
     if (mealFirst) {
-      if (tab === "type_analysis" && activeTab !== "type_analysis") pendingGuestFocus.current = "guest-sleep-energy-heading";
-      if (tab === "today" && activeTab === "type_analysis") pendingGuestFocus.current = "today-visual-discoveries";
+      if (tab === "type_analysis" && activeTab !== "type_analysis") pendingNavigationFocus.current = "guest-sleep-energy-heading";
+      if (tab === "today" && activeTab === "type_analysis") pendingNavigationFocus.current = "today-visual-discoveries";
       setActiveTab(tab === "timeline" || tab === "type_analysis" ? tab : "today");
       return;
     }
@@ -640,7 +647,10 @@ export default function App({
         onOpenSnack={() => openFoodCapture("snack")}
         onNavigateToCoach={() => go("coach")}
         onNavigateToTypeAnalysis={() => go("type_analysis")}
-        onNavigateToTimeline={() => go("timeline")}
+        onNavigateToTimeline={() => {
+          pendingNavigationFocus.current = "timeline-heading";
+          go("timeline");
+        }}
         onSaveCheckIn={handleSaveCheckIn}
         onRepeatLatestMeal={handleRepeatMeal}
       />
