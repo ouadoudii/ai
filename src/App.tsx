@@ -29,6 +29,7 @@ import { VoiceFirstEntryOverlay } from "./components/VoiceFirstEntryOverlay";
 import { ProfileIntroModal } from "./components/ProfileIntroModal";
 import { classifyVoiceIntent, processVoiceCheckIn } from "./apiClient";
 import { getLocalDateKey } from "./utils/dateKey";
+import { countInsightsObservedDays } from "./utils/insightsObservedDays";
 import { getDishPhoto } from "./utils/dishPhoto";
 import { getCheckInMomentCopy } from "./utils/checkInMomentLocalization";
 import {
@@ -121,6 +122,7 @@ export default function App({
   );
 
   const [activeTab, setActiveTab] = React.useState<ActiveTab>("today");
+  const [initialJournalReviewDate, setInitialJournalReviewDate] = React.useState<string | null>(null);
   const [coachDraft, setCoachDraft] = React.useState("");
   const [isCaptureOpen, setIsCaptureOpen] = React.useState(false);
   const [isVoiceCaptureOpen, setIsVoiceCaptureOpen] = React.useState(false);
@@ -569,7 +571,8 @@ export default function App({
     invalidateVoiceSubmission();
     setMoments((prev) => [repeatMeal(moment), ...prev]);
   };
-  const go = (tab: ActiveTab) => {
+  const go = (tab: ActiveTab, reviewDate: string | null = null) => {
+    setInitialJournalReviewDate(!mealFirst && tab === "timeline" ? reviewDate : null);
     invalidateVoiceSubmission();
     setCoachDraft("");
     if (mealFirst) {
@@ -585,6 +588,7 @@ export default function App({
     const draft = buildDiscoveryCoachDraft(observation, language);
     if (!draft) return;
     setCoachDraft(draft);
+    setInitialJournalReviewDate(null);
     setActiveTab("coach");
   };
 
@@ -612,6 +616,7 @@ export default function App({
         onSelectMoment={setSelectedMomentDetail}
         onOpenAddModal={openCapture}
         selectionOnly={mealFirst}
+        initialReviewDate={initialJournalReviewDate}
       />
     ) : activeTab === "coach" ? (
       <FoodCoachView
@@ -632,6 +637,16 @@ export default function App({
     ) : (
       <TodayHomeView
         moments={localizedMoments}
+        recordedMoments={moments}
+        onReviewToday={(date) => {
+          // Recheck at click time; a stale Today action must not review yesterday.
+          if (date === getLocalDateKey() && countInsightsObservedDays(moments.filter(m => m.date === date)) > 0) {
+            go("timeline", date);
+          } else {
+            pendingNavigationFocus.current = "timeline-heading";
+            go("timeline");
+          }
+        }}
         checkIns={checkIns}
         onSelectMoment={setSelectedMomentDetail}
         onOpenAddModal={openCapture}
