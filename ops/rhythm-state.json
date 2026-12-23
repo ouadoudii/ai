@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 579,
+  "head": "836427da49c1fa89407e64b4df85c8e7da4eb2ba",
   "base": "156407424d6c6f390f2257cffa941b7d13c69c96",
-  "tree": null,
+  "tree": "c950c79018d72f6d2789a9e207be65f3d3bf01a5",
   "branch": "feat/549-guest-journey-select",
   "owner": "7c7bf761-ca02-4ee9-b552-0999b72783e3",
   "source": {
