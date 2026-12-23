@@ -1,15 +1,21 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 577,
   "head": "cb7db1ce2e6de97351662111ede7719ce954a3bc",
   "base": "649079cdb4418a463e81da83cd08f612f22ea06c",
   "tree": "4a1a937e07a62100f4cca1fb4025f5579ef1af90",
   "branch": "feat/549-guest-navigation",
-  "owner": "dafd1955-ddb7-4005-a745-9b2370a2c516",
+  "owner": "985e96a9-b5a3-447c-9391-42b7b0b9127b",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-NAV-01"
-  }
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "unit": 1798,
+    "browser": 168
+  },
+  "ci": 51401182717
 }
