@@ -1,1 +1,20 @@
-{"schema":1,"kind":"synthetic-cas-test","status":"IDLE","testStatus":"COMPLETED"}
+{
+  "schema": 1,
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
+  "pr": 568,
+  "head": "eceb4f89c7bc9d5318e83aad8b7187f2d60a2b78",
+  "base": "16ec9dcc69c9d7d5a97f56e37f8bc7319c1a2ee9",
+  "tree": "272c63ecb671c02a8b396dab7d6c12e5c3df087f",
+  "ci": 51281761571,
+  "qa": {
+    "verdict": "APPROVE",
+    "unit": 1747,
+    "browser": 96
+  },
+  "owner": "f33e6a9c-8d65-4a9c-a12f-79375177eae4",
+  "source": {
+    "issue": 549,
+    "backlog": "RHY-549-JOURNAL-DAY-JUMP-01"
+  }
+}
