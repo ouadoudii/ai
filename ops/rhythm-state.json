@@ -1,24 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 569,
-  "head": "c6b7da4be13f818bb226815dd6a6b50b157ce3cb",
-  "base": "ac07e69b9415b60cbf9c2915d51055c9618174a5",
-  "tree": "2ffa8a97562cc71c38203c28b832f7a7235c25b6",
-  "branch": "feat/549-insights-observed-days",
-  "owner": "95907d0d-3d25-4a6b-bf93-e7a738d34840",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "1d2bd192cbd05b0fe7d624f8151551412216a141",
+  "tree": null,
+  "branch": "feat/549-journal-day-focus",
+  "owner": "f78cdb01-0a74-471c-baa1-29b0a05716d2",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-INSIGHTS-DAYS-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "unit": 1754,
-    "browser": 94
-  },
-  "ci": 51297637801,
-  "merge": "1d2bd192cbd05b0fe7d624f8151551412216a141",
-  "deployment": "dpl_J84fpxDv7JyTTtVBtKdvWVFrvP3C",
-  "smoke": 51302870394
+    "backlog": "RHY-549-JOURNAL-DAY-FOCUS-01"
+  }
 }
