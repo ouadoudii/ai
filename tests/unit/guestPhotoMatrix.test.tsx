@@ -31,6 +31,13 @@ describe('guest photo matrix', () => {
     expect(markup).toContain('min-[360px]:grid-cols-3');
   });
 
+  it('never enables save from merely plausible imported photo bytes before browser decoding', () => {
+    const html = render('en', { ...moment, mealSelection: { kind: 'own-photo' }, imageUrl: 'data:image/jpeg;base64,AAAA' });
+    expect(saveButton(html)).toContain('disabled=""');
+    expect(html).toContain('role="status"');
+    expect(html).not.toContain('data-testid="visual-meal-photo-preview"');
+  });
+
   it('requires an explicit valid choice instead of treating corrupted catalog or missing photo as a meal', () => {
     for (const initialMoment of [null, { ...moment, mealSelection: { kind: 'catalog', id: 'unknown' } as const }, {
       ...moment, mealSelection: { kind: 'own-photo' } as const, imageUrl: '',

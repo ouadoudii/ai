@@ -41,7 +41,7 @@ const choiceStyle = 'min-h-11 min-w-11 rounded-xl border border-stone-300 bg-whi
 // Only explicit catalog IDs, an explicit unlisted choice or an existing local
 // encoded photo can be saved. A damaged legacy selection is not a dish choice.
 const isLocalPhoto = (value: unknown): value is string =>
-  typeof value === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]/.test(value);
+  typeof value === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
 const isMealChoice = (selection: MealSelection | undefined, photo: unknown) =>
   Boolean(getCatalogDish(selection)) || selection?.kind === 'unlisted' ||
   (selection?.kind === 'own-photo' && isLocalPhoto(photo));
@@ -55,13 +55,17 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
   const heading = React.useId();
   const filePicker = React.useRef<HTMLInputElement>(null);
   const photoRequest = React.useRef(0);
+  const hasImportedPhoto = initialMoment?.mealSelection?.kind === 'own-photo';
+  const importedPhoto = hasImportedPhoto && isLocalPhoto(initialMoment.imageUrl) ? initialMoment.imageUrl : '';
   const [selection, setSelection] = React.useState<MealSelection | undefined>(() =>
-    isMealChoice(initialMoment?.mealSelection, initialMoment?.imageUrl) ? initialMoment?.mealSelection : undefined);
+    !hasImportedPhoto && isMealChoice(initialMoment?.mealSelection, '') ? initialMoment?.mealSelection : undefined);
   const [category, setCategory] = React.useState<MomentCategory | undefined>(initialMoment?.category ?? initialCategory ?? undefined);
   const [fullness, setFullness] = React.useState<MealFullness | undefined>(initialMoment?.mealFullness);
-  const [photo, setPhoto] = React.useState(initialMoment?.mealSelection?.kind === 'own-photo' && isLocalPhoto(initialMoment.imageUrl) ? initialMoment.imageUrl : '');
-  const [readingPhoto, setReadingPhoto] = React.useState(false);
-  const [photoError, setPhotoError] = React.useState(false);
+  // Imported bytes are not a selection until the browser has actually decoded
+  // them. A syntactically plausible data URL may contain no photograph at all.
+  const [photo, setPhoto] = React.useState('');
+  const [readingPhoto, setReadingPhoto] = React.useState(Boolean(importedPhoto));
+  const [photoError, setPhotoError] = React.useState(Boolean(hasImportedPhoto && !importedPhoto));
   const [saveError, setSaveError] = React.useState<Exclude<SaveResult, true> | null>(null);
 
   React.useEffect(() => {
@@ -87,6 +91,31 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
       }
     };
   }, [initialMoment?.id]);
+
+  React.useEffect(() => {
+    if (!importedPhoto) return;
+    const request = ++photoRequest.current;
+    const image = new Image();
+    image.src = importedPhoto;
+    const verify = async () => {
+      try {
+        await image.decode();
+        if (!image.naturalWidth || !image.naturalHeight) throw new Error('Invalid imported photo');
+        if (request !== photoRequest.current) return;
+        // Preserve the original valid bytes; no re-encoding or persistence here.
+        setPhoto(importedPhoto);
+        setSelection({ kind: 'own-photo' });
+      } catch {
+        if (request === photoRequest.current) setPhotoError(true);
+      } finally {
+        if (request === photoRequest.current) setReadingPhoto(false);
+      }
+    };
+    void verify();
+    return () => {
+      if (request === photoRequest.current) photoRequest.current += 1;
+    };
+  }, [importedPhoto]);
 
   const choose = (next: MealSelection | undefined) => {
     photoRequest.current += 1;
