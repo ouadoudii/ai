@@ -3,20 +3,13 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 575,
-  "head": "d6af55811656494ca4acbfc4e67579625a76e0f8",
+  "head": "095f936f8844be26078a37d7242456ae7b7b82fd",
   "base": "f3db1d380bf8af3894aa61a7ec8be43b300904bc",
-  "tree": "b63465e5471d827cfb0e65783a30b31a3335db14",
+  "tree": "706a180773cc05c2395e73411e9ee14cf54524f2",
   "branch": "feat/549-guest-day-journey",
   "owner": "a016bd3d-e09a-42c5-9fe8-95e63bb33d53",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-DAY-JOURNEY-01"
-  },
-  "qa": {
-    "verdict": "HOLD",
-    "reason": "NARROW_EN_LABEL_WORD_BREAK_AND_JOURNAL_FOCUS_REGRESSION",
-    "unit": 1786,
-    "browserPassed": 200,
-    "browserFailed": 2
   }
 }
