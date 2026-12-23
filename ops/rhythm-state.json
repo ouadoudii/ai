@@ -3,19 +3,13 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 569,
-  "head": "2716b9b7241aed3719a21aef85245ccc2a2835ef",
+  "head": "c6b7da4be13f818bb226815dd6a6b50b157ce3cb",
   "base": "ac07e69b9415b60cbf9c2915d51055c9618174a5",
-  "tree": "184d2462b522ddb96d79dbb47f49bceffb6fe556",
+  "tree": "2ffa8a97562cc71c38203c28b832f7a7235c25b6",
   "branch": "feat/549-insights-observed-days",
   "owner": "95907d0d-3d25-4a6b-bf93-e7a738d34840",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-INSIGHTS-DAYS-01"
-  },
-  "qa": {
-    "verdict": "HOLD",
-    "reason": "INVALID_PHOTO_EVIDENCE",
-    "unit": 1753,
-    "browser": 78
   }
 }
