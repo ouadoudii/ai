@@ -8,8 +8,8 @@ vi.mock('../../../src/i18n', () => ({ useLanguage: () => ({ language: 'en' }) })
 vi.mock('../../../src/utils/useLocalNow', () => ({ useLocalNow: () => new Date(2026, 10, 20, 13) }));
 
 const noop = () => {};
-const renderToday = (moments: FoodMoment[] = [], checkIns: DailyCheckIn[] = []) =>
-  renderToStaticMarkup(<VisualMealToday moments={moments} checkIns={checkIns} onCapture={noop}
+const renderToday = (moments: FoodMoment[] = [], checkIns: DailyCheckIn[] = [], recordedMoments = moments) =>
+  renderToStaticMarkup(<VisualMealToday moments={moments} recordedMoments={recordedMoments} checkIns={checkIns} onCapture={noop}
     onCheckIn={noop} onDiscoveries={noop} onJournal={noop} onSelectMoment={noop} onRepeatMeal={noop} />);
 
 const meal = (id: string, date: string) => ({
@@ -39,4 +39,27 @@ describe('picture-first Today', () => {
     expect(page).toContain('2 of the last 7 days');
     expect(page).not.toContain('moment-12');
   });
+  it('presents three explicit choices but only valid raw recorded-category evidence', () => {
+    const date = '2026-11-20';
+    const records: FoodMoment[] = [
+      { ...meal('moment-12', date), category: 'breakfast' },
+      { ...meal('yesterday', '2026-11-19'), category: 'breakfast' },
+      { ...meal('blank', date), title: '  ', category: 'breakfast' },
+      { ...meal('bad-catalog', date), category: 'breakfast', mealSelection: { kind: 'catalog', id: 'unknown' as never } },
+      { ...meal('meal-no-category', date), category: 'meal' },
+      { ...meal('lunch-real', date), category: 'lunch' },
+      { ...meal('future', '2026-11-21'), category: 'dinner' },
+      { ...meal('invalid-date', '2026-11-40'), category: 'dinner' },
+      { ...meal('blank-snack', date), title: '', category: 'snack' },
+    ];
+    const formatted = records.map(row => ({ ...row, title: row.title || 'Display fallback' }));
+    const page = renderToday(formatted, [], records);
+    expect(page).toContain('data-testid="guest-meal-breakfast" data-recorded="false"');
+    expect(page).toContain('data-testid="guest-meal-lunch" data-recorded="true"');
+    expect(page).toContain('data-testid="guest-meal-dinner" data-recorded="false"');
+    expect(page).not.toContain('guest-meal-snack');
+    const withSnack = renderToday([...records, { ...meal('real-snack', date), category: 'snack' }]);
+    expect(withSnack).toContain('data-testid="guest-meal-snack" data-recorded="true"');
+  });
+
 });

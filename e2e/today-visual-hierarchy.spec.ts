@@ -8,7 +8,7 @@ const copies = {
 } as const;
 
 for (const locale of ['ar', 'en'] as const) {
-  test(`picture-first Today prioritizes actions and preserves local meals in ${locale}`, async ({ page, isMobile }) => {
+  test(`picture-first Today prioritizes actions and preserves local meals in ${locale}`, async ({ page }) => {
     const copy = copies[locale];
     await page.goto('/');
     await page.getByTestId('ui-language-choice').filter({ visible: true }).getByRole('button', { name: copy.lang, exact: true }).click();
@@ -23,6 +23,10 @@ for (const locale of ['ar', 'en'] as const) {
     const discoveries = insights.getByRole('button');
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
     await expect(meal).toBeFocused();
+    for (const category of ['breakfast', 'lunch', 'dinner']) {
+      await page.keyboard.press('Tab');
+      await expect(areas.getByTestId(`guest-meal-${category}`)).toBeFocused();
+    }
     await page.keyboard.press('Tab');
     await expect(check).toBeFocused();
     await page.keyboard.press('Tab');
@@ -30,9 +34,10 @@ for (const locale of ['ar', 'en'] as const) {
     const [m, c] = await Promise.all([meal.boundingBox(), check.boundingBox()]);
     expect(m).not.toBeNull();
     expect(c).not.toBeNull();
-    if (isMobile) expect(c!.y).toBeGreaterThan(m!.y + m!.height - 1);
-    else if (locale === 'ar') expect(c!.x).toBeLessThan(m!.x);
-    else expect(c!.x).toBeGreaterThan(m!.x);
+    expect(c!.y).toBeGreaterThan(m!.y + m!.height - 1);
+    const hub = await page.getByTestId('guest-day-hub').boundingBox();
+    expect(hub!.width).toBeLessThanOrEqual(512);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
 
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('guest-sleep-energy-heading')).toBeFocused();

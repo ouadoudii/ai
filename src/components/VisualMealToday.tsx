@@ -1,53 +1,81 @@
 import React from 'react';
-import { ArrowUpRight, BookOpen, ChartNoAxesCombined, MoonStar } from 'lucide-react';
+import { ArrowUpRight, BookOpen, ChartNoAxesCombined, Coffee, Moon, MoonStar, Sun, Utensils } from 'lucide-react';
 import { useLanguage } from '../i18n';
-import type { DailyCheckIn, FoodMoment } from '../types';
+import type { DailyCheckIn, FoodMoment, MomentCategory } from '../types';
 import { dishPhotos } from '../utils/visualMealCatalog';
 import { getGuestSleepEnergy } from '../utils/guestSleepEnergy';
 import { useLocalNow } from '../utils/useLocalNow';
 import { getLocalDateKey } from '../utils/dateKey';
+import { countInsightsObservedDays } from '../utils/insightsObservedDays';
+import { getMomentCategoryLabel } from '../utils/momentCardCopy';
 import { MealDayCoverageCard } from './MealDayCoverageCard';
 import { PinnedMealsShortcutCard } from './PinnedMealsShortcutCard';
 
 const text = {
-  ar: { dateLocale: 'ar-MA', heading: 'مساحة لوجباتك', intro: 'اختر صورة للطبق وسجّل وجبتك دون كتابة.', capture: 'سجّل وجبة بالصور', journal: 'يومياتي', recent: 'آخر وجباتك', empty: 'ابدأ بوجبة واحدة. ستجدها هنا بعد حفظها.', check: 'اطمئنان سريع', savedEnergy: 'تم تسجيل طاقتك لهذه الفترة. يمكنك مراجعتها.', insights: 'ملاحظات مفيدة', learning: 'تظهر الملاحظات هنا مع تسجيلاتك الفعلية.', observed: 'توجد ملاحظات مبنية على تسجيلات نومك وطاقتك.', checkHint: 'النوم، الطاقة، أو شعورك بعد وجبة (اختياري)', discoveries: 'اكتشف ملاحظات عن النوم والطاقة' },
-  en: { dateLocale: 'en', heading: 'A place for your meals', intro: 'Choose a dish picture and log a meal without typing.', capture: 'Log a meal by picture', journal: 'My journal', recent: 'Recent meals', empty: 'Start with one meal. It will appear here after you save it.', check: 'Quick check-in', savedEnergy: 'Energy recorded for this part of the day. You can review it.', insights: 'Helpful insights', learning: 'Insights appear as you make real check-ins.', observed: 'Observations are based on your recorded sleep and energy.', checkHint: 'Sleep, energy, or how a meal felt (optional)', discoveries: 'See your sleep and energy observations' },
+  ar: { dateLocale: 'ar-MA', heading: 'مساحة لوجباتك', intro: 'اختر صورة للطبق وسجّل وجبتك دون كتابة.', capture: 'سجّل وجبة بالصور', journal: 'يومياتي', recent: 'آخر وجباتك', empty: 'ابدأ بوجبة واحدة. ستجدها هنا بعد حفظها.', check: 'اطمئنان سريع', savedEnergy: 'تم تسجيل طاقتك لهذه الفترة. يمكنك مراجعتها.', insights: 'ملاحظات مفيدة', learning: 'تظهر الملاحظات هنا مع تسجيلاتك الفعلية.', observed: 'توجد ملاحظات مبنية على تسجيلات نومك وطاقتك.', checkHint: 'النوم، الطاقة، أو شعورك بعد وجبة (اختياري)', discoveries: 'اكتشف ملاحظات عن النوم والطاقة', meals: 'وجبات اليوم', recorded: 'تم التسجيل', unrecorded: 'لا تسجيل بعد' },
+  en: { dateLocale: 'en', heading: 'A place for your meals', intro: 'Choose a dish picture and log a meal without typing.', capture: 'Log a meal by picture', journal: 'My journal', recent: 'Recent meals', empty: 'Start with one meal. It will appear here after you save it.', check: 'Quick check-in', savedEnergy: 'Energy recorded for this part of the day. You can review it.', insights: 'Helpful insights', learning: 'Insights appear as you make real check-ins.', observed: 'Observations are based on your recorded sleep and energy.', checkHint: 'Sleep, energy, or how a meal felt (optional)', discoveries: 'See your sleep and energy observations', meals: 'Today’s meals', recorded: 'Recorded', unrecorded: 'Not recorded' },
 };
 
 type Props = {
   moments: FoodMoment[];
+  recordedMoments?: FoodMoment[];
   checkIns: DailyCheckIn[];
   onRepeatMeal: (moment: FoodMoment) => void;
-  onCapture: () => void;
+  onCapture: (category?: MomentCategory) => void;
   onJournal: () => void;
   onCheckIn: () => void;
   onDiscoveries: () => void;
   onSelectMoment: (moment: FoodMoment) => void;
 };
 
-export const VisualMealToday: React.FC<Props> = ({ moments, checkIns, onRepeatMeal, onCapture, onJournal, onCheckIn, onDiscoveries, onSelectMoment }) => {
+export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, onRepeatMeal, onCapture, onJournal, onCheckIn, onDiscoveries, onSelectMoment }) => {
   const { language } = useLanguage();
-  const copy = text[language === 'ar' ? 'ar' : 'en'];
+  const locale = language === 'ar' ? 'ar' : 'en';
+  const copy = text[locale];
   const now = useLocalNow();
   const today = new Intl.DateTimeFormat(copy.dateLocale, { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+  const dateKey = getLocalDateKey(now);
+  const recorded = new Set(recordedMoments.filter(moment =>
+    moment.date === dateKey && countInsightsObservedDays([moment]) > 0
+  ).map(moment => moment.category));
+  const mealTiles = [
+    { category: 'breakfast', Icon: Coffee },
+    { category: 'lunch', Icon: Sun },
+    { category: 'dinner', Icon: Moon },
+    { category: 'snack', Icon: Utensils },
+  ] as const;
+  const shownTiles = mealTiles.filter(({ category }) => category !== 'snack' || recorded.has(category));
   const realMeals = moments.filter(moment => !/^moment-\d{1,2}$/.test(moment.id));
   const recent = [...realMeals].sort((a, b) => b.createdAt - a.createdAt).slice(0, 3);
   const evidence = getGuestSleepEnergy(checkIns.filter(row => !/^checkin-\d{1,2}$/.test(row.id)), now);
   const insightsHeading = React.useId();
   return (
-    <div className="mx-auto max-w-4xl px-4 pb-10 sm:px-8">
-      <div data-testid="today-primary-areas" className="grid min-w-0 gap-3 md:grid-cols-2 md:gap-4">
-        <section className="min-w-0 overflow-hidden md:row-span-2 rounded-[32px] bg-[#344F40] p-4 text-white shadow-xl sm:p-8">
-          <p className="text-sm font-semibold text-[#EBE9CD]">{today}</p>
-          <h1 className="mt-3 text-3xl font-black sm:text-5xl">{copy.heading}</h1>
-          <p className="my-4 text-sm leading-relaxed text-[#F9F8F2] sm:text-base">{copy.intro}</p>
-          <button type="button" onClick={onCapture} data-testid="today-visual-meal"
-            className="group w-full overflow-hidden rounded-2xl bg-[#FFFCF5] text-start font-bold text-[#273C31] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-            <div className="grid grid-cols-2 gap-1 bg-[#344F40]">
-              {dishPhotos.slice(0, 2).map(dish => <img key={dish.id} src={dish.imageUrl} alt="" width={384} height={384} className="aspect-[3/2] w-full object-cover sm:aspect-[7/4]" />)}
+    <div data-testid="guest-day-hub" className="mx-auto max-w-[32rem] px-3 pb-10 sm:px-4">
+      <div data-testid="today-primary-areas" className="grid min-w-0 gap-3">
+        <section className="min-w-0 rounded-[24px] border border-[#E5DAC6] bg-[#FFFCF7] p-4 text-[#1E2433] shadow-[0_8px_30px_rgba(51,40,27,.07)] sm:p-5">
+          <p className="text-xs font-bold text-[#87550F]">{today}</p>
+          <h1 className="mt-1 text-2xl font-black leading-tight sm:text-3xl">{copy.heading}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#5E5A52]">{copy.intro}</p>
+          <button type="button" onClick={() => onCapture()} data-testid="today-visual-meal"
+            className="mt-4 flex min-h-14 w-full items-center gap-3 rounded-2xl bg-[#1E2433] p-2 text-start text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">
+            <div className="flex shrink-0 overflow-hidden rounded-xl">
+              {dishPhotos.slice(0, 2).map(dish => <img key={dish.id} src={dish.imageUrl} alt="" width={384} height={384} className="h-12 w-10 object-cover sm:w-14" />)}
             </div>
-            <span className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:text-xl">{copy.capture}<ArrowUpRight aria-hidden="true" className="h-5 w-5 rtl:-scale-x-100" /></span>
+            <span className="min-w-0 flex-1">{copy.capture}</span><ArrowUpRight aria-hidden="true" className="h-5 w-5 shrink-0 rtl:-scale-x-100" />
           </button>
+          <h2 className="mt-5 mb-2 text-sm font-black">{copy.meals}</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {shownTiles.map(({ category, Icon }) => {
+              const logged = recorded.has(category);
+              return <button key={category} type="button" data-testid={`guest-meal-${category}`} data-recorded={String(logged)}
+                onClick={() => onCapture(category)}
+                className={`flex min-h-20 min-w-0 flex-col items-start gap-1 rounded-xl border px-1.5 py-2 text-start sm:px-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F] ${logged ? 'border-[#D8BA7D] bg-[#FAEFD8]' : 'border-[#E5DAC6] bg-white'}`}>
+                <Icon size={17} aria-hidden="true" className="shrink-0 text-[#87550F]" />
+                <span className="w-full break-words text-[11px] font-bold sm:text-xs">{getMomentCategoryLabel(category, locale)}</span>
+                <span className="w-full break-words text-[11px] leading-tight text-[#5E5A52]">{logged ? copy.recorded : copy.unrecorded}</span>
+              </button>;
+            })}
+          </div>
         </section>
         <button type="button" data-testid="today-visual-check-in" onClick={onCheckIn}
           data-energy-state={evidence.energyAction}
