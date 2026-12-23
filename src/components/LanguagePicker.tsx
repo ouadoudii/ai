@@ -10,6 +10,7 @@ interface Props {
   className?: string;
   iconClassName?: string;
   compact?: boolean;
+  trackAnalytics?: boolean;
 }
 
 const readArray = <T,>(key: string, legacyKey: string): T[] => {
@@ -27,6 +28,7 @@ export const PersonalDataExportButton: React.FC<Props> = ({
   className = "",
   iconClassName = "h-4 w-4",
   compact = false,
+  trackAnalytics = true,
 }) => {
   const { language } = useLanguage();
   const ar = language === 'ar';
@@ -40,7 +42,7 @@ export const PersonalDataExportButton: React.FC<Props> = ({
       "getyourcoach_checkins_v1",
     );
     downloadPersonalDataExport(moments, checkIns);
-    trackUx({
+    if (trackAnalytics) trackUx({
       eventName: "personal_data_exported",
       surface,
       language,
