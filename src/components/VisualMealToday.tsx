@@ -1,11 +1,12 @@
 import React from 'react';
-import { ArrowUpRight, BookOpen, ChartNoAxesCombined, Coffee, Moon, MoonStar, Sun, Utensils } from 'lucide-react';
+import { ArrowUpRight, BookOpen, CalendarDays, ChartNoAxesCombined, Coffee, Moon, MoonStar, Sun, Utensils } from 'lucide-react';
 import { useLanguage } from '../i18n';
 import type { DailyCheckIn, FoodMoment, MomentCategory } from '../types';
 import { dishPhotos } from '../utils/visualMealCatalog';
 import { getGuestSleepEnergy } from '../utils/guestSleepEnergy';
 import { useLocalNow } from '../utils/useLocalNow';
 import { getLocalDateKey } from '../utils/dateKey';
+import { getGuestTodayReview } from '../utils/guestDayReview';
 import { getGuestDayJourney, type JourneyCheckInTarget } from '../utils/guestDayJourney';
 import { getMomentCategoryLabel } from '../utils/momentCardCopy';
 import type { VisualCheckInSession } from '../utils/visualCheckIn';
@@ -14,8 +15,8 @@ import { MealDayCoverageCard } from './MealDayCoverageCard';
 import { PinnedMealsShortcutCard } from './PinnedMealsShortcutCard';
 
 const text = {
-  ar: { dateLocale: 'ar-MA', heading: 'مساحة لوجباتك', intro: 'اختر صورة للطبق وسجّل وجبتك دون كتابة.', capture: 'سجّل وجبة بالصور', journal: 'يومياتي', recent: 'آخر وجباتك', empty: 'ابدأ بوجبة واحدة. ستجدها هنا بعد حفظها.', check: 'اطمئنان سريع', savedEnergy: 'تم تسجيل طاقتك لهذه الفترة. يمكنك مراجعتها.', insights: 'ملاحظات مفيدة', learning: 'تظهر الملاحظات هنا مع تسجيلاتك الفعلية.', observed: 'توجد ملاحظات مبنية على تسجيلات نومك وطاقتك.', checkHint: 'النوم، الطاقة، أو شعورك بعد وجبة (اختياري)', discoveries: 'اكتشف ملاحظات عن النوم والطاقة', meals: 'وجبات اليوم', recorded: 'تم التسجيل', unrecorded: 'لا تسجيل بعد' },
-  en: { dateLocale: 'en', heading: 'A place for your meals', intro: 'Choose a dish picture and log a meal without typing.', capture: 'Log a meal by picture', journal: 'My journal', recent: 'Recent meals', empty: 'Start with one meal. It will appear here after you save it.', check: 'Quick check-in', savedEnergy: 'Energy recorded for this part of the day. You can review it.', insights: 'Helpful insights', learning: 'Insights appear as you make real check-ins.', observed: 'Observations are based on your recorded sleep and energy.', checkHint: 'Sleep, energy, or how a meal felt (optional)', discoveries: 'See your sleep and energy observations', meals: 'Today’s meals', recorded: 'Recorded', unrecorded: 'Not recorded' },
+  ar: { dateLocale: 'ar-MA', heading: 'مساحة لوجباتك', intro: 'اختر صورة للطبق وسجّل وجبتك دون كتابة.', capture: 'سجّل وجبة بالصور', journal: 'يومياتي', recent: 'آخر وجباتك', empty: 'ابدأ بوجبة واحدة. ستجدها هنا بعد حفظها.', check: 'اطمئنان سريع', savedEnergy: 'تم تسجيل طاقتك لهذه الفترة. يمكنك مراجعتها.', insights: 'ملاحظات مفيدة', learning: 'تظهر الملاحظات هنا مع تسجيلاتك الفعلية.', observed: 'توجد ملاحظات مبنية على تسجيلات نومك وطاقتك.', checkHint: 'النوم، الطاقة، أو شعورك بعد وجبة (اختياري)', discoveries: 'اكتشف ملاحظات عن النوم والطاقة', meals: 'وجبات اليوم', recorded: 'تم التسجيل', unrecorded: 'لا تسجيل بعد', review: 'راجع تسجيلات اليوم' },
+  en: { dateLocale: 'en', heading: 'A place for your meals', intro: 'Choose a dish picture and log a meal without typing.', capture: 'Log a meal by picture', journal: 'My journal', recent: 'Recent meals', empty: 'Start with one meal. It will appear here after you save it.', check: 'Quick check-in', savedEnergy: 'Energy recorded for this part of the day. You can review it.', insights: 'Helpful insights', learning: 'Insights appear as you make real check-ins.', observed: 'Observations are based on your recorded sleep and energy.', checkHint: 'Sleep, energy, or how a meal felt (optional)', discoveries: 'See your sleep and energy observations', meals: 'Today’s meals', recorded: 'Recorded', unrecorded: 'Not recorded', review: 'Review today’s entries' },
 };
 
 type Props = {
@@ -26,13 +27,14 @@ type Props = {
   onCapture: (category?: MomentCategory) => void;
   onJournal: () => void;
   onJourneyJournal?: () => void;
+  onReviewToday: (date: string) => boolean;
   onCheckIn: () => void;
   onJourneyCheckIn: (target: JourneyCheckInTarget, session: VisualCheckInSession) => void;
   onDiscoveries: () => void;
   onSelectMoment: (moment: FoodMoment) => void;
 };
 
-export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, onRepeatMeal, onCapture, onJournal, onJourneyJournal = onJournal, onCheckIn, onJourneyCheckIn, onDiscoveries, onSelectMoment }) => {
+export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, onRepeatMeal, onCapture, onJournal, onJourneyJournal = onJournal, onReviewToday, onCheckIn, onJourneyCheckIn, onDiscoveries, onSelectMoment }) => {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const copy = text[locale];
@@ -44,6 +46,7 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
   const today = new Intl.DateTimeFormat(copy.dateLocale, { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
   const journey = getGuestDayJourney(recordedMoments, checkIns, now);
   const recorded = journey.recordedCategories;
+  const todayReview = getGuestTodayReview(recordedMoments, checkIns, now);
   const mealTiles = [
     { category: 'breakfast', Icon: Coffee },
     { category: 'lunch', Icon: Sun },
@@ -60,7 +63,7 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
       <div data-testid="today-primary-areas" className="grid min-w-0 gap-3">
         <section className="min-w-0 rounded-[24px] border border-[#E5DAC6] bg-[#FFFCF7] p-4 text-[#1E2433] shadow-[0_8px_30px_rgba(51,40,27,.07)] sm:p-5">
           <p className="text-xs font-bold text-[#87550F]">{today}</p>
-          <h1 className="mt-1 text-2xl font-black leading-tight sm:text-3xl">{copy.heading}</h1>
+          <h1 data-testid="guest-today-heading" tabIndex={-1} className="mt-1 text-2xl font-black leading-tight sm:text-3xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">{copy.heading}</h1>
           <p className="mt-2 text-sm leading-relaxed text-[#5E5A52]">{copy.intro}</p>
           <button type="button" onClick={() => onCapture()} data-testid="today-visual-meal"
             className="mt-4 flex min-h-14 w-full items-center gap-3 rounded-2xl bg-[#1E2433] p-2 text-start text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">
@@ -82,6 +85,14 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
               </button>;
             })}
           </div>
+          {todayReview && <button type="button" data-testid="guest-today-review" onClick={() => {
+            // Validate again against the actual local clock and raw evidence;
+            // the minute tick may not have fired yet after midnight.
+            const fresh = getGuestTodayReview(recordedMoments, checkIns, new Date());
+            if (!fresh || fresh.date !== todayReview.date || !onReviewToday(todayReview.date)) refreshJourney();
+          }} className="mt-3 flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl border border-[#D8BA7D] bg-[#FAEFD8] px-3 py-2 text-start text-sm font-bold text-[#1E2433] hover:bg-[#F6E5C3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">
+            <CalendarDays aria-hidden="true" size={18} className="shrink-0 text-[#87550F]" /><span className="min-w-0 break-words">{copy.review}</span>
+          </button>}
         </section>
         <GuestDayJourney moments={recordedMoments} checkIns={checkIns} locale={locale} journey={journey} onRefresh={refreshJourney} onCapture={onCapture} onCheckIn={onCheckIn} onJourneyCheckIn={onJourneyCheckIn} onJournal={onJourneyJournal} />
         <button type="button" data-testid="today-visual-check-in" onClick={onCheckIn}

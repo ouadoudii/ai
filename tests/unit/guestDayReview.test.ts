@@ -67,3 +67,29 @@ describe('guest review raw evidence', () => {
     expect(guestReviewImage({ ...base, mealSelection: { kind: 'catalog', id: 'shakshuka' }, imageUrl: 'https://example.com/photo' })).toMatch(/^data:image\//);
   });
 });
+
+describe('today-only guest review intent', () => {
+  const localNow = new Date(2026, 0, 9, 14);
+  const today = '2026-01-09';
+  it('uses the exact local date and existing raw evidence without falling back to another day', async () => {
+    const { getGuestTodayReview } = await import('../../src/utils/guestDayReview');
+    const invalid = [meal('moment-1', today), meal('bad-choice', today, { mealSelection: { kind: 'catalog', id: 'missing' } as MealSelection }),
+      meal('blank', today, { title: '' }), meal('duplicated', today), meal('duplicated', date), meal('bad-date', '2026-02-30')];
+    const other = [meal('older'), meal('future', '2026-01-10')];
+    expect(getGuestTodayReview([...invalid, ...other], [], localNow)).toBeUndefined();
+    const recorded = meal('real', today);
+    expect(getGuestTodayReview([...invalid, ...other, recorded], [], localNow)).toMatchObject({ date: today, meals: [recorded] });
+    expect(getGuestTodayReview([...invalid, ...other, recorded], [], new Date(2026, 0, 10, 0))).toMatchObject({ date: '2026-01-10', meals: [other[1]] });
+  });
+  it('allows valid partial explicit observations alone but not legacy, future or ambiguous ones', async () => {
+    const { getGuestTodayReview } = await import('../../src/utils/guestDayReview');
+    const valid = check(today, 'morning', { sleep: { wakeFeeling: 'normal' }, visualObservedAt: { 'sleep.wakeFeeling': 10 } });
+    const invalid = [check(today, 'morning', { id: 'legacy', sleep: { durationHours: 9 } }),
+      check(today, 'evening', { wellbeing: { energyLevel: 4 }, visualObservedAt: { 'wellbeing.energyLevel': 10 } }),
+      check(today, 'midday', { time: '14:01', wellbeing: { energyLevel: 2 }, visualObservedAt: { 'wellbeing.energyLevel': 20 } }),
+      check(today, 'midday', { wellbeing: { energyLevel: 3 }, visualObservedAt: { 'wellbeing.energyLevel': localNow.valueOf() + 1 } })];
+    expect(getGuestTodayReview([], invalid, localNow)).toBeUndefined();
+    expect(getGuestTodayReview([], [...invalid, valid], localNow)).toMatchObject({ date: today, meals: [], wake: 'normal' });
+    expect(getGuestTodayReview([], [...invalid, valid, {...valid, sleep:{wakeFeeling:'tired'}}], localNow)).toBeUndefined();
+  });
+});
