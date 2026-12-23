@@ -24,8 +24,14 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   selectionOnly,
 }) => {
   const { language, t } = useLanguage();
+  const focusRing =
+    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315F4F]";
   const item =
-    "min-h-[58px] rounded-[18px] flex flex-col items-center justify-center gap-1 text-[9px] font-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315F4F]";
+    `min-h-[58px] min-w-0 rounded-[18px] flex flex-col items-center justify-center gap-1 text-center text-[9px] font-black text-[#71695F] ${focusRing}`;
+  const destination = `${item} group aria-[current=page]:text-[#365537]`;
+  const iconChip =
+    "flex h-7 w-9 max-w-full items-center justify-center rounded-full border border-transparent group-aria-[current=page]:border-[#D1A76B] group-aria-[current=page]:bg-[#F5DFB7]";
+  const icon = "h-5 w-5 group-aria-[current=page]:[stroke-width:2.75]";
   const nav = (tab: ActiveTab, route: string) => {
     if (!selectionOnly) trackUx({
       eventName: "nav_tapped",
@@ -50,15 +56,17 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       className="fixed bottom-0 left-0 right-0 z-40 px-3 pt-3 pb-[max(.65rem,env(safe-area-inset-bottom))] md:hidden bg-gradient-to-t from-[#F7F3EC] via-[#F7F3EC]/96 to-transparent"
       aria-label={t("mainNav")}
     >
-      <div className={`max-w-lg mx-auto grid ${selectionOnly ? "grid-cols-4" : "grid-cols-6"} items-end rounded-[28px] bg-[#FFFDF9] px-2 pt-2 pb-1.5 shadow-[0_10px_32px_rgba(48,38,28,.16)] border border-[#E8DED0]`}>
+      <div className={`max-w-lg mx-auto grid ${selectionOnly ? "grid-cols-4" : "grid-cols-6"} items-end rounded-[28px] bg-[#FBF5EC] px-2 pt-2 pb-1.5 shadow-[0_10px_32px_rgba(48,38,28,.16)] border border-[#E7D9C8]`}>
         {!selectionOnly &&
           <button
           type="button"
           onClick={() => nav("type_analysis", "discoveries")}
           aria-current={activeTab === "type_analysis" ? "page" : undefined}
-          className={`${item} ${activeTab === "type_analysis" ? "text-[#506B48]" : "text-[#858078]"}`}
+          className={destination}
         >
-          <Activity className="w-5 h-5" />
+          <span className={iconChip} aria-hidden="true">
+            <Activity className={icon} />
+          </span>
           <span>{copy.discoveries}</span>
         </button>}
 
@@ -66,16 +74,18 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           type="button"
           onClick={() => nav("timeline", "moments")}
           aria-current={activeTab === "timeline" ? "page" : undefined}
-          className={`${item} ${activeTab === "timeline" ? "text-[#506B48]" : "text-[#858078]"}`}
+          className={destination}
           data-testid="mobile-moments-nav"
         >
-          <BookOpen className="w-5 h-5" />
+          <span className={iconChip} aria-hidden="true">
+            <BookOpen className={icon} />
+          </span>
           <span>{copy.moments}</span>
         </button>
         <button
           type="button"
           onClick={add}
-          className="relative -mt-6 mx-auto w-[64px] h-[64px] rounded-full bg-[#526B48] text-white flex items-center justify-center shadow-[0_14px_30px_rgba(82,107,72,.34)] border-[5px] border-[#FFFDF9]"
+          className={`relative -mt-6 mx-auto w-full max-w-16 aspect-square min-h-11 rounded-full bg-[#526B48] text-white flex items-center justify-center shadow-[0_14px_30px_rgba(82,107,72,.34)] border-[5px] border-[#FBF5EC] ${focusRing}`}
           aria-label={t("add")}
           data-testid="primary-capture-button"
         >
@@ -85,9 +95,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           type="button"
           onClick={() => nav("today", "today")}
           aria-current={activeTab === "today" ? "page" : undefined}
-          className={`${item} ${activeTab === "today" ? "text-[#506B48]" : "text-[#858078]"}`}
+          className={destination}
         >
-          <CalendarDays className="w-5 h-5" />
+          <span className={iconChip} aria-hidden="true">
+            <CalendarDays className={icon} />
+          </span>
           <span>{t("today")}</span>
         </button>
         {!selectionOnly &&
@@ -95,17 +107,19 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           type="button"
           onClick={() => nav("coach", "coach")}
           aria-current={activeTab === "coach" ? "page" : undefined}
-          className={`${item} ${activeTab === "coach" ? "text-[#506B48]" : "text-[#858078]"}`}
+          className={destination}
           data-testid="mobile-bottom-coach-nav"
         >
-          <MessageSquare className="w-5 h-5" aria-hidden="true" />
+          <span className={iconChip} aria-hidden="true">
+            <MessageSquare className={icon} />
+          </span>
           <span>{t("navCoach")}</span>
         </button>}
 
         <PersonalDataExportButton
           surface="bottom_nav"
           compact
-          className={`${item} text-[#858078]`}
+          className={item}
           iconClassName="w-5 h-5"
         />
       </div>
