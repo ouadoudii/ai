@@ -11,7 +11,7 @@ afterEach(() => vi.useRealTimers());
 const noop = () => {};
 const renderToday = (moments: FoodMoment[] = [], checkIns: DailyCheckIn[] = [], recordedMoments = moments) =>
   renderToStaticMarkup(<VisualMealToday moments={moments} recordedMoments={recordedMoments} checkIns={checkIns} onCapture={noop}
-    onCheckIn={noop} onJourneyCheckIn={noop} onDiscoveries={noop} onJournal={noop} onSelectMoment={noop} onRepeatMeal={noop} />);
+    onReviewToday={()=>false} onCheckIn={noop} onJourneyCheckIn={noop} onDiscoveries={noop} onJournal={noop} onSelectMoment={noop} onRepeatMeal={noop} />);
 
 const meal = (id: string, date: string) => ({
   id, date, title: id, category: 'meal', label: '', time: '', location: '', imageUrl: '', tags: [], createdAt: 1,
@@ -73,6 +73,19 @@ describe('picture-first Today', () => {
     expect(page).toContain('Evening energy: Later · 18:00–23:59');
     expect(page).toContain('Lunch: Recorded · Add another');
     expect(page).toContain('Review recorded answers in your journal.');
+  });
+
+  it('only offers the today review with real raw evidence for this day', () => {
+    const date = '2026-11-20';
+    const invalid = [meal('moment-1', date), meal('earlier', '2026-11-19'), meal('later', '2026-11-21'),
+      meal('dup', date), meal('dup', '2026-11-19'), { ...meal('blank', date), title: '' }];
+    const localized = invalid.map(row => ({ ...row, title: row.title || 'Display-only title' }));
+    expect(renderToday(localized, [], invalid)).not.toContain('guest-today-review');
+    expect(renderToday([...invalid, meal('real', date)])).toContain('guest-today-review');
+    const observed: DailyCheckIn = { id: 'visual-checkin:' + date + ':morning', date, timeOfDay: 'morning', time: '',
+      createdAt: 1, wellbeing: {}, sleep: { wakeFeeling: 'normal' }, visualObservedAt: { 'sleep.wakeFeeling': 10 } };
+    expect(renderToday([], [observed])).toContain('Review today’s entries');
+    expect(renderToday([], [{...observed, id:'legacy'}])).not.toContain('guest-today-review');
   });
 
 });

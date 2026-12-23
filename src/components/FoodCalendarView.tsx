@@ -11,7 +11,7 @@ import { filterMoments,type MomentListFilter,type MomentDateRange,type MomentSea
 import { sortJournalMoments,type JournalSortOrder } from '../utils/journalSort';
 import { getMomentCategoryLabel } from '../utils/momentCardCopy';
 
-interface FoodCalendarViewProps{selectionOnly?:boolean;initialReviewDate?:string|null;initialGuestReviewDate?:string|null;moments:FoodMoment[];recordedMoments?:FoodMoment[];checkIns?:DailyCheckIn[];onSelectMoment:(moment:FoodMoment)=>void;onOpenAddModal:()=>void;}
+interface FoodCalendarViewProps{selectionOnly?:boolean;initialReviewDate?:string|null;initialGuestReviewDate?:string|null;onReturnToToday?:()=>void;moments:FoodMoment[];recordedMoments?:FoodMoment[];checkIns?:DailyCheckIn[];onSelectMoment:(moment:FoodMoment)=>void;onOpenAddModal:()=>void;}
 const localeByLanguage:Record<AppLanguage,string>={en:'en-US',de:'de-DE',fr:'fr-FR',ar:'ar'};
 const copy:Record<AppLanguage,{archive:string;title:string;description:string;add:string;today:string;yesterday:string;entry:string;entries:string;timeSuffix:string;all:string;favorites:string;emptyFavorites:string;emptyJournal:string;emptyRange:string;showAllDays:string;search:string;emptySearch:string;newest:string;oldest:string;sortLabel:string;rangeLabel:string;rangeAll:string;range7:string;range30:string;searchScopeLabel:string;scopeAll:string;scopeNotes:string;categories:Record<string,string>;moods:Record<string,string>}>= {
  en:{archive:'Chronological archive',title:'Journal & timeline',description:'Your food journey day by day, ordered by breakfast, lunch and dinner.',add:'Add entry',today:'Today',yesterday:'Yesterday',entry:'entry',entries:'entries',timeSuffix:'',all:'All',favorites:'Favorites',emptyFavorites:'No favorites yet.',emptyJournal:'Your journal is ready whenever you are. Add a meal when you feel like it.',emptyRange:'Your earlier entries are still here. There are no entries in this period, and that is okay.',showAllDays:'Show all days',search:'Search meals, places, notes or tags',emptySearch:'No matching meals found.',newest:'Newest first',oldest:'Oldest first',sortLabel:'Journal order',rangeLabel:'History range',rangeAll:'All time',range7:'Last 7 days',range30:'Last 30 days',searchScopeLabel:'Search in',scopeAll:'All fields',scopeNotes:'Notes only',categories:{breakfast:'Breakfast',lunch:'Lunch',dinner:'Dinner',snack:'Snack',coffee:'Coffee & cake',dessert:'Dessert',drinks:'Drinks & bar',travel:'Culinary travel'},moods:{energized:'Energized',satisfied:'Satisfied',light:'Light',indulgent:'Indulgent',comfort:'Comfort food',joyful:'Joyful'}},
@@ -46,7 +46,7 @@ const unknownTimeByLanguage:Record<AppLanguage,string>={en:'Time unknown',de:'Ze
 export const shouldOfferFullJournal=(totalCount:number,visibleCount:number,dateRange:MomentDateRange,filter:MomentListFilter,query:string,category:MomentCategoryFilter):boolean=>
  totalCount>0&&visibleCount===0&&dateRange!=='all'&&filter==='all'&&!query.trim()&&category==='all';
 
-export const FoodCalendarView:React.FC<FoodCalendarViewProps>=({moments,recordedMoments=moments,checkIns=[],onSelectMoment,onOpenAddModal,selectionOnly,initialReviewDate=null,initialGuestReviewDate=null})=>{
+export const FoodCalendarView:React.FC<FoodCalendarViewProps>=({moments,recordedMoments=moments,checkIns=[],onSelectMoment,onOpenAddModal,selectionOnly,initialReviewDate=null,initialGuestReviewDate=null,onReturnToToday})=>{
  const {language}=useLanguage();const c=copy[language];const [filter,setFilter]=React.useState<MomentListFilter>('all');const [query,setQuery]=React.useState('');const [sortOrder,setSortOrder]=React.useState<JournalSortOrder>('newest');const [dateRange,setDateRange]=React.useState<MomentDateRange>('all');const [searchScope,setSearchScope]=React.useState<MomentSearchScope>('all');const [category,setCategory]=React.useState<MomentCategoryFilter>('all');
  const favoriteCount=moments.filter(moment=>moment.isFavorite).length;
  const favoriteFilterLabel=language==='de'?'Gespeicherte Mahlzeiten anzeigen':language==='fr'?'Afficher les repas enregistrés':language==='ar'?'عرض الوجبات المحفوظة':'Show saved meals';
@@ -110,6 +110,10 @@ export const FoodCalendarView:React.FC<FoodCalendarViewProps>=({moments,recorded
  if(guestDate!==null&&!guestDay){guestFocusPending.current=true;openedGuestMeal.current=null;setGuestDate(null);}
  if(guestDay&&openedGuestMeal.current!==null&&!guestDay.meals.some(meal=>meal.id===openedGuestMeal.current)){openedGuestMeal.current=null;guestFocusPending.current=true;}
  React.useLayoutEffect(()=>{
+  // A direct Today review has its own transient return origin. If its last
+  // evidence disappears (e.g. deleting the only meal), return to Today
+  // instead of silently selecting a different recorded date.
+  if(selectionOnly&&onReturnToToday&&!guestDay){onReturnToToday();return;}
   if(!guestFocusPending.current)return;
   const target=guestDate?guestHeading.current:(originatingGuestCard.current?guestCards.current.get(originatingGuestCard.current):null)??guestTrigger.current??journalHeading.current;
   const focus=()=>{
@@ -123,7 +127,7 @@ export const FoodCalendarView:React.FC<FoodCalendarViewProps>=({moments,recorded
   if(target?.closest('[inert]')){const frame=requestAnimationFrame(focus);return()=>cancelAnimationFrame(frame);}
   focus();
  });
- if(guestDay)return <GuestDayReview day={guestDay} headingRef={guestHeading} onBack={()=>guestReview(null)} onSelectMeal={meal=>{const current=moments.find(row=>row.id===meal.id);if(current){openedGuestMeal.current=meal.id;onSelectMoment(current);}}} />;
+ if(guestDay)return <GuestDayReview day={guestDay} headingRef={guestHeading} backToToday={Boolean(onReturnToToday)} onBack={onReturnToToday??(()=>guestReview(null))} onSelectMeal={meal=>{const current=moments.find(row=>row.id===meal.id);if(current){openedGuestMeal.current=meal.id;onSelectMoment(current);}}} />;
  const resetSearch=()=>{setQuery('');setFilter('all');setSearchScope('all');setCategory('all');};
  return <div className="space-y-6 animate-in fade-in duration-200" dir={language==='ar'?'rtl':'ltr'}>
   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 sm:p-6 rounded-3xl border border-stone-200/80 shadow-xs"><div><span className="text-xs font-semibold text-amber-600 block mb-1">{c.archive}</span><h2 ref={journalHeading} data-testid="timeline-heading" tabIndex={-1} className="rounded-sm font-display font-bold text-xl sm:text-2xl text-stone-900 flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]"><CalendarIcon aria-hidden="true" className="w-5 h-5 text-amber-600"/><span>{c.title}</span></h2><p className="text-xs text-stone-500 mt-1">{c.description}</p></div><button onClick={onOpenAddModal} className="self-start sm:self-auto flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors"><Plus className="w-4 h-4"/><span>{c.add}</span></button></div>

@@ -28,8 +28,9 @@ describe("mobile moments navigation", () => {
     expect(compactAppSource).toContain(
       'onNavigateToTimeline={()=>go("timeline")}',
     );
+    expect(compactAppSource).toContain('setGuestReviewFromToday(mealFirst&&tab==="timeline"&&reviewDate!==null&&fromGuestToday);');
     expect(compactAppSource).toContain(
-      'constgo=(tab:ActiveTab,reviewDate:string|null=null)=>{setInitialJournalReviewDate(!mealFirst&&tab==="timeline"?reviewDate:null);invalidateVoiceSubmission();',
+      'constgo=(tab:ActiveTab,reviewDate:string|null=null,fromGuestToday=false)=>{setInitialJournalReviewDate(!mealFirst&&tab==="timeline"?reviewDate:null);invalidateVoiceSubmission();',
     );
     expect(compactAppSource).toContain(
       "<MobileBottomNavactiveTab={activeTab}setActiveTab={go}",

@@ -30,6 +30,7 @@ import { VoiceFirstEntryOverlay } from "./components/VoiceFirstEntryOverlay";
 import { ProfileIntroModal } from "./components/ProfileIntroModal";
 import { classifyVoiceIntent, processVoiceCheckIn } from "./apiClient";
 import { getLocalDateKey } from "./utils/dateKey";
+import { getGuestTodayReview } from "./utils/guestDayReview";
 import { countInsightsObservedDays } from "./utils/insightsObservedDays";
 import { getDishPhoto } from "./utils/dishPhoto";
 import { getCheckInMomentCopy } from "./utils/checkInMomentLocalization";
@@ -125,6 +126,7 @@ export default function App({
   const [activeTab, setActiveTab] = React.useState<ActiveTab>("today");
   const [initialJournalReviewDate, setInitialJournalReviewDate] = React.useState<string | null>(null);
   const [initialGuestReviewDate, setInitialGuestReviewDate] = React.useState<string | null>(null);
+  const [guestReviewFromToday, setGuestReviewFromToday] = React.useState(false);
   const [coachDraft, setCoachDraft] = React.useState("");
   const [isCaptureOpen, setIsCaptureOpen] = React.useState(false);
   const [isVoiceCaptureOpen, setIsVoiceCaptureOpen] = React.useState(false);
@@ -139,12 +141,28 @@ export default function App({
     if (openFirstMeal) consumeFirstMeal?.();
   }, [openFirstMeal, consumeFirstMeal]);
   const [visualCheckIn, setVisualCheckIn] = React.useState<(VisualCheckInSession & { energyOnlyAt?: Date; journeyTarget?: JourneyCheckInTarget }) | null>(null);
-  const pendingNavigationFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | "timeline-heading" | "rhythm-main" | null>(null);
+  const pendingNavigationFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | "timeline-heading" | "rhythm-main" | "guest-today-review" | null>(null);
   React.useLayoutEffect(() => {
     const target = pendingNavigationFocus.current;
     if (!target) return;
     pendingNavigationFocus.current = null;
     const heading = target === "rhythm-main" ? document.getElementById(target) : document.querySelector<HTMLElement>(`[data-testid="${target}"]`);
+    if (target === "guest-today-review") {
+      const destination = heading ?? document.querySelector<HTMLElement>('[data-testid="guest-today-heading"]');
+      const focus = () => {
+        if (!destination?.isConnected) return;
+        destination.focus({ preventScroll: true });
+        destination.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      };
+      // The detail modal may still be removing inert after the only meal was
+      // deleted; wait one frame rather than focusing an inaccessible control.
+      if (destination?.closest('[inert]')) {
+        const frame = requestAnimationFrame(focus);
+        return () => cancelAnimationFrame(frame);
+      }
+      focus();
+      return;
+    }
     if ((target === "timeline-heading" || target === "rhythm-main") && heading) {
       heading.focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -573,10 +591,11 @@ export default function App({
     invalidateVoiceSubmission();
     setMoments((prev) => [repeatMeal(moment), ...prev]);
   };
-  const go = (tab: ActiveTab, reviewDate: string | null = null) => {
+  const go = (tab: ActiveTab, reviewDate: string | null = null, fromGuestToday = false) => {
     setInitialJournalReviewDate(!mealFirst && tab === "timeline" ? reviewDate : null);
     invalidateVoiceSubmission();
     setInitialGuestReviewDate(mealFirst && tab === "timeline" ? reviewDate : null);
+    setGuestReviewFromToday(mealFirst && tab === "timeline" && reviewDate !== null && fromGuestToday);
     setCoachDraft("");
     if (mealFirst) {
       if (tab === "type_analysis" && activeTab !== "type_analysis") pendingNavigationFocus.current = "guest-sleep-energy-heading";
@@ -632,6 +651,10 @@ export default function App({
         selectionOnly={mealFirst}
         initialReviewDate={initialJournalReviewDate}
         initialGuestReviewDate={initialGuestReviewDate}
+        onReturnToToday={mealFirst && guestReviewFromToday ? () => {
+          pendingNavigationFocus.current = "guest-today-review";
+          go("today");
+        } : undefined}
       />
     ) : activeTab === "coach" ? (
       <FoodCoachView
@@ -653,6 +676,14 @@ export default function App({
         setIsVisualMealOpen(true);
       }}
         onJournal={() => go("timeline")} onJourneyJournal={() => { pendingNavigationFocus.current = "timeline-heading"; go("timeline"); }} onDiscoveries={() => go("type_analysis")}
+        onReviewToday={(date) => {
+          // Defense at the route boundary: never redirect a stale Today
+          // shortcut to yesterday, a newer day or the generic archive.
+          const review = getGuestTodayReview(moments, checkIns, new Date());
+          if (!mealFirst || activeTab !== "today" || review?.date !== date) return false;
+          go("timeline", date, true);
+          return true;
+        }}
         onCheckIn={() => setVisualCheckIn(getVisualCheckInSession(new Date()))}
         onJourneyCheckIn={(target, rendered) => {
           const now = new Date();

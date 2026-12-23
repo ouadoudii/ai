@@ -66,3 +66,9 @@ export function getGuestDayReviews(moments: readonly FoodMoment[], checkIns: rea
     return day;
   }).filter(day => day.meals.length || day.duration !== undefined || day.wake !== undefined || day.midday !== undefined || day.evening !== undefined);
 }
+
+/** Today's shortcut and its click boundary share exactly the existing review
+ * evidence rules. Never select the most recent date as a substitute for today. */
+export function getGuestTodayReview(moments: readonly FoodMoment[], checkIns: readonly DailyCheckIn[], now = new Date()): GuestDayReview | undefined {
+  return getGuestDayReviews(moments, checkIns, now).find(day => day.date === getLocalDateKey(now));
+}
