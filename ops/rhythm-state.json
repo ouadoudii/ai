@@ -1,24 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 574,
-  "head": "46816f4d1314a2ab55997777c57b6bcf6fa2c0f3",
-  "base": "e8bcded1bcef27b6a541e36d280d28f3048539ce",
-  "tree": "5245a86b8269f8ea4c7ceea1de093ea8677b2f1e",
-  "branch": "feat/549-guest-day-review",
-  "owner": "7e6f5b24-e26c-4650-9753-ae97b7f41e8d",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "f3db1d380bf8af3894aa61a7ec8be43b300904bc",
+  "tree": null,
+  "branch": "feat/549-guest-day-journey",
+  "owner": "a016bd3d-e09a-42c5-9fe8-95e63bb33d53",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-GUEST-DAY-REVIEW-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "unit": 1776,
-    "browser": 188
-  },
-  "ci": 51346509218,
-  "merge": "f3db1d380bf8af3894aa61a7ec8be43b300904bc",
-  "deployment": "dpl_GYs5Ly7b7Toph3ET6JJr3gX2YPbZ",
-  "smoke": 51353620394
+    "backlog": "RHY-549-GUEST-DAY-JOURNEY-01"
+  }
 }
