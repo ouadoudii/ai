@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 575,
   "head": "1edb0721200c7755f534cce9c62e8cf5ed36ed6b",
   "base": "f3db1d380bf8af3894aa61a7ec8be43b300904bc",
   "tree": "cda9f5fcbe91b73877640b0df18ddf852cbb43bf",
   "branch": "feat/549-guest-day-journey",
-  "owner": "a016bd3d-e09a-42c5-9fe8-95e63bb33d53",
+  "owner": "d47a49d6-6379-4968-8de4-8693565302ca",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-DAY-JOURNEY-01"
@@ -16,5 +16,6 @@
     "verdict": "APPROVE",
     "unit": 1786,
     "browser": 206
-  }
+  },
+  "ci": 51366010287
 }
