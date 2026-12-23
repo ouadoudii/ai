@@ -3,6 +3,7 @@ import { countInsightsObservedDays } from './insightsObservedDays';
 import { getCatalogDish } from './visualMealCatalog';
 import { getRecordedCheckInObservation, isObservationDateKey, readVisualObservation, visualCheckInId } from './visualObservation';
 import { getLocalDateKey } from './dateKey';
+import { guestCheckInClockEligibility } from './guestSleepEnergy';
 
 const knownCategories = ['breakfast', 'lunch', 'dinner', 'snack', 'coffee', 'dessert', 'drinks', 'travel'] as const;
 export const guestReviewCategory = (value: unknown) => knownCategories.find(category => category === value);
@@ -22,7 +23,7 @@ const visualReading = <K extends VisualObservationField>(rows: DailyCheckIn[], d
   const explicit = rows.filter(row => {
     if (!row || row.date !== date || row.timeOfDay !== phase || row.id !== visualCheckInId(date, phase)) return false;
     const reading = getRecordedCheckInObservation(row, field);
-    return Boolean(reading?.isQuick && reading.stamp <= now.getTime());
+    return Boolean(reading?.isQuick && Number.isSafeInteger(reading.stamp) && reading.stamp <= now.getTime());
   });
   return readVisualObservation(explicit, date, phase, field)?.value;
 };
@@ -44,8 +45,9 @@ export function getGuestDayReviews(moments: readonly FoodMoment[], checkIns: rea
   const occurrences = new Map<string, number>();
   for (const meal of moments) if (meal && typeof meal.id === 'string') occurrences.set(meal.id, (occurrences.get(meal.id) ?? 0) + 1);
   const meals = moments.filter(meal => meal && typeof meal.date === 'string' && occurrences.get(meal.id) === 1 && countInsightsObservedDays([meal]) > 0);
+  const hasEligibleClock = guestCheckInClockEligibility(now);
   const rows = checkIns.filter(row => row && typeof row.date === 'string' && isObservationDateKey(row.date) && row.date <= today &&
-    (row.timeOfDay === 'morning' || row.timeOfDay === 'midday' || row.timeOfDay === 'evening') && row.id === visualCheckInId(row.date, row.timeOfDay));
+    (row.timeOfDay === 'morning' || row.timeOfDay === 'midday' || row.timeOfDay === 'evening') && row.id === visualCheckInId(row.date, row.timeOfDay) && hasEligibleClock(row));
   const dates = new Set([...meals.map(meal => meal.date), ...rows.map(row => row.date)]);
   return [...dates].sort((a, b) => b.localeCompare(a)).map(date => {
     const day: GuestDayReview = {

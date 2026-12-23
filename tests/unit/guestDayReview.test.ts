@@ -41,6 +41,23 @@ describe('guest review raw evidence', () => {
     expect(getGuestDayReviews([], checks, now)).toEqual([{ date, meals: [], duration: undefined, wake: 'normal', midday: 2, evening: undefined }]);
     expect(getGuestDayReviews([], [...checks, morning(5, 21)], now)[0].duration).toBe(5);
   });
+  it('uses the same clock and phase eligibility per field as guest sleep/energy, without forcing timezone or waking time', () => {
+    const nowLocal = new Date(2026, 0, 9, 12, 0);
+    const energy = (day: string, phase: 'midday' | 'evening', time: string, stamp = 20, value = 2) => check(day, phase, { time, wellbeing: { energyLevel: value }, visualObservedAt: { 'wellbeing.energyLevel': stamp } });
+    const wakeOnly = check(date, 'morning', { sleep: { wakeFeeling: 'normal' }, visualObservedAt: { 'sleep.wakeFeeling': 10 } });
+    const rows = [wakeOnly, energy(date, 'midday', '03:15', 20, 5), energy(date, 'evening', '99:99', 20, 5),
+      energy('2026-01-03', 'midday', '', 30), energy('2026-01-04', 'midday', '20:30', 40),
+      energy('2026-01-05', 'midday', '', 20.5), energy('2026-01-06', 'evening', '', nowLocal.valueOf() + 1),
+      energy('2026-01-09', 'midday', '12:01'), energy('2026-01-09', 'evening', ''),
+      check('2026-01-07', 'morning', { time: '01:61', sleep: { wakeFeeling: 'normal' }, visualObservedAt: { 'sleep.wakeFeeling': 10 } })];
+    const before = JSON.stringify(rows);
+    expect(getGuestDayReviews([], rows, nowLocal).map(row => [row.date, row.wake, row.midday, row.evening])).toEqual([
+      ['2026-01-04', undefined, 2, undefined], ['2026-01-03', undefined, 2, undefined], [date, 'normal', undefined, undefined],
+    ]);
+    expect(JSON.stringify(rows)).toBe(before);
+    const validOlder = energy(date, 'midday', '11:30', 10, 3);
+    expect(getGuestDayReviews([], [...rows, validOlder], nowLocal).find(row => row.date === date)?.midday).toBe(3);
+  });
   it('only references explicitly selected bundled or local raster photo bytes', () => {
     const base = meal('a');
     expect(guestReviewImage({ ...base, imageUrl: 'https://example.com/photo' })).toBeUndefined();

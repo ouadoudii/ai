@@ -4,8 +4,8 @@ import type { FoodMoment, DailyCheckIn } from '../src/types';
 test.use({ storageState: { cookies: [], origins: [] } });
 const mealsKey = 'nimmapp_moments_v1', checksKey = 'nimmapp_checkins_v1';
 const copy = {
-  ar: { lang: 'العربية', start: /سجّل أول وجبة/, edit: 'تعديل', remove: 'حذف', save: 'احفظ الوجبة', dinner: 'عشاء', unknown: 'الوقت غير معروف', categoryUnknown: 'الفئة غير معروفة', sleep: 'مدة النوم', wake: 'الشعور عند الاستيقاظ', midday: 'طاقة منتصف اليوم' },
-  en: { lang: 'English', start: /Log your first meal/, edit: 'Edit', remove: 'Delete', save: 'Save meal', dinner: 'Dinner', unknown: 'Time unknown', categoryUnknown: 'Category unknown', sleep: 'Sleep duration', wake: 'Feeling on waking', midday: 'Midday energy' },
+  ar: { lang: 'العربية', start: /سجّل أول وجبة/, edit: 'تعديل', remove: 'حذف', save: 'احفظ الوجبة', dinner: 'عشاء', unknown: 'الوقت غير معروف', categoryUnknown: 'الفئة غير معروفة', sleep: 'مدة النوم', wake: 'الشعور عند الاستيقاظ', midday: 'طاقة منتصف اليوم', evening: 'طاقة المساء' },
+  en: { lang: 'English', start: /Log your first meal/, edit: 'Edit', remove: 'Delete', save: 'Save meal', dinner: 'Dinner', unknown: 'Time unknown', categoryUnknown: 'Category unknown', sleep: 'Sleep duration', wake: 'Feeling on waking', midday: 'Midday energy', evening: 'Evening energy' },
 } as const;
 const base = (id: string, date: string, extra: Partial<FoodMoment> = {}): FoodMoment => ({ id, date, title: 'Saved meal', label: 'Meal', category: 'lunch', time: '', location: '', imageUrl: '', tags: [], createdAt: 1, ...extra });
 const check = (date: string, phase: DailyCheckIn['timeOfDay'], extra: Partial<DailyCheckIn> = {}): DailyCheckIn => ({ id: `visual-checkin:${date}:${phase}`, date, timeOfDay: phase, time: '', createdAt: 1, wellbeing: {}, ...extra });
@@ -30,6 +30,10 @@ for (const locale of ['en', 'ar'] as const) {
     const checks = [check('2026-01-03', 'morning', { sleep: { durationHours: 6.5, wakeFeeling: 'normal' }, visualObservedAt: { 'sleep.durationHours': 10, 'sleep.wakeFeeling': 10 } }),
       check('2026-01-02', 'midday', { wellbeing: { energyLevel: 2 }, visualObservedAt: { 'wellbeing.energyLevel': 20 } }),
       check('2026-01-02', 'midday', { wellbeing: { energyLevel: 3 }, visualObservedAt: { 'wellbeing.energyLevel': 20 } }),
+      check('2026-01-02', 'midday', { time: '03:15', wellbeing: { energyLevel: 5 }, visualObservedAt: { 'wellbeing.energyLevel': 999 } }),
+      check('2026-01-02', 'evening', { time: '99:99', wellbeing: { energyLevel: 5 }, visualObservedAt: { 'wellbeing.energyLevel': 1000 } }),
+      check('2026-01-04', 'midday', { time: '03:15', wellbeing: { energyLevel: 4 }, visualObservedAt: { 'wellbeing.energyLevel': 1001 } }),
+      check('2026-01-05', 'evening', { time: '99:99', wellbeing: { energyLevel: 5 }, visualObservedAt: { 'wellbeing.energyLevel': 1002 } }),
       check('2026-01-02', 'morning', { id: 'voice-checkin-1', sleep: { durationHours: 10 }, visualObservedAt: { 'sleep.durationHours': 30 } })];
     await page.evaluate(({ rows, checks, mealsKey, checksKey }) => { localStorage.setItem(mealsKey, JSON.stringify(rows)); localStorage.setItem(checksKey, JSON.stringify(checks)); }, { rows, checks, mealsKey, checksKey });
     await page.reload();
@@ -51,7 +55,7 @@ for (const locale of ['en', 'ar'] as const) {
     await selector.selectOption('2026-01-02'); await open.click();
     await expect(report.locator('[data-testid^="guest-review-meal-"]')).toHaveCount(3);
     await expect(report).toContainText(c.unknown); await expect(report).toContainText(c.categoryUnknown);
-    await expect(report).not.toContainText(c.midday); await expect(report).not.toContainText('25:00');
+    await expect(report).not.toContainText(c.midday); await expect(report).not.toContainText(c.evening); await expect(report).not.toContainText('25:00');
     await expect(report.getByTestId('guest-review-meal-catalog')).toContainText('09:15');
     await expect.poll(async () => report.getByTestId('guest-review-meal-own').locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     await expect(report.getByTestId('guest-review-meal-corrupt').locator('img')).toHaveCount(0);
