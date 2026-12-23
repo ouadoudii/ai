@@ -3,26 +3,13 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 575,
-  "head": "095f936f8844be26078a37d7242456ae7b7b82fd",
+  "head": "1edb0721200c7755f534cce9c62e8cf5ed36ed6b",
   "base": "f3db1d380bf8af3894aa61a7ec8be43b300904bc",
-  "tree": "706a180773cc05c2395e73411e9ee14cf54524f2",
+  "tree": "cda9f5fcbe91b73877640b0df18ddf852cbb43bf",
   "branch": "feat/549-guest-day-journey",
   "owner": "a016bd3d-e09a-42c5-9fe8-95e63bb33d53",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-DAY-JOURNEY-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "unit": 1786,
-    "browser": 202
-  },
-  "ciFailure": {
-    "verdict": "HOLD",
-    "run": 51358757894,
-    "job": 158673913489,
-    "reason": "NARROW_LABEL_GEOMETRY_CI",
-    "browserPassed": 1263,
-    "browserFailed": 1
   }
 }
