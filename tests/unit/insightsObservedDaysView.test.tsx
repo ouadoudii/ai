@@ -14,10 +14,10 @@ const checkIns: DailyCheckIn[] = [
   { id: 'user-checkin-other', date: '2026-04-12', time: '12:00', timeOfDay: 'midday', wellbeing: { energyLevel: 4 }, createdAt: 1 },
 ];
 const noop = () => undefined;
-function render(locale: 'ar' | 'en', moments: FoodMoment[]) {
+function render(locale: 'ar' | 'en', moments: FoodMoment[], recordedMoments = moments) {
   vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'rhythm_ui_language_v2' ? locale : null });
   return renderToStaticMarkup(<LanguageProvider><NutritionTypeAnalysisView
-    moments={moments} checkIns={checkIns} onOpenCheckIn={noop} onOpenAddMoment={noop}
+    moments={moments} recordedMoments={recordedMoments} checkIns={checkIns} onOpenCheckIn={noop} onOpenAddMoment={noop}
   /></LanguageProvider>);
 }
 afterEach(() => vi.unstubAllGlobals());
@@ -29,5 +29,7 @@ describe('meal-day badge scope', () => {
   ] as const)('labels only meal days, with check-in-only and overlapping dates in %s', (locale, empty, one) => {
     expect(render(locale, [])).toContain(empty);
     expect(render(locale, [meal])).toContain(one);
+    const fallback: FoodMoment = { ...meal, title: 'Meal with my photo', mealSelection: { kind: 'own-photo' } };
+    expect(render(locale, [fallback], [{ ...fallback, title: ' ' }])).toContain(empty);
   });
 });

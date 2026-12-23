@@ -5,25 +5,16 @@ import { isObservationDateKey } from './visualObservation';
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 
-// Storage accepts older rows without deeply validating mealSelection. Do not
-// treat an arbitrary truthy object, unknown catalog ID or generated photo title
-// as evidence. Explicit unlisted meals still count as recorded meals.
+// Every save path records a nonblank title, including the visual meal editor.
+// Recognize only supported choices and never invent a meal from a display
+// fallback title or the bytes of an optional image.
 function hasRecordedMeal(moment: FoodMoment): boolean {
+  if (!isText(moment.title)) return false;
   const selection = moment.mealSelection;
-  if (selection === undefined) return isText(moment.title);
+  if (selection === undefined) return true;
   if (!selection || typeof selection !== 'object' || Array.isArray(selection)) return false;
   if (selection.kind === 'catalog') return Boolean(getCatalogDish(selection));
-  if (selection.kind === 'unlisted') return true;
-  // The local photo editor always encodes a JPEG data URL before saving.
-  // Check the format and JPEG markers without decoding the full stored image.
-  if (selection.kind === 'own-photo') {
-    const image = moment.imageUrl;
-    if (typeof image !== 'string' || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(image)) return false;
-    const payload = image.slice('data:image/jpeg;base64,'.length);
-    return payload.length >= 8 && payload.length % 4 === 0
-      && atob(payload.slice(-8)).endsWith('\xFF\xD9');
-  }
-  return false;
+  return selection.kind === 'unlisted' || selection.kind === 'own-photo';
 }
 
 /** Counts distinct recorded meal dates, never a date span or check-in confidence.

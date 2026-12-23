@@ -28,25 +28,37 @@ describe('distinct days with recorded meals in discoveries', () => {
   it('counts valid catalog, free/unlisted, photo and legacy meals, not malformed selections', () => {
     const valid = [
       meal('legacy', '2026-05-01'),
-      { ...meal('catalog', '2026-05-02', ' '), mealSelection: { kind: 'catalog', id: 'shakshuka' } },
-      { ...meal('unlisted', '2026-05-03', ' '), mealSelection: { kind: 'unlisted' } },
-      { ...meal('photo', '2026-05-04', ' '), mealSelection: { kind: 'own-photo' }, imageUrl: tinyJpeg },
+      { ...meal('catalog', '2026-05-02', 'Shakshuka'), mealSelection: { kind: 'catalog', id: 'shakshuka' } },
+      { ...meal('unlisted', '2026-05-03', 'Another meal'), mealSelection: { kind: 'unlisted' } },
+      { ...meal('photo', '2026-05-04', 'Meal with my photo'), mealSelection: { kind: 'own-photo' }, imageUrl: tinyJpeg },
     ] as FoodMoment[];
     const malformed = [
       { ...meal('unknown-dish', '2026-05-05', ' '), mealSelection: { kind: 'catalog', id: 'no-such-dish' } },
       { ...meal('missing-id', '2026-05-06'), mealSelection: { kind: 'catalog' } },
       { ...meal('missing-kind', '2026-05-07', ' '), mealSelection: {} },
       { ...meal('unknown-kind', '2026-05-08'), mealSelection: { kind: 'synthetic' } },
-      { ...meal('empty-photo', '2026-05-09', 'Meal with my photo'), mealSelection: { kind: 'own-photo' } },
-      { ...meal('invalid-photo', '2026-05-10'), mealSelection: { kind: 'own-photo' }, imageUrl: 'data:image/jpeg;base64,not-a-jpeg' },
+      { ...meal('empty-photo', '2026-05-09', ' '), mealSelection: { kind: 'own-photo' } },
+      { ...meal('invalid-photo', '2026-05-10', ' '), mealSelection: { kind: 'own-photo' }, imageUrl: 'data:image/jpeg;base64,not-a-jpeg' },
       { ...meal('legacy-empty', '2026-05-11', ' ') },
       { ...meal('truthy-string', '2026-05-12'), mealSelection: 'catalog' },
-      { ...meal('photo-truncated', '2026-05-13'), mealSelection: { kind: 'own-photo' }, imageUrl: 'data:image/jpeg;base64,/9j/AA==' },
-      { ...meal('photo-malformed-length', '2026-05-14'), mealSelection: { kind: 'own-photo' }, imageUrl: 'data:image/jpeg;base64,/9j/AA=' },
+      { ...meal('photo-truncated', '2026-05-13', ' '), mealSelection: { kind: 'own-photo' }, imageUrl: 'data:image/jpeg;base64,/9j/AA==' },
+      { ...meal('photo-malformed-length', '2026-05-14', ' '), mealSelection: { kind: 'own-photo' }, imageUrl: 'data:image/jpeg;base64,/9j/AA=' },
+      { ...meal('marker-only', '2026-05-15', ' '), mealSelection: { kind: 'own-photo' }, imageUrl: 'data:image/jpeg;base64,/9j/2Q==' },
+      { ...meal('blank-catalog', '2026-05-16', ' '), mealSelection: { kind: 'catalog', id: 'shakshuka' } },
+      { ...meal('blank-unlisted', '2026-05-17', ' '), mealSelection: { kind: 'unlisted' } },
+      { ...meal('blank-real-photo', '2026-05-18', ' '), mealSelection: { kind: 'own-photo' }, imageUrl: tinyJpeg },
     ].map(row => ({ ...row, mealSelection: row.mealSelection as MealSelection })) as FoodMoment[];
     expect(countInsightsObservedDays(valid)).toBe(4);
     expect(countInsightsObservedDays(malformed)).toBe(0);
     expect(countInsightsObservedDays([...valid, ...malformed])).toBe(4);
+  });
+
+  it('does not discard a titled recorded meal because its optional picture is damaged', () => {
+    expect(countInsightsObservedDays([
+      { ...meal('legacy-damaged', '2026-05-01', 'Harira'), imageUrl: 'broken' },
+      { ...meal('photo-damaged', '2026-05-02', 'Meal with my photo'), mealSelection: { kind: 'own-photo' }, imageUrl: 'broken' },
+      { ...meal('catalog-titled', '2026-05-03', 'Shakshuka'), mealSelection: { kind: 'catalog', id: 'shakshuka' }, imageUrl: '' },
+    ])).toBe(3);
   });
 
   it('derives the count anew upon changes and keeps a day with other recorded meals', () => {

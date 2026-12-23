@@ -14,7 +14,7 @@ import { getMealRhythmShift, localizeMealRhythmShift } from '../utils/mealRhythm
 import { getMealVarietyInsight } from '../utils/mealVariety';
 import { useLanguage, type AppLanguage } from '../i18n';
 
-interface Props { moments: FoodMoment[]; checkIns: DailyCheckIn[]; onOpenCheckIn: () => void; onOpenAddMoment: () => void; onAskCoach?: (observation: string) => void; }
+interface Props { moments: FoodMoment[]; recordedMoments?: readonly FoodMoment[]; checkIns: DailyCheckIn[]; onOpenCheckIn: () => void; onOpenAddMoment: () => void; onAskCoach?: (observation: string) => void; }
 
 const intro: Record<AppLanguage, string> = { ar: 'كل لحظة تضيف جزءاً من الصورة. عندما يتكرر شيء مفيد، ستجده هنا — ببساطة ومن دون أحكام.', de: 'Jeder Moment ergänzt ein Stück des Bildes. Wenn sich etwas Hilfreiches wiederholt, findest du es hier — einfach und ohne zu urteilen.', fr: 'Chaque moment complète ton image. Quand un signal utile se répète, tu le trouveras ici — simplement et sans jugement.', en: 'Every moment adds a piece to the picture. When something useful repeats, you’ll find it here — simply and without judgment.' };
 const askCoachLabels: Record<AppLanguage, string> = { en: 'Ask the coach', de: 'Coach fragen', fr: 'Demander au coach', ar: 'اسأل المرشد' };
@@ -40,7 +40,7 @@ const recurringCopy: Record<AppLanguage, { title: string; description: string; c
   ar: { title: 'وجباتك المتكررة', description: 'ما يتكرر في طبقك، بناءً على لحظاتك الحقيقية.', count: n => `سُجّلت ${n}×` },
 };
 
-export const NutritionTypeAnalysisView: React.FC<Props> = ({ moments, checkIns, onOpenCheckIn, onOpenAddMoment, onAskCoach }) => {
+export const NutritionTypeAnalysisView: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, onOpenCheckIn, onOpenAddMoment, onAskCoach }) => {
   const { language, t } = useLanguage();
   const insights = React.useMemo(() => buildPatternInsights(moments, checkIns), [moments, checkIns]);
   const recurringMeals = React.useMemo(() => getRecurringMeals(moments), [moments]);
@@ -49,7 +49,8 @@ export const NutritionTypeAnalysisView: React.FC<Props> = ({ moments, checkIns, 
   const mealRhythmShift = React.useMemo(() => getMealRhythmShift(moments), [moments]);
   const localizedRhythmShift = mealRhythmShift ? localizeMealRhythmShift(mealRhythmShift, language) : null;
   const profile = React.useMemo(() => analyzeNutritionType(moments, checkIns), [moments, checkIns]);
-  const observedDays = React.useMemo(() => countInsightsObservedDays(moments), [moments]);
+  // Count stored titles, not synthesized visual display fallbacks.
+  const observedDays = React.useMemo(() => countInsightsObservedDays(recordedMoments), [recordedMoments]);
   const real = profile.dataPointsCurrent;
   const orientation = buildEarlyOrientationCopy(language, profile.archetype, real, profile.dataPointsNeeded);
   const confidence = (value: ReturnType<typeof buildPatternInsights>[number]['confidence'], id: string) => {

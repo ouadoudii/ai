@@ -19,27 +19,31 @@ const checks = [
 ];
 
 const malformedAndValidMeals = [
-  { ...meals[0], id: 'valid-catalog', date: '2026-10-01', title: '', mealSelection: { kind: 'catalog', id: 'shakshuka' } },
-  { ...meals[0], id: 'valid-unlisted', date: '2026-10-02', title: '', mealSelection: { kind: 'unlisted' } },
-  { ...meals[0], id: 'valid-legacy', date: '2026-10-03', title: 'Harira' },
+  { ...meals[0], id: 'valid-catalog', date: '2026-10-01', title: 'Shakshuka', mealSelection: { kind: 'catalog', id: 'shakshuka' } },
+  { ...meals[0], id: 'valid-unlisted', date: '2026-10-02', title: 'Another meal', mealSelection: { kind: 'unlisted' } },
+  { ...meals[0], id: 'valid-legacy', date: '2026-10-03', title: 'Harira', imageUrl: 'broken' },
   { ...meals[0], id: 'unknown-catalog', date: '2026-10-04', title: ' ', mealSelection: { kind: 'catalog', id: 'no-such-dish' } },
   { ...meals[0], id: 'invalid-selection', date: '2026-10-05', title: ' ', mealSelection: {} },
-  { ...meals[0], id: 'missing-photo', date: '2026-10-06', title: 'Meal with my photo', mealSelection: { kind: 'own-photo' } },
+  { ...meals[0], id: 'missing-photo', date: '2026-10-06', title: ' ', mealSelection: { kind: 'own-photo' } },
+  { ...meals[0], id: 'blank-catalog', date: '2026-10-08', title: ' ', mealSelection: { kind: 'catalog', id: 'shakshuka' } },
+  { ...meals[0], id: 'blank-unlisted', date: '2026-10-09', title: ' ', mealSelection: { kind: 'unlisted' } },
   { ...meals[0], id: 'empty-legacy', date: '2026-10-07', title: ' ' },
 ];
 
-async function seed(page: Page, locale: 'ar' | 'en', empty = false, mixed = false, checkOnly = false) {
-  await page.addInitScript(({ locale, meals, checks }) => {
+const markerOnly = { ...meals[0], id: 'marker-only-photo', date: '2026-10-10', title: ' ', mealSelection: { kind: 'own-photo' }, imageUrl: 'data:image/jpeg;base64,/9j/2Q==' };
+
+async function seed(page: Page, locale: 'ar' | 'en', empty = false, mixed = false, checkOnly = false, custom?: { meals: unknown[]; photoFirst?: boolean }) {
+  await page.addInitScript(({ locale, meals, checks, photoFirst }) => {
     if (sessionStorage.getItem('observed-days-seeded')) return;
     sessionStorage.setItem('observed-days-seeded', 'true');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
     localStorage.setItem('rhythm_ui_language_v2', locale);
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
-    localStorage.setItem('rhythm_guest_meal_first_v1', 'false');
+    localStorage.setItem('rhythm_guest_meal_first_v1', String(photoFirst));
     localStorage.setItem('nimmapp_moments_v1', JSON.stringify(meals));
     localStorage.setItem('nimmapp_checkins_v1', JSON.stringify(checks));
-  }, { locale, meals: empty || checkOnly ? [] : mixed ? malformedAndValidMeals : meals, checks: empty || mixed ? [] : checks });
+  }, { locale, meals: custom?.meals ?? (empty || checkOnly ? [] : mixed ? malformedAndValidMeals : meals), checks: empty || mixed || custom ? [] : checks, photoFirst: custom?.photoFirst ?? false });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
 }
@@ -121,5 +125,52 @@ test('check-in-only days do not count as recorded meal days', async ({ page, isM
   expect(JSON.parse(before[1] || '[]').length).toBeGreaterThan(0);
   await navFor(page, isMobile).getByRole('button', { name: copy.en.discover, exact: true }).click();
   await expect(page.getByTestId('insights-observed-days')).toHaveText(copy.en.zero);
+  expect(await stored(page)).toEqual(before);
+});
+
+test('blank persisted photo title and marker-only JPEG cannot become a meal via display fallback', async ({ page, isMobile }) => {
+  await seed(page, 'en', false, false, false, { meals: [markerOnly] });
+  const before = await stored(page);
+  expect(JSON.parse(before[0] || '[]')).toEqual([markerOnly]);
+  expect(await page.evaluate(async url => {
+    const image = new Image();
+    image.src = url;
+    try { await image.decode(); } catch { /* malformed JPEG */ }
+    return image.naturalWidth;
+  }, markerOnly.imageUrl)).toBe(0);
+  await navFor(page, isMobile).getByRole('button', { name: copy.en.discover, exact: true }).click();
+  await expect(page.getByTestId('insights-observed-days')).toHaveText(copy.en.zero);
+  expect(await stored(page)).toEqual(before);
+});
+
+test('a photo actually saved by the visual meal editor counts after return to normal discoveries', async ({ page, isMobile }) => {
+  await seed(page, 'en', true, false, false, { meals: [], photoFirst: true });
+  await page.getByTestId('today-visual-meal').click();
+  const dialog = page.getByRole('dialog', { name: 'Log a meal' });
+  const pixels = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    canvas.getContext('2d')!.fillRect(0, 0, 32, 32);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Your own photo', exact: true }).click();
+  await (await chooser).setFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: Buffer.from(pixels, 'base64') });
+  const preview = dialog.getByTestId('visual-meal-photo-preview');
+  await expect(preview).toBeVisible();
+  await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(32);
+  await dialog.getByRole('button', { name: 'Save meal', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const before = await stored(page);
+  const saved = JSON.parse(before[0] || '[]');
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatchObject({ title: 'Meal with my photo', mealSelection: { kind: 'own-photo' } });
+  expect(saved[0].imageUrl).toMatch(/^data:image\/jpeg;base64,/);
+  // The regular Discoveries view is a separate route from the photo-first guest
+  // surface. Reload the same saved records in that regular application mode.
+  await page.evaluate(() => localStorage.setItem('rhythm_guest_meal_first_v1', 'false'));
+  await page.reload();
+  await navFor(page, isMobile).getByRole('button', { name: copy.en.discover, exact: true }).click();
+  await expect(page.getByTestId('insights-observed-days')).toHaveText(copy.en.count(1));
   expect(await stored(page)).toEqual(before);
 });
