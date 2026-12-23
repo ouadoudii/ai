@@ -3,19 +3,13 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 573,
-  "head": "4088a6ce134c5013bae1371870e22093a6fab1c9",
+  "head": "003aaaf461fdb070403257918d0f479d99057020",
   "base": "8e4bbb5d923d1de9cd43e92516f06af93b535363",
-  "tree": "b5d9d89f0e708f680357d125d3a74c685df9d840",
+  "tree": "75762a9a19f2113f474337e2972a5b882dbe2f1a",
   "branch": "feat/549-guest-photo-matrix",
   "owner": "e09ec63a-02f9-4b89-a928-7f19ae11bfb2",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-PHOTO-MATRIX-01"
-  },
-  "qa": {
-    "verdict": "HOLD",
-    "reason": "CORRUPT_OWN_PHOTO_DECODE",
-    "unit": 1770,
-    "browser": 64
   }
 }
