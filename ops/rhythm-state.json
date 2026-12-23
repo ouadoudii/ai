@@ -1,25 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 575,
-  "head": "1edb0721200c7755f534cce9c62e8cf5ed36ed6b",
-  "base": "f3db1d380bf8af3894aa61a7ec8be43b300904bc",
-  "tree": "cda9f5fcbe91b73877640b0df18ddf852cbb43bf",
-  "branch": "feat/549-guest-day-journey",
-  "owner": "d47a49d6-6379-4968-8de4-8693565302ca",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "1ba9d2210e29f9c3d27e6ec3b1843158c9b17250",
+  "tree": null,
+  "branch": "feat/549-guest-insights-overview",
+  "owner": "9f2cd974-e093-480b-a778-58f3042d0c12",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-GUEST-DAY-JOURNEY-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "unit": 1786,
-    "browser": 206
-  },
-  "ci": 51366010287,
-  "merge": "1ba9d2210e29f9c3d27e6ec3b1843158c9b17250",
-  "deployment": "dpl_HEKHyuJH72iw51PhPST37wm3GFKg",
-  "smoke": 51372900474,
-  "mainCi": 51372478113
+    "backlog": "RHY-549-GUEST-INSIGHTS-01"
+  }
 }
