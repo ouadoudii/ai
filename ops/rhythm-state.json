@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 572,
   "head": "bee8852e0eaf4339ca28afccbeeaead023298b67",
   "base": "c5a995636c790bfb425a1b50b5cc9510d31dc5a5",
   "tree": "7d0ecf14136e8dd43b8e93a65a4c4b7f1fd4bcf0",
   "branch": "feat/549-guest-day-hub",
-  "owner": "c8bf1d25-7f84-4e32-a509-7da316c2e4d8",
+  "owner": "bfcf26bb-49e0-4a9a-bde4-66353b4a1b04",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-DAY-HUB-01"
@@ -16,5 +16,6 @@
     "verdict": "APPROVE",
     "unit": 1767,
     "browser": 106
-  }
+  },
+  "ci": 51322077260
 }
