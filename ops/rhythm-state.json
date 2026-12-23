@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "release",
-  "status": "MERGE_ATTEMPTED",
+  "status": "MERGED_AWAITING_PRODUCTION",
   "pr": 569,
   "head": "c6b7da4be13f818bb226815dd6a6b50b157ce3cb",
   "base": "ac07e69b9415b60cbf9c2915d51055c9618174a5",
@@ -17,5 +17,7 @@
     "unit": 1754,
     "browser": 94
   },
-  "ci": 51297637801
+  "ci": 51297637801,
+  "merge": "1d2bd192cbd05b0fe7d624f8151551412216a141",
+  "deployment": "dpl_J84fpxDv7JyTTtVBtKdvWVFrvP3C"
 }
