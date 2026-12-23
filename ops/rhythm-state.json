@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "release",
-  "status": "MERGED_AWAITING_PRODUCTION",
+  "status": "VERIFIED",
   "pr": 571,
   "head": "e6714db9370eb1d3365f34e928b810eabdcf68eb",
   "base": "507ba9be8737abe0d4a312925aa7a330a49ad9cb",
@@ -19,5 +19,6 @@
   },
   "ci": 51313074012,
   "merge": "c5a995636c790bfb425a1b50b5cc9510d31dc5a5",
-  "deployment": "dpl_4XdrxRZLHCCiMz8HhaBy2Hp6eT58"
+  "deployment": "dpl_4XdrxRZLHCCiMz8HhaBy2Hp6eT58",
+  "smoke": 51318671251
 }
