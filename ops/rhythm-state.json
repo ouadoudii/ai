@@ -1,15 +1,21 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 578,
   "head": "8b5b625865cf23a9b2e9a08e2bba2c718b033d3c",
   "base": "70654134961e5b267b23b7e3145bd68dcd1d9912",
   "tree": "44bc52f1945d7a275046190864ea9b3a4f318ea6",
   "branch": "feat/549-guest-history-cards",
-  "owner": "7a8b5094-686c-48f5-8fe1-065fe862455f",
+  "owner": "a6fe6654-89ba-47e3-a0b8-2c4660ada619",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-HISTORY-CARDS-01"
-  }
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "unit": 1799,
+    "browser": 124
+  },
+  "ci": 51414719751
 }
