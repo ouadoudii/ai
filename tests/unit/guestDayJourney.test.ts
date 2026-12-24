@@ -83,3 +83,55 @@ describe('direct journey step selection', () => {
     expect(model.next).toBe('afternoon');
   });
 });
+
+describe('Express guest journey', () => {
+  const ids = ['sleep', 'afternoon', 'day-end'];
+  it.each([[4,59,undefined],[5,0,'sleep'],[10,59,'sleep'],[11,0,'afternoon'],[17,59,'afternoon'],[18,0,'day-end'],[23,59,'day-end']])('shows exactly three optional moments with phase recommendation at %s:%s', (h,m,next) => {
+    const model = getGuestDayJourney([], [], at(h as number,m as number), 'express');
+    expect(model.mode).toBe('express');
+    expect(model.groups.flatMap(group => group.steps.map(step => step.id))).toEqual(ids);
+    expect(model.next).toBe(next);
+    expect(model.started).toBe(false);
+  });
+
+  it('uses the same evidence without counting hidden entries or mutating rows', () => {
+    const rows = [meal('b',{category:'breakfast'}),meal('l')];
+    const energy = check('midday',{ wellbeing:{energyLevel:3},visualObservedAt:{'wellbeing.energyLevel':20},time:'11:05' });
+    const observation = (moment:'morning-focus'|'afternoon'|'day-end', answer:string, hour:number): DailyCheckIn => ({
+      id:`guest-journey:${date}:${moment}`,date,time:`${String(hour).padStart(2,'0')}:00`,timeOfDay:hour<11?'morning':hour<18?'midday':'evening',createdAt:+at(hour),wellbeing:{},
+      journeyObservation:{moment, answer,recordedAt:+at(hour)} as DailyCheckIn['journeyObservation'],
+    });
+    const hidden = [energy,observation('morning-focus','focused',9)];
+    const original = JSON.stringify([rows,hidden]);
+    const express = getGuestDayJourney(rows,hidden,at(12),'express');
+    expect(express.started).toBe(false);
+    expect(express.next).toBe('afternoon');
+    expect(express.recordedCategories).toEqual(new Set(['breakfast','lunch']));
+    expect(express.energySteps[0].status).toBe('recorded');
+    const standard = getGuestDayJourney(rows,hidden,at(12));
+    expect(standard.started).toBe(true);
+    expect(standard.groups[0].steps[2].status).toBe('recorded');
+    expect(JSON.stringify([rows,hidden])).toBe(original);
+    const partial = check('morning',{sleep:{wakeFeeling:'normal'},visualObservedAt:{'sleep.wakeFeeling':1}});
+    expect(getGuestDayJourney(rows,[partial],at(9),'express')).toMatchObject({started:true,next:'sleep',groups:[{steps:[{id:'sleep',status:'partial'}]},expect.anything(),expect.anything()]});
+    const full = {...partial,sleep:{wakeFeeling:'normal' as const,durationHours:7},visualObservedAt:{...partial.visualObservedAt,'sleep.durationHours':2}};
+    expect(getGuestDayJourney(rows,[full],at(9),'express')).toMatchObject({started:true,next:undefined});
+    const all = [...hidden,full,observation('afternoon','pause',12),observation('day-end','satisfied',20)];
+    const completed = getGuestDayJourney(rows,all,at(21),'express');
+    expect(completed.groups.flatMap(group=>group.steps.map(step=>step.status))).toEqual(['recorded','recorded','recorded']);
+    expect(completed.next).toBeUndefined();
+    expect(getGuestDayJourney(rows,all,at(5,0,10),'express')).toMatchObject({started:false,next:'sleep'});
+  });
+
+  it('rejects hidden and stale-mode actions and stale date/phase before routing', () => {
+    const standard=getGuestDayJourney([],[],at(12));
+    const express=getGuestDayJourney([],[],at(12),'express');
+    expect(getJourneySelection('lunch',express,at(12))).toBe('unavailable');
+    expect(getJourneySelection('lunch',standard,at(12),'express')).toBe('refresh');
+    expect(getJourneySelection('afternoon',express,at(12),'standard')).toBe('refresh');
+    expect(getJourneySelection('afternoon',express,at(18))).toBe('refresh');
+    expect(getJourneySelection('afternoon',express,at(12,0,10))).toBe('refresh');
+    expect(getJourneySelection('afternoon',express,at(12))).toBe('observation');
+    expect(getJourneySelection('sleep',express,at(12))).toBe('check-in');
+  });
+});

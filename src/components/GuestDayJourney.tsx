@@ -2,7 +2,7 @@ import React from 'react';
 import { ArrowRight, Check, Circle, Clock3, Minus, MoonStar, Route } from 'lucide-react';
 import type { VisualCheckInSession } from '../utils/visualCheckIn';
 import type { DailyCheckIn, FoodMoment, MomentCategory } from '../types';
-import { getGuestDayJourney, getJourneySelection, isJourneyCheckInTarget, type JourneyCheckInTarget, type JourneyStepId } from '../utils/guestDayJourney';
+import { getGuestDayJourney, getJourneySelection, isJourneyCheckInTarget, type JourneyCheckInTarget, type JourneyStepId, type JourneyMode } from '../utils/guestDayJourney';
 
 import { isJourneyObservationMoment, journeyMomentPhase, type JourneyObservationMoment } from '../utils/journeyObservation';
 import { journeyObservationLabels } from '../utils/journeyObservationCopy';
@@ -10,6 +10,8 @@ import { journeyObservationLabels } from '../utils/journeyObservationCopy';
 const copy = {
   ar: {
     heading: 'رحلة يومك', description: 'خطوات اختيارية حسب وقتك. سجّل فقط ما تعرفه.',
+    mode: 'طريقة عرض الرحلة', standard: 'عادي', express: 'سريع',
+    standardHint: '٩ لحظات اختيارية', expressHint: '٣ لحظات اختيارية: الاستيقاظ، بعد الظهر، نهاية اليوم. يمكنك العودة للوضع العادي دون فقد الإجابات.',
     start: 'ابدأ', continue: 'تابع', review: 'افتح يومياتك', skip: 'تخطّ الآن',
     wait: 'يمكنك تسجيل وجبة في أي وقت.', noNext: 'يمكنك مراجعة تسجيلاتك أو إضافة وجبة في أي وقت.',
     morning: 'الصباح', middayPhase: 'منتصف اليوم', eveningPhase: 'المساء',
@@ -22,6 +24,8 @@ const copy = {
   },
   en: {
     heading: 'Your day journey', description: 'Optional steps for your time of day. Record only what you know.',
+    mode: 'Journey mode', standard: 'Standard', express: 'Express',
+    standardHint: '9 optional moments', expressHint: '3 optional moments: wake, afternoon, day-end. Switch back to Standard without losing answers.',
     start: 'Start', continue: 'Continue', review: 'Open your journal', skip: 'Skip for now',
     wait: 'You can log a meal at any time.', noNext: 'Review your entries or add a meal whenever you like.',
     morning: 'Morning', middayPhase: 'Midday', eveningPhase: 'Evening',
@@ -39,6 +43,8 @@ type Props = {
   checkIns: DailyCheckIn[];
   locale: 'ar' | 'en';
   journey: ReturnType<typeof getGuestDayJourney>;
+  isCurrentMode: (mode: JourneyMode) => boolean;
+  onModeChange: (mode: JourneyMode, renderedMode: JourneyMode) => void;
   onRefresh: () => void;
   onCapture: (category: MomentCategory) => void;
   onCheckIn: () => void;
@@ -47,22 +53,24 @@ type Props = {
   onJournal: () => void;
 };
 
-export function GuestDayJourney({ moments, checkIns, locale, journey, onRefresh, onCapture, onCheckIn, onJourneyCheckIn, onJourneyObservation, onJournal }: Props) {
+export function GuestDayJourney({ moments, checkIns, locale, journey, isCurrentMode, onModeChange, onRefresh, onCapture, onCheckIn, onJourneyCheckIn, onJourneyObservation, onJournal }: Props) {
   const c = copy[locale];
   const heading = React.useId();
   const stepName = (id: JourneyStepId) => isJourneyObservationMoment(id) ? journeyObservationLabels[locale][id] : id === 'midday' ? c.energyMidday : id === 'evening' ? c.energyEvening : c[id];
   const open = () => {
     const freshNow = new Date();
-    const actual = getGuestDayJourney(moments, checkIns, freshNow);
+    const actual = getGuestDayJourney(moments, checkIns, freshNow, journey.mode);
     // Do not silently launch another step if a boundary was crossed since
     // render; show the new suggestion and wait for affirmative user action.
-    if (actual.date !== journey.date || actual.phase !== journey.phase || actual.next !== journey.next) { onRefresh(); return; }
+    if (!isCurrentMode(journey.mode) || actual.date !== journey.date || actual.phase !== journey.phase || actual.next !== journey.next) { onRefresh(); return; }
     if (!actual.next) onJournal();
     else if (isJourneyObservationMoment(actual.next)) onJourneyObservation(actual.next, actual.session);
-    else if (actual.next === 'sleep' || actual.next === 'midday' || actual.next === 'evening') onCheckIn();
+    else if (actual.next === 'sleep' && journey.mode === 'express') onJourneyCheckIn('sleep', actual.session);
+    else if (isJourneyCheckInTarget(actual.next)) onCheckIn();
     else onCapture(actual.next);
   };
   const select = (id: JourneyStepId) => {
+    if (!isCurrentMode(journey.mode)) { onRefresh(); return; }
     const now = new Date();
     const action = getJourneySelection(id, journey, now);
     if (action === 'refresh') { onRefresh(); return; }
@@ -89,13 +97,21 @@ export function GuestDayJourney({ moments, checkIns, locale, journey, onRefresh,
   };
   return (
     <section aria-labelledby={heading} data-testid="guest-day-journey" data-journey-date={journey.date}
-      data-journey-phase={journey.phase} data-journey-next={journey.next ?? 'journal'}
+      data-journey-mode={journey.mode} data-journey-phase={journey.phase} data-journey-next={journey.next ?? 'journal'}
       className="@container min-w-0 rounded-[24px] border border-[#E5DAC6] bg-[#FFFCF7] p-4 text-[#1E2433] shadow-[0_8px_26px_rgba(51,40,27,.06)]">
       <div className="flex items-center gap-2">
         <Route aria-hidden="true" className="h-5 w-5 shrink-0 text-[#87550F]" />
         <h2 id={heading} className="text-base font-black">{c.heading}</h2>
       </div>
       <p className="mt-1 text-sm text-[#5E5A52]">{c.description}</p>
+      <div role="group" aria-label={c.mode} className="mt-3 grid grid-cols-2 gap-2">
+        {(['standard', 'express'] as const).map(mode => <button key={mode} type="button"
+          data-testid={`journey-mode-${mode}`} aria-pressed={journey.mode === mode} onClick={() => onModeChange(mode, journey.mode)}
+          className={`min-h-11 min-w-0 rounded-xl border px-2 py-1 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F] ${journey.mode === mode ? 'border-[#87550F] bg-[#FAEFD8] text-[#1E2433]' : 'border-[#E5DAC6] bg-white text-[#62513A]'}`}>
+          {c[mode]}
+        </button>)}
+      </div>
+      <p className="mt-1 text-xs text-[#5E5A52]">{journey.mode === 'express' ? c.expressHint : c.standardHint}</p>
       {/* The actual card content width, not device width, determines whether
           three phases can fit. Narrow cards use full-width phase rows with
           two spacious evidence slots, including on mobile with wide fonts. */}
@@ -107,7 +123,7 @@ export function GuestDayJourney({ moments, checkIns, locale, journey, onRefresh,
             <div key={group.phase} aria-current={current ? 'step' : undefined}
               className={`min-w-0 rounded-xl border p-2 ${current ? 'border-[#C79A49] bg-[#FAEFD8]' : 'border-[#E5DAC6] bg-white'}`}>
               <h3 className="mb-1 text-xs font-black text-[#62513A]">{phaseLabel}</h3>
-              <ul className="grid grid-cols-2 gap-2 @[400px]:grid-cols-1 @[400px]:gap-1.5">
+              <ul className={journey.mode === 'express' ? "grid grid-cols-1 gap-1.5" : "grid grid-cols-2 gap-2 @[400px]:grid-cols-1 @[400px]:gap-1.5"}>
                 {group.steps.map(step => tile(step))}
               </ul>
             </div>
