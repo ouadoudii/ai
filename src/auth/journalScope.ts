@@ -12,6 +12,13 @@ const LOCK = 'rhythm-device-journal-v1';
 export type Scope = { generation: string; mode: 'guest' | 'account' | 'locked-account' | 'choice' | 'blocked'; accountId: string | null };
 export class JournalConflict extends Error {}
 
+// A startup recovery screen can describe only these verified failure classes.
+// Do not forward storage errors, journal metadata, identities or credentials.
+export type JournalStartupFailureReason = 'lock-unavailable' | 'blocked';
+export class JournalStartupFailure extends JournalConflict {
+  constructor(readonly reason: JournalStartupFailureReason) { super(); }
+}
+
 export function withJournalLock<T>(task: () => T | Promise<T>): Promise<T> {
   if (typeof navigator === 'undefined' || !navigator.locks?.request) return Promise.reject(new JournalConflict());
   return navigator.locks.request(LOCK, { mode: 'exclusive' }, task);
@@ -110,16 +117,35 @@ function quarantineUnclaimedJournal() {
     if(localStorage.getItem(key)!==null)throw new JournalConflict();
   }
 }
+// Treat acquisition failures separately from failures inside the protected
+// callback. In particular, a storage/identity failure must not be reported as
+// missing browser support simply because the lock promise rejected.
+async function withStartupLock<T>(task: () => T): Promise<T> {
+  let entered = false;
+  try {
+    return await withJournalLock(() => {
+      entered = true;
+      return task();
+    });
+  } catch (error) {
+    if (!entered) throw new JournalStartupFailure('lock-unavailable');
+    throw error;
+  }
+}
 export function initializeScope(isActive: () => boolean = () => true): Promise<Scope> {
-  return withJournalLock(() => {
+  return withStartupLock(() => {
     // A fatal startup can occur while waiting for the lock. Never start the
     // migration after that point; the synchronous ownership check is unchanged.
     if (!isActive()) throw new JournalConflict();
     const existing = getScope();
+    // Only a structurally validated, persisted blocked generation proves this
+    // is a persistent lockout. Neither a malformed record nor ambiguous
+    // identity is enough to classify it that way.
+    if (existing?.mode === 'blocked') throw new JournalStartupFailure('blocked');
     const id = identity();
     if (existing) {
       if (existing.mode === 'locked-account' && existing.accountId) return existing;
-      if (existing.mode === 'blocked' || existing.mode !== id.mode || existing.accountId !== id.accountId)
+      if (existing.mode !== id.mode || existing.accountId !== id.accountId)
         throw new JournalConflict();
       if(existing.mode==='account'){
         // A corrupt owned cache is not a user deletion. Do not sanitize it:
