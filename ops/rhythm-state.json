@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-CHECKIN-PARTIAL-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-582-independent-20261224T0812Z",
+    "unit": 1837,
+    "browser": 88
   }
 }
