@@ -10,6 +10,8 @@ import { LanguageChoice } from "./components/LanguagePicker";
 import { VisualMealDialog } from "./components/VisualMealDialog";
 import { VisualSleepEnergyDiscoveries } from "./components/VisualSleepEnergyDiscoveries";
 import { eligibleGuestSleepEnergyCheckIns, getGuestSleepEnergy } from "./utils/guestSleepEnergy";
+import { JourneyObservationDialog } from "./components/JourneyObservationDialog";
+import { journeyMomentAvailable, readJourneyObservation, saveJourneyObservation, type JourneyObservationSession } from "./utils/journeyObservation";
 import { VisualCheckInDialog } from "./components/VisualCheckInDialog";
 import { canSelectJourneyStep, type JourneyCheckInTarget } from "./utils/guestDayJourney";
 import { equalVisualJournalRaw, getVisualCheckInSession, readVisualJournalRaw, saveVisualCheckIn, type VisualJournalRaw, type VisualCheckInDelta, type VisualCheckInSession } from "./utils/visualCheckIn";
@@ -169,6 +171,13 @@ export default function App({
   }, [openFirstMeal, consumeFirstMeal]);
   type VisualSession = VisualCheckInSession & { energyOnlyAt?: Date; journeyTarget?: JourneyCheckInTarget };
   const [visualCheckIn, setVisualCheckIn] = React.useState<(VisualSession & { epoch: number }) | null>(null);
+  const [journeyDraft, setJourneyDraft] = React.useState<(JourneyObservationSession & { epoch: number }) | null>(null);
+  const journeyEpoch = React.useRef(0);
+  const closeJourneyDraft = (epoch: number) => {
+    if (journeyEpoch.current !== epoch) return;
+    journeyEpoch.current++;
+    setJourneyDraft(null);
+  };
   const visualEpoch = React.useRef(0);
   const visualBaseline = React.useRef<CaryMemorySnapshot | null>(null);
   const visualRetry = React.useRef<{ epoch: number; generation: string; raw: VisualJournalRaw; delta: string; remaining: VisualCheckInDelta } | "unknown" | null>(null);
@@ -766,6 +775,14 @@ export default function App({
               session.energyPhase !== rendered.energyPhase || !canSelectJourneyStep(target, session)) return;
           openVisualCheckIn({ ...session, journeyTarget: target, ...(target !== "sleep" ? { energyOnlyAt: now } : {}) });
         }}
+        onJourneyObservation={(moment, rendered) => {
+          const now = new Date(), actual = getVisualCheckInSession(now);
+          if (scope?.mode !== "guest" || !journalReady || !mealFirst || activeTab !== "today" || actual.date !== rendered.date ||
+            actual.sleepAvailable !== rendered.sleepAvailable || actual.energyPhase !== rendered.energyPhase || !journeyMomentAvailable(moment, now)) return;
+          const baseline = readJourneyObservation(checkIns, actual.date, moment, now);
+          // An ambiguous stored row is not a blank answer. Opening it does not overwrite it; the save preflight rejects the conflict.
+          setJourneyDraft({ date: actual.date, moment, phase: getCurrentPhase(now.getHours()), baseline: baseline.row, epoch: ++journeyEpoch.current });
+        }}
         onSelectMoment={selectMomentDetail} />
     ) : (
       <TodayHomeView
@@ -1076,6 +1093,24 @@ export default function App({
         phase={requestedPhase}
         targetDate={requestedCheckInDate}
       />
+      {mealFirst && journeyDraft && <JourneyObservationDialog key={journeyDraft.epoch} session={journeyDraft} locale={language === "ar" ? "ar" : "en"}
+        onClose={() => closeJourneyDraft(journeyDraft.epoch)} onSave={async answer => {
+          const epoch = journeyDraft.epoch;
+          if (scope?.mode !== "guest") return "conflict";
+          try {
+            return await scopedJournal(scope, () => {
+              const assertCurrent = () => { if (journeyEpoch.current !== epoch) throw new JournalConflict(); assertScope(scope); };
+              assertCurrent();
+              const durable = readJournal();
+              const result = saveJourneyObservation(localStorage, durable.checkIns, journeyDraft, answer, new Date(), assertCurrent);
+              if (result.ok === false) return result.reason;
+              assertCurrent();
+              updateJournal({ ...durable, checkIns: result.rows });
+              window.dispatchEvent(new Event("rhythm-journal-saved"));
+              return true;
+            });
+          } catch (error) { return error instanceof JournalConflict ? "conflict" : "unknown"; }
+        }} />}
       {mealFirst && visualCheckIn && (
         <VisualCheckInDialog key={visualCheckIn.epoch} session={visualCheckIn} energyOnly={Boolean(visualCheckIn.energyOnlyAt)} journeyTarget={visualCheckIn.journeyTarget}
           checkIns={visualCheckIn.energyOnlyAt ? eligibleGuestSleepEnergyCheckIns(checkIns, visualCheckIn.energyOnlyAt) : checkIns}

@@ -85,6 +85,13 @@ export type VoiceExplicitField =
 
 export type VisualObservationField = 'sleep.durationHours' | 'sleep.wakeFeeling' | 'wellbeing.energyLevel';
 
+export type JourneyObservation =
+  | { moment: 'morning-focus'; answer: 'focused' | 'energy-dropping' | 'distracted' | 'pressured'; recordedAt: number }
+  | { moment: 'afternoon'; answer: 'pause' | 'want-snack' | 'want-coffee' | 'continuing'; recordedAt: number }
+  | { moment: 'homecoming'; answer: 'relaxed' | 'hungry' | 'exhausted' | 'pressured'; recordedAt: number }
+  | { moment: 'evening-routine'; answer: 'unwind' | 'phone' | 'series' | 'ate-snack'; recordedAt: number }
+  | { moment: 'day-end'; answer: 'satisfied' | 'okay' | 'mind-active' | 'exhausted'; recordedAt: number };
+
 export interface DailyCheckIn {
   id: string;
   date: string;
@@ -120,6 +127,8 @@ export interface DailyCheckIn {
   voiceExplicitFields?: VoiceExplicitField[];
   /** Per-answer timestamps on visual guest check-ins, so a changed answer never retimes another. */
   visualObservedAt?: Partial<Record<VisualObservationField, number>>;
+  /** Explicit optional guest journey answer; distinct from wellbeing and meals. */
+  journeyObservation?: JourneyObservation;
   createdAt: number;
 }
 

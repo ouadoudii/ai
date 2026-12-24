@@ -25,7 +25,7 @@ for(const locale of ['ar','en'] as const){
     await page.clock.setSystemTime(ts(h,m,day));
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   };
-  test(`guest direct journey ${locale}: all six controls, optional meal selection and scoped sleep persist only explicit answers`,async({page})=>{
+  test(`guest direct journey ${locale}: all nine moments and separate energy controls, optional meal selection and scoped sleep persist only explicit answers`,async({page})=>{
     const j=await ready(page,4,59);
     const select=(id:string)=>j.getByTestId(`journey-select-${id}`);
     const check=page.getByTestId('visual-check-in-dialog'),meal=page.getByTestId('visual-meal-dialog');
@@ -34,7 +34,8 @@ for(const locale of ['ar','en'] as const){
     await page.evaluate(()=>{const original=Storage.prototype.setItem;const keys:string[]=[];Object.defineProperty(window,'__writes',{value:keys});Storage.prototype.setItem=function(k,v){if(k==='nimmapp_moments_v2'||k==='nimmapp_checkins_v2')keys.push(k);return original.call(this,k,v);};});
     for(const width of [320,390,1440]){
       await page.setViewportSize({width,height:844});
-      await expect(j.locator('button[data-testid^="journey-select-"]')).toHaveCount(6);
+      await expect(j.locator('button[data-testid^="journey-select-"]')).toHaveCount(11);
+      await expect(j.getByTestId("journey-phase-grid").locator("button")).toHaveCount(9);
       for(const id of ['sleep','breakfast','lunch','midday','dinner','evening']){
         const box=await select(id).boundingBox();
         expect(box?.height).toBeGreaterThanOrEqual(44);expect(box?.width).toBeGreaterThanOrEqual(44);

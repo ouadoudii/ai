@@ -74,6 +74,8 @@ export function readVisualObservation<K extends VisualObservationField>(
  * recorded day/phase/field. Preserve all legacy events, even multiple explicit
  * times in the same phase, and leave the source arrays untouched. */
 export function checkInsForEvidenceProgress(checkIns: DailyCheckIn[]): DailyCheckIn[] {
+  // Journey answers are categorical facts, not sleep/energy or nutrition evidence.
+  checkIns = checkIns.filter(row => !row.id.startsWith('guest-journey:') && row.journeyObservation === undefined);
   if (!checkIns.some(isVisualCheckIn)) return checkIns;
   const slot = (row: DailyCheckIn) => `${row.date}:${row.timeOfDay}`;
   const legacy = checkIns.filter(row => !isVisualCheckIn(row));

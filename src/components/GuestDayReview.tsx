@@ -5,6 +5,7 @@ import type { FoodMoment } from '../types';
 import type { GuestDayReview as RecordedDay } from '../utils/guestDayReview';
 import { guestReviewCategory, guestReviewImage, guestReviewTime } from '../utils/guestDayReview';
 import { getMomentCategoryLabel } from '../utils/momentCardCopy';
+import { journeyObservationLabels, journeyAnswerLabels } from '../utils/journeyObservationCopy';
 import { visualMealTitle } from '../utils/visualMealCatalog';
 
 const labels = {
@@ -47,7 +48,7 @@ export function GuestReviewCards({ days, onReview, cardRef }: { days: RecordedDa
           <span className="min-w-0 flex-1">
             <span className="block break-words font-display font-bold text-amber-800">{formatDate(day.date, locale)}</span>
             <span className="mt-1 block text-sm font-semibold">{c.meals}: <bdi>{new Intl.NumberFormat(locale).format(day.meals.length)}</bdi></span>
-            {recordedFacts(day, locale).map(([label, value]) => <span key={label} className="mt-1 block break-words text-xs text-stone-700">{label}: <bdi>{value}</bdi></span>)}
+            {[...recordedFacts(day, locale), ...(day.journey ?? []).map(row => [journeyObservationLabels[locale][row.moment], journeyAnswerLabels[locale][row.answer]])].map(([label, value]) => <span key={label} className="mt-1 block break-words text-xs text-stone-700">{label}: <bdi>{value}</bdi></span>)}
           </span>
           <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0 rtl:rotate-180" />
         </button>
@@ -93,6 +94,7 @@ export function GuestDayReview({ day, onBack, backToToday = false, headingRef, o
         </li>; })}
       </ul>}
     </section>
+    {Boolean(day.journey?.length) && <section data-testid="guest-review-journey" className="rounded-2xl border border-[#E5DCCF] bg-white p-3 sm:p-4"><h3 className="mb-2 font-bold">{locale === 'ar' ? 'لحظات اليوم المسجّلة' : 'Recorded day moments'}</h3><dl className="grid gap-2 sm:grid-cols-2">{day.journey?.map(row=><div key={row.moment} data-testid={`guest-review-journey-${row.moment}`} className="rounded-xl border border-[#E5DCCF] bg-[#FAF7F2] p-3"><dt className="text-sm text-stone-700">{journeyObservationLabels[locale][row.moment]}</dt><dd className="mt-1 font-semibold">{journeyAnswerLabels[locale][row.answer]}</dd></div>)}</dl></section>}
     <section aria-label={c.facts} className="rounded-2xl border border-[#E5DCCF] bg-white p-3 sm:p-4"><h3 className="mb-2 font-display text-base font-bold">{c.facts}</h3>{facts.length ? <dl className="grid gap-2 sm:grid-cols-2">{facts.map(([label, value]) => <div key={label} className="rounded-xl border border-[#E5DCCF] bg-[#FAF7F2] p-3"><dt className="text-sm text-stone-700">{label}</dt><dd className="mt-1 font-semibold"><bdi>{value}</bdi></dd></div>)}</dl> : <p className="text-sm text-stone-700">{c.noFacts}</p>}</section>
   </section>;
 }

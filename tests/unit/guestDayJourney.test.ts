@@ -9,24 +9,26 @@ const meal = (id: string, extra: Partial<FoodMoment> = {}): FoodMoment => ({ id,
 const check = (phase: DailyCheckIn['timeOfDay'], extra: Partial<DailyCheckIn> = {}): DailyCheckIn => ({ id: `visual-checkin:${date}:${phase}`, date, timeOfDay: phase, time: '', createdAt: 1, wellbeing: {}, ...extra });
 
 describe('voluntary guest day journey', () => {
-  it.each([[4,59,undefined], [5,0,'sleep'], [10,59,'sleep'], [11,0,'lunch'], [17,59,'lunch'], [18,0,'dinner']])('uses the current eligible phase at %s:%s', (h,m,next) => {
+  it.each([[4,59,undefined], [5,0,'sleep'], [10,59,'sleep'], [11,0,'lunch'], [17,59,'lunch'], [18,0,'homecoming']])('uses the current eligible phase at %s:%s', (h,m,next) => {
     expect(getGuestDayJourney([], [], at(h as number,m as number)).next).toBe(next);
   });
   it('keeps partial sleep as partial; suggests breakfast without requiring an answer, then allows optional continuation', () => {
     const partial = check('morning', { sleep: { wakeFeeling: 'normal' }, visualObservedAt: { 'sleep.wakeFeeling': 1 } });
     const morning = getGuestDayJourney([], [partial], at(9));
-    expect(morning).toMatchObject({ next: 'breakfast', started: true, groups: [{ steps: [{ id:'sleep', status:'partial' }, { id:'breakfast',status:'not-recorded' }] }, expect.anything(),expect.anything()] });
-    expect(getGuestDayJourney([meal('b', { category: 'breakfast' })], [partial], at(9)).next).toBe('sleep');
+    expect(morning).toMatchObject({ next: 'breakfast', started: true, groups: [{ steps: [{ id:'sleep', status:'partial' }, { id:'breakfast',status:'not-recorded' }, {id:'morning-focus',status:'not-recorded'}] }, expect.anything(),expect.anything()] });
+    expect(getGuestDayJourney([meal('b', { category: 'breakfast' })], [partial], at(9)).next).toBe('morning-focus');
+    expect(getJourneySelection('sleep', morning, at(9))).toBe('check-in');
     const full = { ...partial, sleep: { wakeFeeling:'normal' as const,durationHours:7 }, visualObservedAt: { ...partial.visualObservedAt,'sleep.durationHours':2 } };
-    expect(getGuestDayJourney([meal('b', { category: 'breakfast' })], [full], at(9)).next).toBeUndefined();
+    expect(getGuestDayJourney([meal('b', { category: 'breakfast' })], [full], at(9)).next).toBe('morning-focus');
   });
   it('allows free recorded future categories but never suggests stale or future phases', () => {
     const rows = [meal('d', { category:'dinner' }),meal('l')];
     const midday = getGuestDayJourney(rows, [], at(12));
-    expect(midday.next).toBe('midday');
-    expect(midday.groups[2].steps[0].status).toBe('recorded');
-    expect(midday.groups[2].steps[1].status).toBe('later');
-    expect(getGuestDayJourney(rows, [], at(18)).next).toBe('evening');
+    expect(midday.next).toBe('afternoon');
+    expect(midday.groups[2].steps[1].status).toBe('recorded');
+    expect(midday.groups[2].steps[0].status).toBe('later');
+    expect(midday.energySteps[1].status).toBe('later');
+    expect(getGuestDayJourney(rows, [], at(18)).next).toBe('homecoming');
   });
   it('rejects seeded, duplicate, invalid, future, or ambiguous evidence; previous date cannot advance the journey', () => {
     const rows = [meal('moment-1'),meal('dup'),meal('dup',{date:getLocalDateKey(at(9,0,8))}),
@@ -44,9 +46,10 @@ describe('voluntary guest day journey', () => {
   it('derives from the local date, resets at rollover, and changes after data edits/deletion', () => {
     const rows = [meal('l')];
     const energy = check('midday',{ wellbeing:{energyLevel:3},visualObservedAt:{'wellbeing.energyLevel':20},time:'11:05' });
-    expect(getGuestDayJourney(rows,[energy],at(12)).next).toBeUndefined();
+    expect(getGuestDayJourney(rows,[energy],at(12)).next).toBe('afternoon');
+    expect(getGuestDayJourney(rows,[energy],at(12)).energySteps[0].status).toBe('recorded');
     expect(getGuestDayJourney([{...rows[0],category:'snack'}],[energy],at(12)).next).toBe('lunch');
-    expect(getGuestDayJourney(rows,[],at(12)).next).toBe('midday');
+    expect(getGuestDayJourney(rows,[],at(12)).next).toBe('afternoon');
     const nextDay = getGuestDayJourney(rows,[energy],at(5,0,10));
     expect(nextDay).toMatchObject({ date:getLocalDateKey(at(5,0,10)),next:'sleep',started:false });
   });
@@ -61,14 +64,14 @@ describe('direct journey step selection', () => {
     const select = (id: Parameters<typeof getJourneySelection>[0]) => getJourneySelection(id, journey, now);
     for (const id of ['breakfast', 'lunch', 'dinner'] as const) expect(select(id)).toBe('capture');
     for (const [id, allowed] of [['sleep',sleep],['midday',midday],['evening',evening]] as const) {
-      expect(journey.groups.flatMap(group => group.steps).find(step => step.id === id)?.selectable).toBe(allowed);
+      expect([...journey.groups.flatMap(group => group.steps), ...journey.energySteps].find(step => step.id === id)?.selectable).toBe(allowed);
       expect(select(id)).toBe(allowed ? 'check-in' : 'unavailable');
     }
   });
   it.each([[at(4,59), at(5)], [at(10,59), at(11)], [at(17,59), at(18)], [at(23,59), at(0,0,10)]])(
     'rejects all stale tiles across availability, phase or local date boundaries', (before, after) => {
       const rendered = getGuestDayJourney([], [], before);
-      for (const id of ['sleep','breakfast','lunch','midday','dinner','evening'] as const)
+      for (const id of ['sleep','breakfast','morning-focus','lunch','afternoon','homecoming','dinner','evening-routine','day-end','midday','evening'] as const)
         expect(getJourneySelection(id, rendered, after)).toBe('refresh');
     },
   );
@@ -77,6 +80,6 @@ describe('direct journey step selection', () => {
     const model = getGuestDayJourney(rows, [], noon);
     expect(model.groups[1].steps[0]).toMatchObject({ status:'recorded', selectable:true });
     expect(getJourneySelection('lunch', model, noon)).toBe('capture');
-    expect(model.next).toBe('midday');
+    expect(model.next).toBe('afternoon');
   });
 });
