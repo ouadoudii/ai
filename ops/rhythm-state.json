@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 582,
   "head": "6e7eda9ce85d81e46c39e755422a0d7dcdd62b97",
   "base": "08bc36e1232ce83b26bd9f4c7901e6ca9cc96e45",
   "tree": "4b5b9c073df5d007256ad308c18de23881555bcf",
   "branch": "fix/549-guest-checkin-partial",
-  "owner": "90661e86-eb29-4410-8d03-7311b8100323",
+  "owner": "ab23daf3-210e-4a50-941b-1c76a0b6d9f0",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-CHECKIN-PARTIAL-01"
@@ -17,5 +17,15 @@
     "run": "qa-582-independent-20261224T0812Z",
     "unit": 1837,
     "browser": 88
+  },
+  "ci": {
+    "run": 51542480428,
+    "conclusion": "success",
+    "jobs": [
+      159294501213,
+      159294501795,
+      159295031396,
+      159310380176
+    ]
   }
 }
