@@ -3,19 +3,13 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 583,
-  "head": "6871c1cdfc9fc07de64ea1f1ae4291ab7f2ebf9a",
+  "head": "a4b6fbdc22717fca89189ec5d546227eee03f766",
   "base": "8d50298526bf1c103c802afd5a9f47d845cffe6d",
-  "tree": "4489411b933f747f582ef7cabd09c1a7097667b5",
+  "tree": "0fb5429356f07426599d4d218d44e4aa2c9370e1",
   "branch": "feat/549-guest-journey-nine",
   "owner": "c9817b5e-1452-4cc4-a8ae-2aef91c6c18e",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-JOURNEY-NINE-01"
-  },
-  "qa": {
-    "verdict": "HOLD",
-    "run": "qa-583-20261224T184047Z",
-    "unit": 1852,
-    "browser": 98
   }
 }
