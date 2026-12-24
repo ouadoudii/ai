@@ -12,10 +12,36 @@ for (const viewport of [{name:'mobile',width:390,height:844},{name:'desktop',wid
         localStorage.setItem('nimmapp_checkins_v2','[]');
         localStorage.setItem('nimmapp_moments_v2',JSON.stringify([{id:'detail-locale',title:'Harira maison',label:'Dinner',category:'dinner',date,time:'19:15',location:'',imageUrl:'',rating:4,mood:'satisfied',hungerLevel:2,fullnessLevel:4,energyAfter:'energized',notes:'User note محفوظة',tags:[],createdAt:Date.now()}]));
         sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
+        // Real journal lock holds async bootstrap before either responsive
+        // navigation exists. This deterministically exercises the old race.
+        void navigator.locks.request('rhythm-device-journal-v1', async () => {
+          await new Promise<void>(release => {
+            (window as Window & { releaseDetailBoot?: () => void }).releaseDetailBoot = release;
+          });
+        });
       },{language:scenario.language});
       await page.goto('/');
-      const momentsNav=page.getByTestId('mobile-moments-nav');
-      if(await momentsNav.isVisible()) await momentsNav.click(); else await page.getByRole('navigation',{name:'التنقل الرئيسي'}).getByRole('button',{name:'لحظات',exact:true}).click();
+      await expect.poll(() => page.evaluate(async () => (await navigator.locks.query()).pending?.some(lock=>lock.name==='rhythm-device-journal-v1'))).toBe(true);
+      const mobileNav=page.getByTestId('mobile-moments-nav');
+      const desktopNav=page.getByTestId('desktop-moments-nav');
+      // Both are absent while boot waits: the former isVisible() branch
+      // necessarily chose the desktop fallback even on a mobile viewport.
+      await expect(mobileNav).toHaveCount(0);
+      await expect(desktopNav).toHaveCount(0);
+      // The photo-edit and keyboard specs used the opposite branch, and
+      // voice specs used the same transient visibility of capture controls.
+      const desktopCapture=page.getByTestId('desktop-capture-button');
+      const mobileCapture=page.getByTestId('primary-capture-button');
+      await expect(desktopCapture).toHaveCount(0);
+      await expect(mobileCapture).toHaveCount(0);
+      expect(await page.evaluate(()=>matchMedia('(min-width: 768px)').matches)).toBe(viewport.name==='desktop');
+      const target=viewport.name==='mobile'?mobileNav:page.getByRole('navigation',{name:'التنقل الرئيسي'}).getByRole('button',{name:'لحظات',exact:true});
+      await page.evaluate(() => (window as Window & { releaseDetailBoot?: () => void }).releaseDetailBoot?.());
+      await expect(target).toBeVisible();
+      await expect(viewport.name==='mobile'?desktopNav:mobileNav).toBeHidden();
+      await expect(viewport.name==='mobile'?mobileCapture:desktopCapture).toBeVisible();
+      await expect(viewport.name==='mobile'?desktopCapture:mobileCapture).toBeHidden();
+      await target.click();
       await page.getByText('Harira maison').first().click();
       await expect(page.locator('html')).toHaveAttribute('lang','ar');
       await expect(page.locator('html')).toHaveAttribute('dir','rtl');

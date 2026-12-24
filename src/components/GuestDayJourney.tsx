@@ -4,14 +4,17 @@ import type { VisualCheckInSession } from '../utils/visualCheckIn';
 import type { DailyCheckIn, FoodMoment, MomentCategory } from '../types';
 import { getGuestDayJourney, getJourneySelection, isJourneyCheckInTarget, type JourneyCheckInTarget, type JourneyStepId } from '../utils/guestDayJourney';
 
+import { isJourneyObservationMoment, journeyMomentPhase, type JourneyObservationMoment } from '../utils/journeyObservation';
+import { journeyObservationLabels } from '../utils/journeyObservationCopy';
+
 const copy = {
   ar: {
     heading: 'رحلة يومك', description: 'خطوات اختيارية حسب وقتك. سجّل فقط ما تعرفه.',
     start: 'ابدأ', continue: 'تابع', review: 'افتح يومياتك', skip: 'تخطّ الآن',
     wait: 'يمكنك تسجيل وجبة في أي وقت.', noNext: 'يمكنك مراجعة تسجيلاتك أو إضافة وجبة في أي وقت.',
     morning: 'الصباح', middayPhase: 'منتصف اليوم', eveningPhase: 'المساء',
-    sleep: 'النوم', breakfast: 'فطور', lunch: 'غداء', midday: 'الطاقة', dinner: 'عشاء', evening: 'الطاقة',
-    energyMidday: 'طاقة منتصف اليوم', energyEvening: 'طاقة المساء',
+    sleep: 'استيقاظ', breakfast: 'فطور', lunch: 'غداء', midday: 'الطاقة', dinner: 'عشاء', evening: 'الطاقة',
+    energyMidday: 'طاقة منتصف اليوم', energyEvening: 'طاقة المساء', separateEnergy: 'تسجيلات الطاقة الإضافية', optionalAnswer: 'أضف إجابة اختيارية',
     logMeal: 'سجّل وجبة', anotherMeal: 'أضف وجبة أخرى', openAnswers: 'افتح الإجابات',
     sleepUnavailable: 'من ٥ صباحاً', middayUnavailable: '١١:٠٠–١٧:٥٩', eveningUnavailable: '١٨:٠٠–٢٣:٥٩',
     unavailableHint: 'يمكنك مراجعة الإجابات المسجّلة في يومياتك.',
@@ -22,8 +25,8 @@ const copy = {
     start: 'Start', continue: 'Continue', review: 'Open your journal', skip: 'Skip for now',
     wait: 'You can log a meal at any time.', noNext: 'Review your entries or add a meal whenever you like.',
     morning: 'Morning', middayPhase: 'Midday', eveningPhase: 'Evening',
-    sleep: 'Sleep', breakfast: 'Breakfast', lunch: 'Lunch', midday: 'Energy', dinner: 'Dinner', evening: 'Energy',
-    energyMidday: 'Midday energy', energyEvening: 'Evening energy',
+    sleep: 'Wake', breakfast: 'Breakfast', lunch: 'Lunch', midday: 'Energy', dinner: 'Dinner', evening: 'Energy',
+    energyMidday: 'Midday energy', energyEvening: 'Evening energy', separateEnergy: 'Additional energy check-ins', optionalAnswer: 'Add optional answer',
     logMeal: 'Log meal', anotherMeal: 'Add another', openAnswers: 'Open answers',
     sleepUnavailable: 'From 05:00', middayUnavailable: '11:00–17:59', eveningUnavailable: '18:00–23:59',
     unavailableHint: 'Review recorded answers in your journal.',
@@ -40,13 +43,14 @@ type Props = {
   onCapture: (category: MomentCategory) => void;
   onCheckIn: () => void;
   onJourneyCheckIn: (target: JourneyCheckInTarget, session: VisualCheckInSession) => void;
+  onJourneyObservation: (target: JourneyObservationMoment, session: VisualCheckInSession) => void;
   onJournal: () => void;
 };
 
-export function GuestDayJourney({ moments, checkIns, locale, journey, onRefresh, onCapture, onCheckIn, onJourneyCheckIn, onJournal }: Props) {
+export function GuestDayJourney({ moments, checkIns, locale, journey, onRefresh, onCapture, onCheckIn, onJourneyCheckIn, onJourneyObservation, onJournal }: Props) {
   const c = copy[locale];
   const heading = React.useId();
-  const stepName = (id: JourneyStepId) => id === 'midday' ? c.energyMidday : id === 'evening' ? c.energyEvening : c[id];
+  const stepName = (id: JourneyStepId) => isJourneyObservationMoment(id) ? journeyObservationLabels[locale][id] : id === 'midday' ? c.energyMidday : id === 'evening' ? c.energyEvening : c[id];
   const open = () => {
     const freshNow = new Date();
     const actual = getGuestDayJourney(moments, checkIns, freshNow);
@@ -54,6 +58,7 @@ export function GuestDayJourney({ moments, checkIns, locale, journey, onRefresh,
     // render; show the new suggestion and wait for affirmative user action.
     if (actual.date !== journey.date || actual.phase !== journey.phase || actual.next !== journey.next) { onRefresh(); return; }
     if (!actual.next) onJournal();
+    else if (isJourneyObservationMoment(actual.next)) onJourneyObservation(actual.next, actual.session);
     else if (actual.next === 'sleep' || actual.next === 'midday' || actual.next === 'evening') onCheckIn();
     else onCapture(actual.next);
   };
@@ -62,8 +67,25 @@ export function GuestDayJourney({ moments, checkIns, locale, journey, onRefresh,
     const action = getJourneySelection(id, journey, now);
     if (action === 'refresh') { onRefresh(); return; }
     if (action === 'unavailable') return;
-    if (isJourneyCheckInTarget(id)) onJourneyCheckIn(id, journey.session);
+    if (isJourneyObservationMoment(id)) onJourneyObservation(id, journey.session);
+    else if (isJourneyCheckInTarget(id)) onJourneyCheckIn(id, journey.session);
     else onCapture(id);
+  };
+  const tile = (step: (typeof journey.groups)[number]['steps'][number], energy = false) => {
+    const Icon = step.status === 'recorded' ? Check : step.status === 'partial' ? Minus : step.status === 'later' ? Clock3 : Circle;
+    const observation = isJourneyObservationMoment(step.id);
+    const availablePhase = observation ? journeyMomentPhase[step.id] : undefined;
+    const hint = !step.selectable
+      ? step.id === 'sleep' || availablePhase === 'morning' ? c.sleepUnavailable : step.id === 'midday' || availablePhase === 'midday' ? c.middayUnavailable : c.eveningUnavailable
+      : observation ? step.status === 'recorded' ? c.openAnswers : c.optionalAnswer : isJourneyCheckInTarget(step.id) ? c.openAnswers : step.status === 'recorded' ? c.anotherMeal : c.logMeal;
+    return <li key={step.id} data-testid={`journey-step-${step.id}`} data-state={step.status} className="min-w-0 text-xs leading-tight">
+      <button type="button" aria-label={`${stepName(step.id)}: ${c[step.status]} · ${hint}`} aria-disabled={!step.selectable} onClick={() => select(step.id)}
+        data-testid={`journey-select-${step.id}`} data-journey-observation={observation ? step.id : undefined}
+        className="flex min-h-11 w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-lg border border-[#E5DAC6] bg-white px-1 py-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F] aria-disabled:bg-transparent">
+        <span data-testid="journey-step-label" className="block font-bold">{energy ? (step.id === 'midday' ? c.middayPhase : c.eveningPhase) : stepName(step.id)}</span>
+        <span className="block text-[10px] text-[#5E5A52]"><Icon size={12} aria-hidden="true" className="me-1 inline-block align-text-bottom text-[#87550F]" />{c[step.status]}</span>
+        <span className="block w-full break-words text-[10px] font-semibold text-[#62513A]">{hint}</span>
+      </button></li>;
   };
   return (
     <section aria-labelledby={heading} data-testid="guest-day-journey" data-journey-date={journey.date}
@@ -86,28 +108,14 @@ export function GuestDayJourney({ moments, checkIns, locale, journey, onRefresh,
               className={`min-w-0 rounded-xl border p-2 ${current ? 'border-[#C79A49] bg-[#FAEFD8]' : 'border-[#E5DAC6] bg-white'}`}>
               <h3 className="mb-1 text-xs font-black text-[#62513A]">{phaseLabel}</h3>
               <ul className="grid grid-cols-2 gap-2 @[400px]:grid-cols-1 @[400px]:gap-1.5">
-                {group.steps.map(step => {
-                  const Icon = step.status === 'recorded' ? Check : step.status === 'partial' ? Minus : step.status === 'later' ? Clock3 : Circle;
-                  const hint = !step.selectable
-                    ? step.id === 'sleep' ? c.sleepUnavailable : step.id === 'midday' ? c.middayUnavailable : c.eveningUnavailable
-                    : isJourneyCheckInTarget(step.id) ? c.openAnswers : step.status === 'recorded' ? c.anotherMeal : c.logMeal;
-                  return <li key={step.id} data-testid={`journey-step-${step.id}`} data-state={step.status}
-                    className="min-w-0 text-xs leading-tight">
-                    <button type="button" aria-label={`${stepName(step.id)}: ${c[step.status]} · ${hint}`} aria-disabled={!step.selectable} onClick={() => select(step.id)}
-                      data-testid={`journey-select-${step.id}`}
-                      className="flex min-h-11 w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-lg border border-[#E5DAC6] bg-white px-0.5 py-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F] aria-disabled:bg-transparent aria-[disabled=false]:hover:border-[#C79A49]">
-                    <span data-testid="journey-step-label" className="block font-bold">{c[step.id]}</span>
-                    <span className="block text-[10px] text-[#5E5A52]"><Icon size={12} aria-hidden="true" className="me-1 inline-block align-text-bottom text-[#87550F]" />{c[step.status]}</span>
-                    <span className="block w-full break-words text-[10px] font-semibold text-[#62513A]">{hint}</span>
-                    </button>
-                  </li>;
-                })}
+                {group.steps.map(step => tile(step))}
               </ul>
             </div>
           );
         })}
       </div>
-      {journey.groups.some(group => group.steps.some(step => !step.selectable)) && <p className="mt-2 text-xs text-[#5E5A52]">{c.unavailableHint}</p>}
+      <div className="mt-3 border-t border-[#E5DAC6] pt-2"><h3 className="mb-1 text-xs font-bold text-[#62513A]">{c.separateEnergy}</h3><ul data-testid="journey-extra-energy" className="grid grid-cols-2 gap-2">{journey.energySteps.map(step => tile(step, true))}</ul></div>
+      {journey.groups.some(group => group.steps.some(step => !step.selectable)) || journey.energySteps.some(step => !step.selectable) ? <p className="mt-2 text-xs text-[#5E5A52]">{c.unavailableHint}</p> : null}
       {!journey.next && <p className="mt-3 text-xs text-[#5E5A52]">{journey.available ? c.noNext : c.wait}</p>}
       <button type="button" data-testid="guest-journey-continue" onClick={open}
         className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1E2433] px-3 py-2 text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">

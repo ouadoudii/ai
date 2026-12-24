@@ -30,7 +30,7 @@ for (const locale of ['ar', 'en'] as const) {
     // The journey is now directly selectable. Preserve the existing
     // capture → journey → check-in → discoveries sequence and assert every
     // added focus stop (including explained, temporarily unavailable slots).
-    for (const step of ['sleep', 'breakfast', 'lunch', 'midday', 'dinner', 'evening']) {
+    for (const step of ['sleep', 'breakfast', 'morning-focus', 'lunch', 'afternoon', 'homecoming', 'dinner', 'evening-routine', 'day-end', 'midday', 'evening']) {
       await page.keyboard.press('Tab');
       await expect(areas.getByTestId(`journey-select-${step}`)).toBeFocused();
     }

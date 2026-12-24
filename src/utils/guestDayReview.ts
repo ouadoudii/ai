@@ -3,6 +3,8 @@ import { countInsightsObservedDays } from './insightsObservedDays';
 import { getCatalogDish } from './visualMealCatalog';
 import { getRecordedCheckInObservation, isObservationDateKey, readVisualObservation, visualCheckInId } from './visualObservation';
 import { getLocalDateKey } from './dateKey';
+import { journeyObservationMoments, readJourneyObservation } from './journeyObservation';
+import type { JourneyObservation } from '../types';
 import { guestCheckInClockEligibility } from './guestSleepEnergy';
 
 const knownCategories = ['breakfast', 'lunch', 'dinner', 'snack', 'coffee', 'dessert', 'drinks', 'travel'] as const;
@@ -35,6 +37,7 @@ export interface GuestDayReview {
   wake?: 'refreshed' | 'normal' | 'tired' | 'exhausted';
   midday?: number;
   evening?: number;
+  journey?: JourneyObservation[];
 }
 
 /** Derive from recorded raw rows only. Duplicate meal identities are ambiguous;
@@ -48,7 +51,8 @@ export function getGuestDayReviews(moments: readonly FoodMoment[], checkIns: rea
   const hasEligibleClock = guestCheckInClockEligibility(now);
   const rows = checkIns.filter(row => row && typeof row.date === 'string' && isObservationDateKey(row.date) && row.date <= today &&
     (row.timeOfDay === 'morning' || row.timeOfDay === 'midday' || row.timeOfDay === 'evening') && row.id === visualCheckInId(row.date, row.timeOfDay) && hasEligibleClock(row));
-  const dates = new Set([...meals.map(meal => meal.date), ...rows.map(row => row.date)]);
+  const candidateJourneyDates = checkIns.filter(row => row?.journeyObservation && isObservationDateKey(row.date) && row.date <= today).map(row => row.date);
+  const dates = new Set([...meals.map(meal => meal.date), ...rows.map(row => row.date), ...candidateJourneyDates]);
   return [...dates].sort((a, b) => b.localeCompare(a)).map(date => {
     const day: GuestDayReview = {
       date,
@@ -63,8 +67,13 @@ export function getGuestDayReviews(moments: readonly FoodMoment[], checkIns: rea
       midday: visualReading(rows, date, 'midday', 'wellbeing.energyLevel', now),
       evening: visualReading(rows, date, 'evening', 'wellbeing.energyLevel', now),
     };
+    const observations = journeyObservationMoments.flatMap(moment => {
+      const answer = readJourneyObservation(checkIns, date, moment, now).row?.journeyObservation;
+      return answer ? [answer] : [];
+    });
+    if (observations.length) day.journey = observations;
     return day;
-  }).filter(day => day.meals.length || day.duration !== undefined || day.wake !== undefined || day.midday !== undefined || day.evening !== undefined);
+  }).filter(day => day.meals.length || day.duration !== undefined || day.wake !== undefined || day.midday !== undefined || day.evening !== undefined || Boolean(day.journey?.length));
 }
 
 /** Today's shortcut and its click boundary share exactly the existing review

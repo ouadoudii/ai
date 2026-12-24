@@ -110,8 +110,11 @@ function quarantineUnclaimedJournal() {
     if(localStorage.getItem(key)!==null)throw new JournalConflict();
   }
 }
-export function initializeScope(): Promise<Scope> {
+export function initializeScope(isActive: () => boolean = () => true): Promise<Scope> {
   return withJournalLock(() => {
+    // A fatal startup can occur while waiting for the lock. Never start the
+    // migration after that point; the synchronous ownership check is unchanged.
+    if (!isActive()) throw new JournalConflict();
     const existing = getScope();
     const id = identity();
     if (existing) {

@@ -85,7 +85,8 @@ for (const locale of ['ar','en'] as const) {
     await start.click(); await editor.getByRole('button',{name:c.dish,exact:true}).click();
     await editor.getByRole('button',{name:c.save,exact:true}).click();
     await expect(step('breakfast')).toHaveAttribute('data-state','recorded');
-    await expect(journey).toHaveAttribute('data-journey-next','sleep');
+    await expect(journey).toHaveAttribute('data-journey-next','morning-focus');
+    await expect(step('sleep')).toHaveAttribute('data-state','partial');
     // A real edit and delete change the guide, not a separate progress ledger.
     await page.locator('[data-visual-moment-id]').first().click();
     await page.getByTestId('moment-detail-modal').getByRole('button',{name:c.edit,exact:true}).click();
@@ -113,14 +114,17 @@ for (const locale of ['ar','en'] as const) {
     await start.click(); await editor.getByRole('button',{name:c.dish,exact:true}).click();
     await expect(editor.getByRole('button',{name:c.lunch,exact:true})).toHaveAttribute('aria-pressed','true');
     await editor.getByRole('button',{name:c.save,exact:true}).click();
-    await expect(journey).toHaveAttribute('data-journey-next','midday');
+    await expect(journey).toHaveAttribute('data-journey-next','afternoon');
     await start.click();
+    await expect(page.getByTestId('journey-observation-dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await journey.getByTestId('journey-select-midday').click();
     await expect(check.getByTestId('visual-energy-check-in')).toBeVisible();
     await expect(check.getByTestId('visual-energy-check-in')).toContainText(locale==='ar'?'كيف طاقتك الآن في منتصف اليوم؟':'How is your energy this afternoon?');
     await page.keyboard.press('Escape');
     await page.clock.setSystemTime(new Date('2026-01-09T05:00:00Z')); // 18 local
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-    await expect(journey).toHaveAttribute('data-journey-next','dinner');
+    await expect(journey).toHaveAttribute('data-journey-next','homecoming');
     await page.clock.setSystemTime(new Date('2026-01-09T11:00:00Z')); // midnight local; deliberately without focus
     await start.click(); // stale action must not launch any dialog
     await expect(editor).toHaveCount(0);

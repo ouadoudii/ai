@@ -29,8 +29,9 @@ test.describe('timeline meal keyboard access', () => {
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]').some((entry: { id?: string }) => entry.id === 'keyboard-meal'))).toBe(true);
     const desktopTimeline = page.getByRole('navigation',{name:'التنقل الرئيسي'}).getByRole('button',{name:'لحظات',exact:true});
     const mobileTimeline = page.getByTestId('mobile-moments-nav');
-    if (await desktopTimeline.isVisible().catch(() => false)) await desktopTimeline.click();
-    else await mobileTimeline.click();
+    const target = await page.evaluate(() => matchMedia('(min-width: 768px)').matches) ? desktopTimeline : mobileTimeline;
+    await expect(target).toBeVisible();
+    await target.click();
     await expect(page.getByTestId('moments-timeline')).toBeVisible();
   });
 

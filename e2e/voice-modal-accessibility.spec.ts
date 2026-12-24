@@ -18,6 +18,7 @@ async function openVoice(page: import('@playwright/test').Page, viewport: 'deskt
   const opener = viewport === 'desktop'
     ? page.getByTestId('desktop-capture-button')
     : page.getByTestId('primary-capture-button');
+  await expect(opener).toBeVisible();
   await opener.click();
   await page.locator('[data-capture-method="voice"]').click();
   return { opener, dialog: page.getByRole('dialog', { name: 'قل ماذا أكلت' }) };
@@ -83,7 +84,7 @@ test('Escape during recording uses the same stop-and-cancel path exactly once', 
     });
   });
   await prepare(page);
-  const captureViewport = await page.getByTestId('desktop-capture-button').isVisible() ? 'desktop' : 'mobile';
+  const captureViewport = await page.evaluate(() => matchMedia('(min-width: 768px)').matches) ? 'desktop' : 'mobile';
   const { dialog } = await openVoice(page, captureViewport);
   await dialog.getByRole('button', { name: 'ابدأ التسجيل' }).click();
   await expect(dialog.getByRole('button', { name: 'إيقاف التسجيل' })).toBeVisible();

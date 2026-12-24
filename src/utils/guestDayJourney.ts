@@ -1,20 +1,22 @@
 import type { DailyCheckIn, FoodMoment, TimeOfDayPhase } from '../types';
 import { getGuestDayReviews, guestReviewTime } from './guestDayReview';
 import { getCurrentPhase, isPhaseAvailable } from './phaseAvailability';
+import { isJourneyObservationMoment, journeyMomentPhase, type JourneyObservationMoment } from './journeyObservation';
 import { getVisualCheckInSession, type VisualCheckInSession } from './visualCheckIn';
 
-export type JourneyStepId = 'sleep' | 'breakfast' | 'lunch' | 'midday' | 'dinner' | 'evening';
+export type JourneyStepId = 'sleep' | 'breakfast' | 'lunch' | 'midday' | 'dinner' | 'evening' | JourneyObservationMoment;
 export type JourneyCheckInTarget = 'sleep' | 'midday' | 'evening';
 export const isJourneyCheckInTarget = (id: JourneyStepId): id is JourneyCheckInTarget =>
   id === 'sleep' || id === 'midday' || id === 'evening';
 export const canSelectJourneyStep = (id: JourneyStepId, session: VisualCheckInSession): boolean =>
+  isJourneyObservationMoment(id) ? session.sleepAvailable && (journeyMomentPhase[id] === 'morning' || (journeyMomentPhase[id] === 'midday' ? session.energyPhase !== null : session.energyPhase === 'evening')) :
   !isJourneyCheckInTarget(id) || (id === 'sleep' ? session.sleepAvailable : session.energyPhase === id);
 
 type JourneyStatus = 'recorded' | 'partial' | 'not-recorded' | 'later';
 const phases: ReadonlyArray<{ phase: TimeOfDayPhase; ids: readonly JourneyStepId[] }> = [
-  { phase: 'morning', ids: ['sleep', 'breakfast'] },
-  { phase: 'midday', ids: ['lunch', 'midday'] },
-  { phase: 'evening', ids: ['dinner', 'evening'] },
+  { phase: 'morning', ids: ['sleep', 'breakfast', 'morning-focus'] },
+  { phase: 'midday', ids: ['lunch', 'afternoon'] },
+  { phase: 'evening', ids: ['homecoming', 'dinner', 'evening-routine', 'day-end'] },
 ];
 
 export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: readonly DailyCheckIn[], now: Date) {
@@ -29,6 +31,7 @@ export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: rea
     (meal.time === '' || (guestReviewTime(meal.time) !== undefined && meal.time <= clock)));
   const mealCategories = new Set(meals.map(meal => meal.category));
   const sleepPartial = review?.duration !== undefined || review?.wake !== undefined;
+  const hasObservation = (id: JourneyObservationMoment) => review?.journey?.some(row => row.moment === id) ? 'recorded' as const : 'not-recorded' as const;
   const statuses: Record<JourneyStepId, JourneyStatus> = {
     sleep: review?.duration !== undefined && review.wake !== undefined ? 'recorded' : sleepPartial ? 'partial' : 'not-recorded',
     breakfast: mealCategories.has('breakfast') ? 'recorded' : 'not-recorded',
@@ -36,6 +39,8 @@ export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: rea
     midday: review?.midday !== undefined ? 'recorded' : 'not-recorded',
     dinner: mealCategories.has('dinner') ? 'recorded' : 'not-recorded',
     evening: review?.evening !== undefined ? 'recorded' : 'not-recorded',
+    'morning-focus': hasObservation('morning-focus'), afternoon: hasObservation('afternoon'),
+    homecoming: hasObservation('homecoming'), 'evening-routine': hasObservation('evening-routine'), 'day-end': hasObservation('day-end'),
   };
   // An explicit meal already recorded is still real before its conventional
   // phase. No future meal or stale energy slot is suggested.
@@ -47,6 +52,8 @@ export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: rea
       status: !isPhaseAvailable(group.phase, hour) && statuses[id] === 'not-recorded' ? 'later' as const : statuses[id],
     })),
   }));
+  const energySteps = (['midday','evening'] as const).map(id => ({ id, selectable: canSelectJourneyStep(id, session),
+    status: !isPhaseAvailable(id, hour) && statuses[id] === 'not-recorded' ? 'later' as const : statuses[id] }));
   const current = groups.find(group => group.phase === phase);
   const available = isPhaseAvailable(phase, hour);
   const candidates = available ? current?.steps.filter(step => step.status === 'not-recorded' || step.status === 'partial') ?? [] : [];
@@ -57,10 +64,10 @@ export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: rea
     session,
     phase,
     available,
-    groups,
+    groups, energySteps,
     recordedCategories: mealCategories,
     next,
-    started: Boolean(meals.length || sleepPartial || review?.midday !== undefined || review?.evening !== undefined),
+    started: Boolean(meals.length || sleepPartial || review?.midday !== undefined || review?.evening !== undefined || review?.journey?.length),
   };
 }
 
@@ -68,10 +75,10 @@ export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: rea
 // a different slot when the rendered date or availability window is stale.
 export function getJourneySelection(
   id: JourneyStepId, rendered: ReturnType<typeof getGuestDayJourney>, now: Date,
-): 'refresh' | 'unavailable' | 'capture' | 'check-in' {
+): 'refresh' | 'unavailable' | 'capture' | 'check-in' | 'observation' {
   const session = getVisualCheckInSession(now);
   if (session.date !== rendered.session.date || session.sleepAvailable !== rendered.session.sleepAvailable ||
       session.energyPhase !== rendered.session.energyPhase) return 'refresh';
   if (!canSelectJourneyStep(id, session)) return 'unavailable';
-  return isJourneyCheckInTarget(id) ? 'check-in' : 'capture';
+  return isJourneyObservationMoment(id) ? 'observation' : isJourneyCheckInTarget(id) ? 'check-in' : 'capture';
 }

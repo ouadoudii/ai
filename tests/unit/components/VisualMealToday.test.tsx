@@ -11,7 +11,7 @@ afterEach(() => vi.useRealTimers());
 const noop = () => {};
 const renderToday = (moments: FoodMoment[] = [], checkIns: DailyCheckIn[] = [], recordedMoments = moments) =>
   renderToStaticMarkup(<VisualMealToday moments={moments} recordedMoments={recordedMoments} checkIns={checkIns} onCapture={noop}
-    onReviewToday={()=>false} onCheckIn={noop} onJourneyCheckIn={noop} onDiscoveries={noop} onJournal={noop} onSelectMoment={noop} onRepeatMeal={noop} />);
+    onReviewToday={()=>false} onCheckIn={noop} onJourneyCheckIn={noop} onJourneyObservation={noop} onDiscoveries={noop} onJournal={noop} onSelectMoment={noop} onRepeatMeal={noop} />);
 
 const meal = (id: string, date: string) => ({
   id, date, title: id, category: 'meal', label: '', time: '', location: '', imageUrl: '', tags: [], createdAt: 1,
@@ -66,9 +66,10 @@ describe('picture-first Today', () => {
     expect(withSnack).toContain('data-testid="guest-meal-snack" data-recorded="true"');
   });
 
-  it('renders six direct actions with distinct energy names, time bounds and add-another copy', () => {
+  it('renders nine daily actions plus two separately labelled energy actions, time bounds and add-another copy', () => {
     const page = renderToday([{...meal('real-lunch', '2026-11-20'), category:'lunch'}]);
-    expect(page.match(/data-testid="journey-select-/g)).toHaveLength(6);
+    expect(page.match(/data-testid="journey-select-/g)).toHaveLength(11);
+    expect(page.match(/data-journey-observation=/g)).toHaveLength(5);
     expect(page).toContain('Midday energy: Not recorded · Open answers');
     expect(page).toContain('Evening energy: Later · 18:00–23:59');
     expect(page).toContain('Lunch: Recorded · Add another');

@@ -32,6 +32,18 @@ describe('journal-scope generation and locking', () => {
     expect(records.get('test')).toBe('ab');
   });
 
+  it('refuses to start queued initialization after fatal cancellation without altering raw journal or scope', async () => {
+    records.set(MODE_KEY, 'guest');
+    records.set('nimmapp_moments_v1', '[{"id":"legacy","title":"private","date":"2026-12-24","time":""}]');
+    records.set('nimmapp_moments_v2','[]');
+    const before = [...records];
+    let active = true;
+    const pending = initializeScope(() => active);
+    active = false;
+    await expect(pending).rejects.toBeInstanceOf(JournalConflict);
+    expect([...records]).toEqual(before);
+  });
+
   it('invalidates an old guest even after returning to guest (ABA), clears legacy and baseline', async () => {
     records.set(MODE_KEY, 'guest');
     const old = await initializeScope();
