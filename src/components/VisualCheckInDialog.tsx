@@ -23,6 +23,8 @@ const labels = {
     inherited: 'إجابة سابقة محفوظة', save: 'احفظ الإجابات', cancel: 'إلغاء', close: 'إغلاق',
     expired: 'تغيّر الوقت أو اليوم. أغلق هذه النافذة وافتح تسجيل اليوم من جديد.',
     changed: 'تعذّر العثور على الوجبة أو حفظ هذه الإجابة. أغلق النافذة وحاول مرة أخرى.',
+    partial: 'حُفظت بعض الإجابات فقط على هذا الجهاز. يمكنك إعادة محاولة حفظ الإجابات نفسها أو الإغلاق ومراجعة السجل.',
+    unknown: 'تعذّر التأكد مما حُفظ على هذا الجهاز. أغلق النافذة وأعد تحميل الصفحة وراجع السجل قبل المحاولة من جديد.',
     empty: 'لم تتم إضافة إجابات جديدة.', storage: 'لم تُحفظ الإجابات على هذا الجهاز. حاول مرة أخرى.',
   },
   en: {
@@ -40,6 +42,8 @@ const labels = {
     inherited: 'Earlier recorded answer', save: 'Save answers', cancel: 'Cancel', close: 'Close',
     expired: 'The time or date changed. Close this and open today’s check-in again.',
     changed: 'This answer or meal is no longer available. Close the check-in and try again.',
+    partial: 'Only some answers were saved on this device. Retry the same answers, or close and review your journal.',
+    unknown: 'We could not confirm which answers were saved on this device. Close, reload and review your journal before trying again.',
     empty: 'No new answers were added.', storage: 'Your answers were not saved on this device. Please try again.',
   },
 } as const;
@@ -81,7 +85,7 @@ function Answer<T extends string | number>({ caption, choices, previous, own, va
   );
 }
 
-type SaveError = 'expired' | 'changed' | 'empty' | 'storage' | 'conflict';
+type SaveError = 'expired' | 'changed' | 'empty' | 'storage' | 'conflict' | 'partial' | 'unknown';
 type Props = {
   session: VisualCheckInSession;
   energyOnly?: boolean;
@@ -141,7 +145,7 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, energyOnly = fal
   const changed = sleepDuration !== undefined || wakeFeeling !== undefined || energy !== undefined || meal?.hunger !== undefined || meal?.fullness !== undefined;
   const saving = React.useRef(false);
   const save = async () => {
-    if (!changed || saving.current) return;
+    if (!changed || saving.current || error === "unknown") return;
     saving.current=true;
     try {
     const result = await onSave({ date: session.date, energyPhase: session.energyPhase, sleepDuration, wakeFeeling, energy, meal });
@@ -157,6 +161,7 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, energyOnly = fal
         <button ref={close} type="button" aria-label={copy.close} className={choiceClass} onClick={onCancel}><X size={19} aria-hidden="true" /></button>
       </div>
       <div className="space-y-5 px-4 py-4 sm:px-6">
+        <fieldset disabled={error === "partial" || error === "unknown"} className="space-y-5">
         {!showEnergyOnly && session.sleepAvailable && <section className="space-y-3 rounded-2xl bg-[#F1ECE5] p-3" data-testid="visual-sleep-check-in">
           <h3 className="flex items-center gap-2 font-black"><MoonStar aria-hidden="true" size={19} />{copy.sleep}</h3>
           <p className="text-sm text-stone-600">{copy.exact}</p>
@@ -193,11 +198,12 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, energyOnly = fal
               previous={pickedMeal.mealFullness} own value={meal?.fullness} onChange={fullness => setMeal(current => ({ ...current!, fullness }))} copy={copy} />
           </div>}
         </section>}
+        </fieldset>
         {error && <p role="alert" className="text-sm font-semibold text-amber-950">{error === "conflict" ? (locale === "ar" ? "تغيّر السجل في نافذة أخرى. لم يُحفظ التعديل. أعد تحميل الصفحة قبل المحاولة." : "The journal changed in another tab. This change was not saved. Reload before trying again.") : copy[error]}</p>}
       </div>
       <div className="sticky bottom-0 flex justify-end gap-2 border-t border-stone-200 bg-[#FFFDF8] p-3 sm:px-6">
         <button type="button" className={choiceClass} onClick={onCancel}>{copy.cancel}</button>
-        <button type="button" onClick={save} disabled={!changed} className="min-h-11 rounded-xl bg-[#395332] px-5 text-sm font-bold text-white disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]">{copy.save}</button>
+        <button type="button" onClick={save} disabled={!changed || error === "unknown"} className="min-h-11 rounded-xl bg-[#395332] px-5 text-sm font-bold text-white disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]">{copy.save}</button>
       </div>
     </dialog>
   );

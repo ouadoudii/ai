@@ -12,7 +12,7 @@ import { VisualSleepEnergyDiscoveries } from "./components/VisualSleepEnergyDisc
 import { eligibleGuestSleepEnergyCheckIns, getGuestSleepEnergy } from "./utils/guestSleepEnergy";
 import { VisualCheckInDialog } from "./components/VisualCheckInDialog";
 import { canSelectJourneyStep, type JourneyCheckInTarget } from "./utils/guestDayJourney";
-import { getVisualCheckInSession, saveVisualCheckIn, type VisualCheckInSession } from "./utils/visualCheckIn";
+import { equalVisualJournalRaw, getVisualCheckInSession, readVisualJournalRaw, saveVisualCheckIn, type VisualJournalRaw, type VisualCheckInDelta, type VisualCheckInSession } from "./utils/visualCheckIn";
 import { VisualMealToday } from "./components/VisualMealToday";
 import { visualMealImage, visualMealTitle } from "./utils/visualMealCatalog";
 import { MobileBottomNav } from "./components/MobileBottomNav";
@@ -59,7 +59,7 @@ import { createVoiceSubmissionSession } from "./utils/voiceSubmissionSession";
 import { useLanguage } from "./i18n";
 import { repeatMeal } from "./utils/repeatMeal";
 import { buildDiscoveryCoachDraft } from "./utils/discoveryCoachDraft";
-import { JournalConflict, readJournal, scopedJournal, type Scope, JOURNAL_SCOPE_KEY } from "./auth/journalScope";
+import { assertScope, JournalConflict, readJournal, scopedJournal, type Scope, JOURNAL_SCOPE_KEY } from "./auth/journalScope";
 import type { CaryMemorySnapshot } from "./auth/caryCloudMemory";
 import type { CheckInPersistenceFailure } from "./utils/momentPersistence";
 
@@ -171,7 +171,9 @@ export default function App({
   const [visualCheckIn, setVisualCheckIn] = React.useState<(VisualSession & { epoch: number }) | null>(null);
   const visualEpoch = React.useRef(0);
   const visualBaseline = React.useRef<CaryMemorySnapshot | null>(null);
+  const visualRetry = React.useRef<{ epoch: number; generation: string; raw: VisualJournalRaw; delta: string; remaining: VisualCheckInDelta } | "unknown" | null>(null);
   const openVisualCheckIn = (session: VisualSession) => {
+    visualRetry.current = null;
     const epoch = ++visualEpoch.current;
     visualBaseline.current = { moments, checkIns };
     setVisualCheckIn({ ...session, epoch });
@@ -1078,7 +1080,7 @@ export default function App({
         <VisualCheckInDialog key={visualCheckIn.epoch} session={visualCheckIn} energyOnly={Boolean(visualCheckIn.energyOnlyAt)} journeyTarget={visualCheckIn.journeyTarget}
           checkIns={visualCheckIn.energyOnlyAt ? eligibleGuestSleepEnergyCheckIns(checkIns, visualCheckIn.energyOnlyAt) : checkIns}
           moments={localizedMoments}
-          onCancel={() => { if(visualEpoch.current!==visualCheckIn.epoch)return; visualEpoch.current++; visualBaseline.current = null; setVisualCheckIn(null); }}
+          onCancel={() => { if(visualEpoch.current!==visualCheckIn.epoch)return; visualEpoch.current++; visualBaseline.current = null; visualRetry.current = null; setVisualCheckIn(null); }}
           onSave={async delta => {
             const baseline=visualBaseline.current;
             const epoch=visualCheckIn.epoch;
@@ -1096,32 +1098,93 @@ export default function App({
                   return "changed";
               }
               return await scopedJournal(scope, () => {
-                if (!baseline || visualEpoch.current!==epoch) return "conflict";
-                const durable = readJournal();
-                if (delta.meal && (delta.meal.hunger !== undefined || delta.meal.fullness !== undefined)) {
-                  const before = baseline.moments.find(row => row.id === delta.meal?.id);
-                  if (!before) return "changed";
-                  requireCurrent(durable.moments, before);
+                if (!baseline || !scope || visualEpoch.current !== epoch) return "conflict";
+                const assertCurrent = () => {
+                  if (visualEpoch.current !== epoch) throw new JournalConflict();
+                  assertScope(scope);
+                };
+                const retry = visualRetry.current;
+                if (retry === "unknown") return "unknown";
+                assertCurrent();
+                let durable: CaryMemorySnapshot;
+                let rawBefore: VisualJournalRaw;
+                try { durable = readJournal(); rawBefore = readVisualJournalRaw(localStorage); }
+                catch { visualRetry.current = "unknown"; return "unknown"; }
+                if (retry) {
+                  if (retry.epoch !== epoch || retry.generation !== scope.generation ||
+                      retry.delta !== JSON.stringify(delta) || !equalVisualJournalRaw(retry.raw, rawBefore)) {
+                    visualRetry.current = "unknown";
+                    return "unknown";
+                  }
+                } else {
+                  if (delta.meal && (delta.meal.hunger !== undefined || delta.meal.fullness !== undefined)) {
+                    const before = baseline.moments.find(row => row.id === delta.meal?.id);
+                    if (!before) return "changed";
+                    requireCurrent(durable.moments, before);
+                  }
+                  const affectedPhases = [
+                    ...(delta.sleepDuration !== undefined || delta.wakeFeeling !== undefined ? ["morning"] : []),
+                    ...(delta.energy !== undefined && delta.energyPhase ? [delta.energyPhase] : []),
+                  ];
+                  for (const phase of affectedPhases) {
+                    const relevant = (rows: DailyCheckIn[]) => rows.filter(row => row.date === delta.date && row.timeOfDay === phase);
+                    if (JSON.stringify(relevant(baseline.checkIns)) !== JSON.stringify(relevant(durable.checkIns))) return "conflict";
+                  }
                 }
-                const affectedPhases = [
-                  ...(delta.sleepDuration !== undefined || delta.wakeFeeling !== undefined ? ["morning"] : []),
-                  ...(delta.energy !== undefined && delta.energyPhase ? [delta.energyPhase] : []),
-                ];
-                for (const phase of affectedPhases) {
-                  const relevant = (rows: DailyCheckIn[]) => rows.filter(row => row.date === delta.date && row.timeOfDay === phase);
-                  if (JSON.stringify(relevant(baseline.checkIns)) !== JSON.stringify(relevant(durable.checkIns))) return "conflict";
+                // Validate date/phase for the original answers even if only one side needs retry.
+                if (retry && (getVisualCheckInSession(new Date()).date !== delta.date ||
+                    (delta.energy !== undefined && getVisualCheckInSession(new Date()).energyPhase !== delta.energyPhase) ||
+                    ((delta.sleepDuration !== undefined || delta.wakeFeeling !== undefined) && !getVisualCheckInSession(new Date()).sleepAvailable))) { visualRetry.current = "unknown"; return "unknown"; }
+                const result = saveVisualCheckIn(localStorage, durable, retry ? retry.remaining : delta, new Date(),
+                  { refreshEnergyClock: Boolean(visualCheckIn.energyOnlyAt) }, assertCurrent, rawBefore);
+                try { assertCurrent(); } catch { visualRetry.current = "unknown"; return "unknown"; }
+                if (result.ok === false && result.reason !== "partial" && result.reason !== "unknown") {
+                  // A retry which rolls back to its own partial preimage is still partial.
+                  if (retry) {
+                    if (result.reason === "storage") return "partial";
+                    visualRetry.current = "unknown";
+                    return "unknown";
+                  }
+                  return result.reason;
                 }
-                // Each visual delta is explicit. Never re-persist a stale full snapshot.
-                const result = saveVisualCheckIn(localStorage, durable, delta, new Date(),
-                  { refreshEnergyClock: Boolean(visualCheckIn.energyOnlyAt) });
-                if (result.ok === false) return result.reason;
-                const observed=readJournal();
-                if(JSON.stringify(observed.moments)!==JSON.stringify(result.data.moments)||JSON.stringify(observed.checkIns)!==JSON.stringify(result.data.checkIns)) return "storage";
-                updateJournal(observed);
-                window.dispatchEvent(new Event("rhythm-journal-saved"));
-                return true;
+                if (result.ok === false && result.reason === "unknown") visualRetry.current = "unknown";
+                try {
+                  const observed = readJournal();
+                  const rawObserved = readVisualJournalRaw(localStorage);
+                  assertCurrent();
+                  if (JSON.stringify(JSON.parse(rawObserved[0] ?? "[]")) !== JSON.stringify(observed.moments) ||
+                      JSON.stringify(JSON.parse(rawObserved[1] ?? "[]")) !== JSON.stringify(observed.checkIns)) {
+                    visualRetry.current = "unknown"; return "unknown";
+                  }
+                  if (JSON.stringify(durable.moments) !== JSON.stringify(observed.moments) ||
+                      JSON.stringify(durable.checkIns) !== JSON.stringify(observed.checkIns)) {
+                    updateJournal(observed);
+                    window.dispatchEvent(new Event("rhythm-journal-saved"));
+                  }
+                  if (!("data" in result)) return "unknown";
+                  if (JSON.stringify(observed.moments) !== JSON.stringify(result.data.moments) ||
+                      JSON.stringify(observed.checkIns) !== JSON.stringify(result.data.checkIns) ||
+                      !equalVisualJournalRaw(rawObserved, result.raw)) {
+                    visualRetry.current = "unknown";
+                    return "unknown";
+                  }
+                  if (result.ok === false) {
+                    const remaining = rawBefore[0] !== result.raw[0]
+                      ? { ...delta, meal: undefined }
+                      : { ...delta, sleepDuration: undefined, wakeFeeling: undefined, energy: undefined };
+                    visualRetry.current = { epoch, generation: scope.generation, raw: result.raw, delta: JSON.stringify(delta), remaining };
+                    return "partial";
+                  }
+                  visualRetry.current = null;
+                  return true;
+                } catch {
+                  visualRetry.current = "unknown";
+                  return "unknown";
+                }
               });
-            } catch {
+            } catch (error) {
+              if (visualEpoch.current !== epoch) return "conflict";
+              if (visualRetry.current || !(error instanceof JournalConflict)) { visualRetry.current = "unknown"; return "unknown"; }
               return "conflict";
             }
           }}

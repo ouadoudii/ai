@@ -172,3 +172,92 @@ test('Discoveries in both languages does not inflate real evidence after correct
   await page.reload();
   await verifyEvidence();
 });
+
+for (const locale of ['ar', 'en'] as const) {
+  for (const intervening of [false, true]) {
+    test(`visual guest ${locale} reports verified partial save and ${intervening ? 'refuses intervening cross-tab journal changes' : 'retries only missing answers'}`, async ({ page, context, baseURL }) => {
+      const copy = ui[locale];
+      await context.route('**/*', route => route.request().url().startsWith(baseURL!) ? route.continue() : route.abort());
+      await page.goto('/');
+      await freeze(page, 14);
+      await setLanguage(page, locale);
+      await page.getByRole('button', { name: copy.gate }).click();
+      const mealDialog = page.getByTestId('visual-meal-dialog');
+      await mealDialog.getByRole('button', { name: copy.dish, exact: true }).click();
+      await mealDialog.getByRole('button', { name: copy.mealSave }).click();
+      await expect(mealDialog).toHaveCount(0);
+      const before = await read(page);
+      expect(before.meals[0].mealFullness).toBeUndefined();
+      expect(before.checkIns).toEqual([]);
+      await page.getByTestId('today-visual-check-in').click();
+      const dialog = page.getByTestId('visual-check-in-dialog');
+      await dialog.getByTestId('visual-energy-check-in').getByRole('button', { name: new RegExp(`· ${copy.low}$`) }).click();
+      await dialog.getByTestId(`check-in-meal-${before.meals[0].id}`).click();
+      await dialog.getByRole('button', { name: copy.fullness, exact: true }).click();
+      await page.evaluate(() => {
+        const set = Storage.prototype.setItem;
+        let mealWritten = false;
+        Storage.prototype.setItem = function(key, value) {
+          if (key === 'nimmapp_checkins_v2') throw new DOMException('synthetic check-in denial', 'QuotaExceededError');
+          if (key === 'nimmapp_moments_v2') {
+            if (mealWritten) throw new DOMException('synthetic rollback denial', 'QuotaExceededError');
+            mealWritten = true;
+          }
+          return set.call(this, key, value);
+        };
+        (window as Window & { restoreSyntheticStorage?: () => void }).restoreSyntheticStorage = () => { Storage.prototype.setItem = set; };
+      });
+      await dialog.getByRole('button', { name: copy.save }).click();
+      await expect(dialog.getByRole('alert')).toHaveText(locale === 'ar'
+        ? 'حُفظت بعض الإجابات فقط على هذا الجهاز. يمكنك إعادة محاولة حفظ الإجابات نفسها أو الإغلاق ومراجعة السجل.'
+        : 'Only some answers were saved on this device. Retry the same answers, or close and review your journal.');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole('button', { name: copy.fullness, exact: true })).toBeDisabled();
+      const partial = await read(page);
+      expect(partial.meals).toEqual([{ ...before.meals[0], mealFullness: 'comfortably-full' }]);
+      expect(partial.checkIns).toEqual([]);
+      await page.evaluate(() => (window as Window & { restoreSyntheticStorage?: () => void }).restoreSyntheticStorage?.());
+
+      // A real second tab and reload observe identical durable data, including
+      // the answer that survived the failed rollback.
+      const other = await context.newPage();
+      await other.goto('/');
+      await freeze(other, 14);
+      await other.reload();
+      await expect(other.getByTestId('guest-day-hub')).toBeVisible();
+      expect(await read(other)).toEqual(partial);
+      await other.getByTestId('today-visual-check-in').click();
+      const otherDialog = other.getByTestId('visual-check-in-dialog');
+      await otherDialog.getByTestId(`check-in-meal-${before.meals[0].id}`).click();
+      await expect(otherDialog.getByRole('button', { name: copy.fullness, exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await other.keyboard.press('Escape');
+      await expect(otherDialog).toHaveCount(0);
+      if (intervening) {
+        await other.getByTestId('today-visual-meal').click();
+        const secondMeal = other.getByTestId('visual-meal-dialog');
+        await secondMeal.getByRole('button', { name: copy.unlisted }).click();
+        await secondMeal.getByRole('button', { name: copy.mealSave }).click();
+        await expect(secondMeal).toHaveCount(0);
+      }
+      const retryBefore = await read(other);
+      await dialog.getByRole('button', { name: copy.save }).click();
+      if (intervening) {
+        await expect(dialog.getByRole('alert')).toHaveText(locale === 'ar'
+          ? 'تعذّر التأكد مما حُفظ على هذا الجهاز. أغلق النافذة وأعد تحميل الصفحة وراجع السجل قبل المحاولة من جديد.'
+          : 'We could not confirm which answers were saved on this device. Close, reload and review your journal before trying again.');
+        await expect(dialog.getByRole('button', { name: copy.save })).toBeDisabled();
+        expect(await read(page)).toEqual(retryBefore);
+      } else {
+        await expect(dialog).toHaveCount(0);
+        const committed = await read(page);
+        expect(committed.meals).toEqual(partial.meals);
+        expect(committed.checkIns).toHaveLength(1);
+        expect(committed.checkIns[0].wellbeing.energyLevel).toBe(2);
+        await page.reload();
+        await expect(page.getByTestId('guest-day-hub')).toBeVisible();
+        expect(await read(page)).toEqual(committed);
+      }
+      await other.close();
+    });
+  }
+}

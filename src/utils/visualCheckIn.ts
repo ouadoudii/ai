@@ -1,4 +1,5 @@
 import type { DailyCheckIn, FoodMoment, MealFullness, TimeOfDayPhase, VisualObservationField } from '../types';
+import { validCheckIn, validMoment } from '../storageMigration';
 import { getLocalDateKey } from './dateKey';
 import { getCurrentPhase, isPhaseAvailable } from './phaseAvailability';
 import { getCatalogDish, mealFullnessLabels } from './visualMealCatalog';
@@ -126,27 +127,81 @@ export function applyVisualCheckIn(
     ? { ok: false, reason: 'empty' } : { ok: true, data: { checkIns, moments } };
 }
 
+export type VisualJournalRaw = readonly [string | null, string | null];
+const journalKeys = [VISUAL_MEALS_STORAGE_KEY, VISUAL_CHECK_INS_STORAGE_KEY] as const;
+export const readVisualJournalRaw = (storage: Pick<Storage, 'getItem'>): VisualJournalRaw =>
+  [storage.getItem(journalKeys[0]), storage.getItem(journalKeys[1])];
+export const equalVisualJournalRaw = (a: VisualJournalRaw, b: VisualJournalRaw) =>
+  a[0] === b[0] && a[1] === b[1];
+
+function decodeVisualJournal(raw: VisualJournalRaw): Update {
+  const moments: unknown = JSON.parse(raw[0] ?? '[]');
+  const checkIns: unknown = JSON.parse(raw[1] ?? '[]');
+  if (!Array.isArray(moments) || !moments.every(validMoment) ||
+      !Array.isArray(checkIns) || !checkIns.every(validCheckIn)) throw Error('Invalid journal');
+  return { moments, checkIns };
+}
+type SaveResult = { ok: true; raw: VisualJournalRaw; data: Update } | Extract<VisualResult, { ok: false }> |
+  { ok: false; reason: 'partial'; raw: VisualJournalRaw; data: Update } |
+  { ok: false; reason: 'unknown' };
+
 export function saveVisualCheckIn(
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
   source: Update, delta: VisualCheckInDelta, now: Date, options?: SaveOptions,
-): VisualResult {
+  assertCurrent: () => void = () => undefined, expectedRaw?: VisualJournalRaw,
+): SaveResult {
   const result = applyVisualCheckIn(source, delta, now, options);
-  if (!result.ok) return result;
-  const changes: Array<[string, DailyCheckIn[] | FoodMoment[]]> = [];
-  if (source.moments !== result.data.moments) changes.push([VISUAL_MEALS_STORAGE_KEY, result.data.moments]);
-  if (source.checkIns !== result.data.checkIns) changes.push([VISUAL_CHECK_INS_STORAGE_KEY, result.data.checkIns]);
-  const previous: Array<[string, string | null]> = [];
+  if (result.ok === false) return result;
+  let before: VisualJournalRaw;
+  let intended: VisualJournalRaw;
   try {
-    for (const [key, values] of changes) {
-      const old = storage.getItem(key);
-      storage.setItem(key, JSON.stringify(values));
-      previous.push([key, old]);
+    assertCurrent();
+    before = readVisualJournalRaw(storage);
+    if (expectedRaw && !equalVisualJournalRaw(before, expectedRaw)) return { ok: false, reason: 'unknown' };
+    const decoded = decodeVisualJournal(before);
+    if (JSON.stringify(decoded.moments) !== JSON.stringify(source.moments) ||
+        JSON.stringify(decoded.checkIns) !== JSON.stringify(source.checkIns)) return { ok: false, reason: 'unknown' };
+    intended = [
+      source.moments !== result.data.moments ? JSON.stringify(result.data.moments) : before[0],
+      source.checkIns !== result.data.checkIns ? JSON.stringify(result.data.checkIns) : before[1],
+    ];
+    decodeVisualJournal(intended);
+    assertCurrent();
+  } catch { return { ok: false, reason: 'unknown' }; }
+
+  const attempted: number[] = [];
+  try {
+    for (const index of [0, 1] as const) {
+      if (before[index] === intended[index]) continue;
+      assertCurrent();
+      // A Storage implementation can mutate and then throw.
+      attempted.push(index);
+      storage.setItem(journalKeys[index], intended[index]!);
+      if (storage.getItem(journalKeys[index]) !== intended[index]) throw Error('Write not confirmed');
     }
   } catch {
-    for (const [key, old] of previous.reverse()) {
-      try { if (old === null) storage.removeItem(key); else storage.setItem(key, old); } catch { /* Local storage itself became unavailable. */ }
+    for (const index of attempted.reverse()) {
+      try {
+        assertCurrent();
+        const current = storage.getItem(journalKeys[index]);
+        // Never overwrite unrecognized data. Only restore our own attempted write.
+        if (current !== intended[index] || current === before[index]) continue;
+        const old = before[index];
+        if (old === null) storage.removeItem(journalKeys[index]);
+        else storage.setItem(journalKeys[index], old);
+      } catch { /* Classification depends on verified readback, not rollback success claims. */ }
     }
-    return { ok: false, reason: 'storage' };
   }
-  return result;
+
+  try {
+    assertCurrent();
+    const raw = readVisualJournalRaw(storage);
+    const data = decodeVisualJournal(raw);
+    assertCurrent();
+    if (equalVisualJournalRaw(raw, intended)) return { ok: true, raw, data };
+    if (equalVisualJournalRaw(raw, before)) return { ok: false, reason: 'storage' };
+    if (raw.every((value, index) => value === before[index] || value === intended[index]))
+      return { ok: false, reason: 'partial', raw, data };
+  } catch { /* Cannot attest which changes came to rest. */ }
+  return { ok: false, reason: 'unknown' };
 }

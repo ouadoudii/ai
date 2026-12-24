@@ -140,3 +140,93 @@ describe('visual guest check-in', () => {
   });
 
 });
+
+describe('visual check-in verified storage transaction', () => {
+  const delta = { date, energyPhase: 'midday' as const, energy: 3, meal: { id: 'today', fullness: 'comfortably-full' as const } };
+  const keys = ['nimmapp_moments_v2', 'nimmapp_checkins_v2'];
+  const fixture = () => {
+    const source = { checkIns: [], moments: [meal()] };
+    const original = JSON.stringify(source.moments);
+    const values = new Map([[keys[0], original]]);
+    const writes: string[] = [];
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { writes.push(key); values.set(key, value); },
+      removeItem: (key: string) => { writes.push(key); values.delete(key); },
+    };
+    return { source, original, values, writes, storage };
+  };
+
+  it('verifies both candidate arrays on success and does not write unchanged keys', () => {
+    const f = fixture();
+    const result = saveVisualCheckIn(f.storage, f.source, delta, now(12));
+    expect(result).toMatchObject({ ok: true, data: { moments: [{ mealFullness: 'comfortably-full' }], checkIns: [{ wellbeing: { energyLevel: 3 } }] } });
+    expect(f.writes).toEqual(keys);
+    const single = fixture();
+    expect(saveVisualCheckIn(single.storage, single.source, { ...delta, energy: undefined }, now(12))).toMatchObject({ ok: true });
+    expect(single.writes).toEqual([keys[0]]);
+  });
+
+  it('returns verified partial when both the second write and first rollback throw', () => {
+    const f = fixture();
+    const set = f.storage.setItem;
+    f.storage.setItem = (key, value) => {
+      if (key === keys[1] || value === f.original) throw Error('denied');
+      set(key, value);
+    };
+    expect(saveVisualCheckIn(f.storage, f.source, delta, now(12))).toMatchObject({
+      ok: false, reason: 'partial', data: { moments: [{ mealFullness: 'comfortably-full' }], checkIns: [] },
+      raw: [expect.any(String), null],
+    });
+    expect(f.values.has(keys[1])).toBe(false);
+  });
+
+  it('rolls back even when write mutates before throwing, and verifies unchanged', () => {
+    const f = fixture();
+    const set = f.storage.setItem;
+    f.storage.setItem = (key, value) => { set(key, value); if (key === keys[1]) throw Error('after write'); };
+    expect(saveVisualCheckIn(f.storage, f.source, delta, now(12))).toEqual({ ok: false, reason: 'storage' });
+    expect(f.values.get(keys[0])).toBe(f.original);
+    expect(f.values.has(keys[1])).toBe(false);
+    expect(f.writes).toEqual([keys[0], keys[1], keys[1], keys[0]]);
+  });
+
+  it('refuses silent no-op and never claims unrelated or unreadable bytes are unchanged', () => {
+    const silent = fixture();
+    silent.storage.setItem = () => undefined;
+    expect(saveVisualCheckIn(silent.storage, silent.source, delta, now(12))).toEqual({ ok: false, reason: 'storage' });
+    const different = fixture();
+    different.storage.setItem = (key) => { different.values.set(key, '[]'); };
+    expect(saveVisualCheckIn(different.storage, different.source, delta, now(12))).toEqual({ ok: false, reason: 'unknown' });
+    expect(different.values.get(keys[0])).toBe('[]');
+    const unreadable = fixture();
+    const get = unreadable.storage.getItem;
+    unreadable.storage.getItem = key => { if (unreadable.writes.length) throw Error('read denied'); return get(key); };
+    expect(saveVisualCheckIn(unreadable.storage, unreadable.source, delta, now(12))).toEqual({ ok: false, reason: 'unknown' });
+  });
+
+  it('performs no write on malformed/read denied preimage, mismatched source, or invalid delta', () => {
+    for (const invalid of ['malformed', '[]', '[{}]']) {
+      const f = fixture();
+      f.values.set(keys[1], invalid);
+      if (invalid === '[]') f.values.set(keys[0], '[]');
+      expect(saveVisualCheckIn(f.storage, f.source, delta, now(12))).toEqual({ ok: false, reason: 'unknown' });
+      expect(f.writes).toEqual([]);
+    }
+    const denied = fixture();
+    denied.storage.getItem = () => { throw Error('denied'); };
+    expect(saveVisualCheckIn(denied.storage, denied.source, delta, now(12))).toEqual({ ok: false, reason: 'unknown' });
+    expect(denied.writes).toEqual([]);
+    const invalid = fixture();
+    expect(saveVisualCheckIn(invalid.storage, invalid.source, delta, now(18))).toEqual({ ok: false, reason: 'expired' });
+    expect(invalid.writes).toEqual([]);
+  });
+
+  it('never rolls back or writes another key after scope invalidation', () => {
+    const f = fixture();
+    expect(saveVisualCheckIn(f.storage, f.source, delta, now(12), {}, () => {
+      if (f.writes.length) throw Error('scope invalidated');
+    })).toEqual({ ok: false, reason: 'unknown' });
+    expect(f.writes).toEqual([keys[0]]);
+  });
+});
