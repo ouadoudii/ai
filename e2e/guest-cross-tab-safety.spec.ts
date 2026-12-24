@@ -239,7 +239,7 @@ test('missing browser lock support fails closed, leaves persisted history untouc
     localStorage.setItem('nimmapp_moments_v1',raw);
   },raw);
   await page.goto('/');
-  await expect(page.getByText('Journal storage is unavailable or changed in another tab. Reload the page before trying again.')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('The browser could not acquire the protection needed to access this journal.');
   expect(await page.evaluate(()=>localStorage.getItem('nimmapp_moments_v1'))).toBe(raw);
   expect(await page.evaluate(()=>localStorage.getItem('nimmapp_moments_v2'))).toBeNull();
   await expect(page.getByTestId('guest-day-hub')).toHaveCount(0);
@@ -521,7 +521,7 @@ test('corrupt existing account cache is not sanitized into cloud tombstones',asy
     localStorage.setItem('nimmapp_cloud_sync_baseline_v2',baseline);
   },{raw,baseline});
   await page.goto('/');
-  await expect(page.getByText('Journal storage is unavailable or changed in another tab. Reload the page before trying again.')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Journal storage is unavailable or could not be verified. Reload the page to try again.');
   expect(await page.evaluate(key=>localStorage.getItem(key),mealsKey)).toBe(raw);
   expect(await page.evaluate(()=>localStorage.getItem('nimmapp_cloud_sync_baseline_v2'))).toBe(baseline);
   await expect(page.getByTestId('personal-data-export')).toHaveCount(0);

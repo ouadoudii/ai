@@ -8,6 +8,7 @@ import { LanguageProvider, useLanguage } from "./i18n";
 import { initializeScope } from "./auth/journalScope";
 import { useLocalNow } from "./utils/useLocalNow";
 import { buildFatalErrorMarkup } from "./utils/fatalUi";
+import { renderStartupRecovery } from "./utils/startupRecoveryUi";
 import { getUiLanguage, migrateUiLanguage } from "./utils/uiLanguage";
 import "./index.css";
 
@@ -24,7 +25,7 @@ const rootElement = document.getElementById("root");
 let fatal = false;
 let reactRoot: Root | null = null;
 
-function showFatalError(_error: unknown) {
+function showTerminalUi(render: (host: HTMLElement) => void) {
   if (!rootElement || fatal) return;
   fatal = true;
   // The app root may already belong to React, or a render may be queued.
@@ -34,7 +35,7 @@ function showFatalError(_error: unknown) {
   rootElement.setAttribute("aria-hidden", "true");
   const host = document.createElement("div");
   host.id = "rhythm-fatal";
-  host.innerHTML = buildFatalErrorMarkup(getUiLanguage());
+  render(host);
   rootElement.after(host);
   // A boundary can report during React's commit; unmount after that stack.
   queueMicrotask(() => {
@@ -42,6 +43,9 @@ function showFatalError(_error: unknown) {
     reactRoot = null;
     mounted?.unmount();
   });
+}
+function showFatalError(_error: unknown) {
+  showTerminalUi(host => { host.innerHTML = buildFatalErrorMarkup(getUiLanguage()); });
 }
 window.addEventListener("error", (event) =>
   showFatalError(event.error || event.message),
@@ -129,10 +133,8 @@ reactRoot.render(
     </RuntimeErrorBoundary>
   </StrictMode>,
 );
-}).catch(() => {
-  if (fatal) return;
-  // A missing lock or ambiguous storage identity must fail closed, not load
-  // a journal under an unverified scope.
-  const language = getUiLanguage();
-  rootElement.textContent = language === "en" ? "Journal storage is unavailable or changed in another tab. Reload the page before trying again." : "تخزين السجل غير متاح أو تغيّر في نافذة أخرى. أعد تحميل الصفحة قبل المحاولة.";
-});
+}, error => {
+  // The startup gate failed before React mounted. Keep storage fail-closed and
+  // use the same terminal owner as runtime failures; never launch providers.
+  showTerminalUi(host => renderStartupRecovery(host, getUiLanguage(), error));
+}).catch(showFatalError);
