@@ -27,7 +27,7 @@ import { acceptPhotoRecognition, createPhotoRecognitionState, resolveConfirmedMe
 import { findRememberedMealCorrection, loadPersonalMealVocabulary, rememberMealCorrection, savePersonalMealVocabulary, type PersonalMealVocabularyEntry } from '../personalMealVocabulary';
 import { clearCaptureDraft, loadCaptureDraft, saveCaptureDraft, type CaptureDraft } from '../captureDraft';
 
-interface AddMomentModalProps { isOpen:boolean; onClose:()=>void; onBack?:()=>void; onSave:(momentData:Omit<FoodMoment,'id'|'createdAt'>)=>true|PersistenceFailure|void; editingMoment?:FoodMoment|null; initialCategory?:MomentCategory|null; initialText?:string; initialItems?:string[]; initialNotes?:string; initialVoiceTranscript?:string; clarificationQuestion?:string; isRegionalPortionQuestion?:boolean; voiceUnderstandingFailed?:boolean; completedMealCategories?:Set<MomentCategory>; moments?:FoodMoment[]; }
+interface AddMomentModalProps { isOpen:boolean; onClose:()=>void; onBack?:()=>void; onSave:(momentData:Omit<FoodMoment,'id'|'createdAt'>)=>true|PersistenceFailure|'partial'|'conflict'|void|Promise<true|PersistenceFailure|'partial'|'conflict'|void>; editingMoment?:FoodMoment|null; initialCategory?:MomentCategory|null; initialText?:string; initialItems?:string[]; initialNotes?:string; initialVoiceTranscript?:string; clarificationQuestion?:string; isRegionalPortionQuestion?:boolean; voiceUnderstandingFailed?:boolean; completedMealCategories?:Set<MomentCategory>; moments?:FoodMoment[]; }
 const extraMomentCategories:MomentCategory[]=['snack','coffee','dessert'];
 const mainMealCategories:MomentCategory[]=['breakfast','lunch','dinner'];
 const FOCUSABLE_SELECTOR='button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -39,7 +39,7 @@ export const getMealEditorFocusDestination=(shiftKey:boolean,activeInside:boolea
 };
 export const AddMomentModal:React.FC<AddMomentModalProps>=({isOpen,onClose,onBack,onSave,editingMoment,initialCategory,initialText='',initialItems=[],initialNotes='',initialVoiceTranscript='',clarificationQuestion='',isRegionalPortionQuestion=false,voiceUnderstandingFailed=false,completedMealCategories=new Set(),moments=[]})=>{
   const {language}=useLanguage(); const ar=language==='ar'; const labels=mealLabels[language]; const copy=mealEditorCopy[language]; const hour=new Date().getHours();
-  const [saveFailure,setSaveFailure]=React.useState<PersistenceFailure|null>(null);
+  const [saveFailure,setSaveFailure]=React.useState<PersistenceFailure|'partial'|'conflict'|null>(null);
   const [showMainMeals,setShowMainMeals]=React.useState(false);
   const availableMainMeals=getAvailableMealCategories(hour,mainMealCategories).filter(item=>!completedMealCategories.has(item));
   const visibleCategories=editingMoment?[editingMoment.category]:initialCategory?[initialCategory]:[...extraMomentCategories,...(showMainMeals?availableMainMeals:[])];
@@ -47,10 +47,9 @@ export const AddMomentModal:React.FC<AddMomentModalProps>=({isOpen,onClose,onBac
   const [chosenLocation,setChosenLocation]=React.useState<MealLocationChoice|null>(null);
   const locationFieldsCopy=mealLocationCopy(language);
   const [chosenTime,setChosenTime]=React.useState<string|null>(null);
-  const [storedHistory,setStoredHistory]=React.useState<FoodMoment[]>([]);
   const [personalVocabulary,setPersonalVocabulary]=React.useState<PersonalMealVocabularyEntry[]>([]);
-  const locationSuggestion=React.useMemo(()=>editingMoment?null:derivePersonalFrequentLocation(moments.length?moments:storedHistory,category),[moments,storedHistory,category,editingMoment]);
-  const usualTime=React.useMemo(()=>editingMoment?null:deriveUsualMealTime(moments.length?moments:storedHistory,category),[moments,storedHistory,category,editingMoment]);
+  const locationSuggestion=React.useMemo(()=>editingMoment?null:derivePersonalFrequentLocation(moments,category),[moments,category,editingMoment]);
+  const usualTime=React.useMemo(()=>editingMoment?null:deriveUsualMealTime(moments,category),[moments,category,editingMoment]);
   const locationCopy={
     en:{label:'Your usual place for this meal',use:'Use this place',selected:'Place selected'},
     de:{label:'Dein häufiger Ort für diese Mahlzeit',use:'Diesen Ort übernehmen',selected:'Ort übernommen'},
@@ -125,12 +124,12 @@ export const AddMomentModal:React.FC<AddMomentModalProps>=({isOpen,onClose,onBac
   }[language];
   const weekdaySuggestion=React.useMemo(()=>{
     if(editingMoment||items.length>0||title.trim())return null;
-    return deriveWeekdayMealShortcut(moments.length?moments:storedHistory,getLocalDateKey(new Date()),category);
-  },[editingMoment,items.length,title,moments,storedHistory,category]);
+    return deriveWeekdayMealShortcut(moments,getLocalDateKey(new Date()),category);
+  },[editingMoment,items.length,title,moments,category]);
 
   const companionSuggestion=React.useMemo(()=>{
     if(editingMoment||items.length===0)return null;
-    const history=(moments.length?moments:storedHistory).map(moment=>({
+    const history=(moments).map(moment=>({
       items:parseMealTitle(moment.title),
       isDemo:(moment.tags??[]).some(tag=>['demo','seed','sample'].includes(tag.toLocaleLowerCase())),
       createdAt:moment.createdAt,
@@ -139,7 +138,7 @@ export const AddMomentModal:React.FC<AddMomentModalProps>=({isOpen,onClose,onBac
     if(!suggestion)return null;
     const key=normalizeFoodSearchText(suggestion);
     return items.some(item=>normalizeFoodSearchText(item)===key)?null:suggestion;
-  },[editingMoment,items,moments,storedHistory]);
+  },[editingMoment,items,moments]);
 
   React.useEffect(()=>{
     photoAnalysisGuard.current.invalidate();
@@ -152,7 +151,6 @@ export const AddMomentModal:React.FC<AddMomentModalProps>=({isOpen,onClose,onBac
     setChosenLocation(null);
     setChosenTime(null);
     setPersonalVocabulary(loadPersonalMealVocabulary(localStorage));
-    try{const stored=JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]');setStoredHistory(Array.isArray(stored)?stored:[])}catch{setStoredHistory([])}
     setCountry(null);
     fetch('/api/locale',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>setCountry(data?.country?String(data.country).toUpperCase():null)).catch(()=>setCountry(null));
     if(editingMoment){setPendingDraft(null);setCategory(editingMoment.category);setImageUrl(editingMoment.imageUrl);setTitle('');setItems(parseMealTitle(editingMoment.title));setNotes(editingMoment.notes||'');setShowMore(Boolean(editingMoment.notes));return;}
@@ -235,10 +233,10 @@ export const AddMomentModal:React.FC<AddMomentModalProps>=({isOpen,onClose,onBac
 
   const resumeDraft=()=>{if(!pendingDraft)return;draftTouchedRef.current=true;draftTitleConfirmedRef.current=Boolean(pendingDraft.title);if(pendingDraft.category)setCategory(pendingDraft.category);setTitle('');setItems(pendingDraft.title?parseMealTitle(pendingDraft.title):[]);setNotes(pendingDraft.note||'');setShowMore(Boolean(pendingDraft.note));setPendingDraft(null)};
   const discardDraft=()=>{clearCaptureDraft(localStorage);setPendingDraft(null);draftTouchedRef.current=false;draftTitleConfirmedRef.current=false};
-  const save=()=>{if(imageReading||photoConfirmationPending)return;const now=new Date();const confirmed=resolveConfirmedMealInput({typedTitle:title,items,photoRecognition});const mealTitle=buildMealTitle(confirmed.items,confirmed.title)||labels[category];const defaultTime={time:editingMoment ? editingMoment.time : now.toTimeString().slice(0,5)}.time;const result=onSave({title:mealTitle,label:labels[category],category,date:editingMoment?.date||getLocalDateKey(now),time:editingMoment ? defaultTime : chosenTime||defaultTime,...resolveMealCaptureLocation(editingMoment,chosenLocation,language),imageUrl,rating:editingMoment?.rating,mood:editingMoment?.mood,hungerLevel:editingMoment?.hungerLevel,fullnessLevel:editingMoment?.fullnessLevel,eatingPace:editingMoment?.eatingPace,distraction:editingMoment?.distraction,energyAfter:editingMoment?.energyAfter,coachFeedback:editingMoment?.coachFeedback,notes:notes.trim()||undefined,tags:editingMoment?.tags||[],isFavorite:editingMoment?.isFavorite||false,nutrition:editingMoment?.nutrition||{},price:editingMoment?.price,companions:editingMoment?.companions});
-    if(result==="quota"||result==="storage"){setSaveFailure(result);return;}
+  const saving=React.useRef(false);const save=async()=>{if(imageReading||photoConfirmationPending||saving.current)return;saving.current=true;try{const now=new Date();const confirmed=resolveConfirmedMealInput({typedTitle:title,items,photoRecognition});const mealTitle=buildMealTitle(confirmed.items,confirmed.title)||labels[category];const defaultTime={time:editingMoment ? editingMoment.time : now.toTimeString().slice(0,5)}.time;const result=await onSave({title:mealTitle,label:labels[category],category,date:editingMoment?.date||getLocalDateKey(now),time:editingMoment ? defaultTime : chosenTime||defaultTime,...resolveMealCaptureLocation(editingMoment,chosenLocation,language),imageUrl,rating:editingMoment?.rating,mood:editingMoment?.mood,hungerLevel:editingMoment?.hungerLevel,fullnessLevel:editingMoment?.fullnessLevel,eatingPace:editingMoment?.eatingPace,distraction:editingMoment?.distraction,energyAfter:editingMoment?.energyAfter,coachFeedback:editingMoment?.coachFeedback,notes:notes.trim()||undefined,tags:editingMoment?.tags||[],isFavorite:editingMoment?.isFavorite||false,nutrition:editingMoment?.nutrition||{},price:editingMoment?.price,companions:editingMoment?.companions});
+    if(result==="quota"||result==="storage"||result==="partial"||result==="conflict"){setSaveFailure(result);return;}
     if(editingMoment){const nextVocabulary=rememberMealCorrection(personalVocabulary,editingMoment.title,mealTitle,now.toISOString());if(nextVocabulary!==personalVocabulary&&savePersonalMealVocabulary(localStorage,nextVocabulary))setPersonalVocabulary(nextVocabulary)}
-    clearCaptureDraft(localStorage);setPendingDraft(null);invalidatePhotoAnalysis();onClose()};
+    clearCaptureDraft(localStorage);setPendingDraft(null);invalidatePhotoAnalysis();onClose()}finally{saving.current=false}};
   if(!isOpen)return null;
 
   return <div ref={overlayRef} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-sm sm:p-4"><div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="meal-editor-title" tabIndex={-1} onKeyDown={handleDialogKeyDown} className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-[34px] sm:rounded-[34px] bg-[#F7F5F0] shadow-2xl">

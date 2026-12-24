@@ -10,8 +10,8 @@ async function seedNewUser(page:any,language:LegacyLanguage){
     localStorage.setItem('rhythm_language_v1',language);
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
-    localStorage.setItem('nimmapp_moments_v1','[]');
-    localStorage.setItem('nimmapp_checkins_v1','[]');
+    localStorage.setItem('nimmapp_moments_v2','[]');
+    localStorage.setItem('nimmapp_checkins_v2','[]');
     if(sessionStorage.getItem('required_intro_test_seeded')!=='true'){
       localStorage.removeItem('rhythm_intro_profile_v1');
       sessionStorage.setItem('required_intro_test_seeded','true');

@@ -30,11 +30,11 @@ for (const viewport of [
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
       localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
-      localStorage.setItem('nimmapp_moments_v1', JSON.stringify([
+      localStorage.setItem('nimmapp_moments_v2', JSON.stringify([
         { ...base, id: 'future-meal', title: 'وجبة مستقبلية', time: '15:05', createdAt: observedAt + 300_000 },
         { ...base, id: 'past-harira', title: 'حريرة 7rira', time: '14:59', createdAt: observedAt - 60_000 },
       ]));
-      localStorage.setItem('nimmapp_checkins_v1', JSON.stringify([
+      localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([
         { id: 'future-sleep', date, timeOfDay: 'midday',
           sleep: { durationHours: 5, quality: 2, wakeFeeling: 'exhausted' },
           wellbeing: { energyLevel: 1 }, createdAt: observedAt + 300_000 },
@@ -49,11 +49,11 @@ for (const viewport of [
     // Fail clearly if the browser clock/fixture day diverges before checking Guardian.
     expect(await page.evaluate(() => new Date().toISOString())).toBe('2026-11-02T15:00:00.000Z');
     expect(await page.evaluate(() => Date.now())).toBe(Date.parse('2026-11-02T15:00:00Z'));
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]').map((item: { id: string }) => item.id)))
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]').map((item: { id: string }) => item.id)))
       .toEqual(['future-meal', 'past-harira']);
     const before = await page.evaluate(() => [
-      localStorage.getItem('nimmapp_moments_v1'),
-      localStorage.getItem('nimmapp_checkins_v1'),
+      localStorage.getItem('nimmapp_moments_v2'),
+      localStorage.getItem('nimmapp_checkins_v2'),
     ]);
     await page.getByTestId(viewport.name === 'desktop' ? 'desktop-coach-nav' : 'mobile-coach-nav').click();
     const guardian = page.getByTestId('guardian');
@@ -68,8 +68,8 @@ for (const viewport of [
     await expect(guardian).not.toContainText(/فشل|عقاب|إنذار|Ghrelin|28%|Überessen|Küchenschluss/);
     await expect(guardian.locator('.animate-pulse, .animate-ping, [class*="bg-red"], [class*="bg-rose"]')).toHaveCount(0);
     expect(await page.evaluate(() => [
-      localStorage.getItem('nimmapp_moments_v1'),
-      localStorage.getItem('nimmapp_checkins_v1'),
+      localStorage.getItem('nimmapp_moments_v2'),
+      localStorage.getItem('nimmapp_checkins_v2'),
     ])).toEqual(before);
   });
 }

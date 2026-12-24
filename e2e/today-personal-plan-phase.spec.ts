@@ -18,8 +18,8 @@ async function setUpReturningProfile(page: Page, language: string, checkIns: Dai
     localStorage.setItem('rhythm_ui_language_v2', language);
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
-    localStorage.setItem('nimmapp_moments_v1', '[]');
-    localStorage.setItem('nimmapp_checkins_v1', JSON.stringify(checkIns));
+    localStorage.setItem('nimmapp_moments_v2', '[]');
+    localStorage.setItem('nimmapp_checkins_v2', JSON.stringify(checkIns));
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
   }, { language, checkIns, phase });
 }
@@ -89,7 +89,7 @@ for (const [language, copy] of Object.entries(locales)) {
     await expect(dialog).toHaveCount(0);
     await expect(review).toHaveAccessibleDescription(copy.completed);
     await expect(status).toHaveText(copy.completed);
-    const readCheckIns = () => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]') as DailyCheckIn[]);
+    const readCheckIns = () => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]') as DailyCheckIn[]);
     const [saved] = await readCheckIns();
     expect(saved).toMatchObject({ date: today, timeOfDay: 'midday', time: '11:00', wellbeing: { energyLevel: 4 } });
 

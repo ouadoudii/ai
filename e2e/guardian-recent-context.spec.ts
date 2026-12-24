@@ -20,7 +20,7 @@ async function seed(page: Page, recent: boolean, wakeFeeling: 'exhausted' | 'ref
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
     localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify(eveningDinner ? [{
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify(eveningDinner ? [{
       id: 'family-evening-meal', title: 'كسكس مع العائلة', label: 'عشاء',
       category: 'dinner', date, time: '21:30', location: 'الرباط',
       locationCategory: 'home', imageUrl: '', mood: 'comfort',
@@ -48,7 +48,7 @@ async function seed(page: Page, recent: boolean, wakeFeeling: 'exhausted' | 'ref
       tags: ['Darija'], eatingPace: 'rushed', distraction: 'screen',
       fullnessLevel: 2, energyAfter: recoveredEnergy ? 'sluggish' : undefined, createdAt: Date.now(),
     }]));
-    localStorage.setItem('nimmapp_checkins_v1', JSON.stringify(eveningDinner ? [{
+    localStorage.setItem('nimmapp_checkins_v2', JSON.stringify(eveningDinner ? [{
       id: 'rested-evening', date, time: '08:00', timeOfDay: 'morning',
       sleep: { durationHours: 8, quality: 4, wakeFeeling: 'refreshed' },
       wellbeing: { energyLevel: 4 }, createdAt: Date.now(),
@@ -88,8 +88,8 @@ for (const viewport of [
     await expect(guardian.getByRole('button', { name: /إخفاء الفكرة/ })).toHaveCount(0);
     await expect(guardian).not.toContainText(/فشل|عقاب|إنذار|Überessen|Ghrelin|28%/);
     await expect.poll(() => page.evaluate(() => {
-      const meals = JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]');
-      const checkins = JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]');
+      const meals = JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]');
+      const checkins = JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]');
       return [meals[0]?.id, checkins[0]?.id];
     })).toEqual(['context-harira', 'context-sleep']);
   });
@@ -129,7 +129,7 @@ for (const viewport of [
     await expect(guardian).not.toContainText(/شعورك عند الاستيقاظ: مرهق|فشل|عقاب|إنذار|Ghrelin|28%/);
     await expect(guardian.locator('.animate-pulse, .animate-ping, [class*="bg-red"], [class*="bg-rose"]')).toHaveCount(0);
     await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]').map((entry: { id: string }) => entry.id)
+      JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]').map((entry: { id: string }) => entry.id)
     )).toEqual(['sleep-old', 'sleep-corrected', 'midday-no-sleep']);
   });
 
@@ -150,7 +150,7 @@ for (const viewport of [
     await expect(guardian).not.toContainText(/undefined|NaN|Ghrelin|28%|فشل|عقاب/);
     await expect(guardian.locator('.animate-pulse, .animate-ping, [class*="bg-red"], [class*="bg-rose"]')).toHaveCount(0);
     await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]').map((entry: { id: string }) => entry.id)
+      JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]').map((entry: { id: string }) => entry.id)
     )).toEqual(['context-midday', 'context-sleep']);
   });
 
@@ -171,10 +171,10 @@ for (const viewport of [
     await expect(guardian).not.toContainText(/فشل|عقاب|إنذار|Ghrelin|28%/);
     await expect(guardian.locator('.animate-pulse, .animate-ping, [class*="bg-red"], [class*="bg-rose"]')).toHaveCount(0);
     await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]').map((entry: { id: string }) => entry.id)
+      JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]').map((entry: { id: string }) => entry.id)
     )).toEqual(['energy-earlier', 'energy-recovered']);
     await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]')[0]?.energyAfter
+      JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]')[0]?.energyAfter
     )).toBe('sluggish');
   });
 
@@ -196,7 +196,7 @@ for (const viewport of [
     await expect(guardian).not.toContainText(/فشل|عقاب|إنذار|Ghrelin|28%|Überessen/);
     await expect(guardian.locator('.animate-pulse, .animate-ping, [class*="bg-red"], [class*="bg-rose"]')).toHaveCount(0);
     await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]').map((entry: { id: string }) => entry.id)
+      JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]').map((entry: { id: string }) => entry.id)
     )).toEqual(['older-rushed', 'newer-mindful']);
   });
 
@@ -217,7 +217,7 @@ for (const viewport of [
     await expect(guardian).not.toContainText(/وجبة مسائية تستحق لحظة راحة|Küchenschluss|Überessen|فشل|عقاب|إنذار|Ghrelin|28%/);
     await expect(guardian.locator('.animate-pulse, .animate-ping, [class*="bg-red"], [class*="bg-rose"]')).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => {
-      const dinner = JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]')[0];
+      const dinner = JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]')[0];
       return [dinner?.id, dinner?.fullnessLevel, dinner?.time];
     })).toEqual(['family-evening-meal', 5, '21:30']);
   });
@@ -259,8 +259,8 @@ for (const viewport of [
         localStorage.setItem('cary_onboarding_v2_complete', 'true');
         localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
         localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
-        localStorage.setItem('nimmapp_checkins_v1', '[]');
-        localStorage.setItem('nimmapp_moments_v1', JSON.stringify([
+        localStorage.setItem('nimmapp_checkins_v2', '[]');
+        localStorage.setItem('nimmapp_moments_v2', JSON.stringify([
           {
             id: 'older-sluggish-meal', title: 'حريرة', label: 'غداء', category: 'lunch',
             date, time: '12:30', location: 'البيت', locationCategory: 'home',
@@ -279,7 +279,7 @@ for (const viewport of [
       await page.goto('/');
       expect(await page.evaluate(() => ({ hour: new Date().getHours(), offset: new Date().getTimezoneOffset() })))
         .toEqual({ hour: 15, offset: 0 });
-      const originalMeals = await page.evaluate(() => localStorage.getItem('nimmapp_moments_v1'));
+      const originalMeals = await page.evaluate(() => localStorage.getItem('nimmapp_moments_v2'));
       await page.getByTestId(viewport.name === 'desktop' ? 'desktop-coach-nav' : 'mobile-coach-nav').click();
       const guardian = page.getByTestId('guardian');
       await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
@@ -293,7 +293,7 @@ for (const viewport of [
       }
       await expect(guardian).not.toContainText(/فشل|عقاب|إنذار|Ghrelin|28%|Überessen/);
       await expect(guardian.locator('.animate-pulse, .animate-ping, [class*="bg-red"], [class*="bg-rose"]')).toHaveCount(0);
-      expect(await page.evaluate(() => localStorage.getItem('nimmapp_moments_v1'))).toBe(originalMeals);
+      expect(await page.evaluate(() => localStorage.getItem('nimmapp_moments_v2'))).toBe(originalMeals);
     });
   }
 
@@ -310,11 +310,11 @@ for (const viewport of [
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
       localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
-      localStorage.setItem('nimmapp_checkins_v1', JSON.stringify([{
+      localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([{
         id: 'earlier-low-checkin', date, time: '14:00', timeOfDay: 'midday',
         wellbeing: { energyLevel: 1 }, createdAt: Date.now(),
       }]));
-      localStorage.setItem('nimmapp_moments_v1', JSON.stringify([{
+      localStorage.setItem('nimmapp_moments_v2', JSON.stringify([{
         id: 'later-steady-couscous', title: 'كسكس', label: 'غداء', category: 'lunch',
         date, time: '14:30', location: 'البيت', locationCategory: 'home',
         imageUrl: '', tags: [], eatingPace: 'slow', distraction: 'mindful',
@@ -326,8 +326,8 @@ for (const viewport of [
     await page.goto('/');
     expect(await page.evaluate(() => new Date().getHours())).toBe(15);
     const before = await page.evaluate(() => [
-      localStorage.getItem('nimmapp_moments_v1'),
-      localStorage.getItem('nimmapp_checkins_v1'),
+      localStorage.getItem('nimmapp_moments_v2'),
+      localStorage.getItem('nimmapp_checkins_v2'),
     ]);
     await page.getByTestId(viewport.name === 'desktop' ? 'desktop-coach-nav' : 'mobile-coach-nav').click();
     const guardian = page.getByTestId('guardian');
@@ -339,8 +339,8 @@ for (const viewport of [
     await expect(guardian).not.toContainText(/فشل|عقاب|إنذار|Ghrelin|28%|Überessen/);
     await expect(guardian.locator('.animate-pulse, .animate-ping, [class*="bg-red"], [class*="bg-rose"]')).toHaveCount(0);
     expect(await page.evaluate(() => [
-      localStorage.getItem('nimmapp_moments_v1'),
-      localStorage.getItem('nimmapp_checkins_v1'),
+      localStorage.getItem('nimmapp_moments_v2'),
+      localStorage.getItem('nimmapp_checkins_v2'),
     ])).toEqual(before);
   });
 
@@ -358,7 +358,7 @@ for (const viewport of [
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
       localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
-      localStorage.setItem('nimmapp_moments_v1', JSON.stringify([
+      localStorage.setItem('nimmapp_moments_v2', JSON.stringify([
         { id: 'future-rushed', title: 'حريرة', label: 'عشاء', category: 'dinner',
           date, time: '19:00', location: 'البيت', locationCategory: 'home',
           imageUrl: '', tags: [], eatingPace: 'rushed', distraction: 'screen',
@@ -368,7 +368,7 @@ for (const viewport of [
           imageUrl: '', tags: [], eatingPace: 'slow', distraction: 'mindful',
           energyAfter: 'neutral', createdAt: Date.now() - 60_000 },
       ]));
-      localStorage.setItem('nimmapp_checkins_v1', JSON.stringify([
+      localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([
         { id: 'future-tired', date, time: '19:30', timeOfDay: 'evening',
           sleep: { durationHours: 5, quality: 2, wakeFeeling: 'exhausted' },
           wellbeing: { energyLevel: 1 }, createdAt: Date.now() },
@@ -382,8 +382,8 @@ for (const viewport of [
     await page.goto('/');
     expect(await page.evaluate(() => new Date().getHours())).toBe(15);
     const before = await page.evaluate(() => [
-      localStorage.getItem('nimmapp_moments_v1'),
-      localStorage.getItem('nimmapp_checkins_v1'),
+      localStorage.getItem('nimmapp_moments_v2'),
+      localStorage.getItem('nimmapp_checkins_v2'),
     ]);
     await page.getByTestId(viewport.name === 'desktop' ? 'desktop-coach-nav' : 'mobile-coach-nav').click();
     const guardian = page.getByTestId('guardian');
@@ -394,8 +394,8 @@ for (const viewport of [
     await expect(guardian).not.toContainText(/فشل|عقاب|إنذار|Ghrelin|28%|Überessen/);
     await expect(guardian.locator('.animate-pulse, .animate-ping, [class*="bg-red"], [class*="bg-rose"]')).toHaveCount(0);
     expect(await page.evaluate(() => [
-      localStorage.getItem('nimmapp_moments_v1'),
-      localStorage.getItem('nimmapp_checkins_v1'),
+      localStorage.getItem('nimmapp_moments_v2'),
+      localStorage.getItem('nimmapp_checkins_v2'),
     ])).toEqual(before);
   });
 

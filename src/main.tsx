@@ -5,11 +5,7 @@ import { CaryAccountGate } from "./components/CaryAccountGate";
 import { MomentOnboarding } from "./components/MomentOnboarding";
 import { CaryCloudMemorySync } from "./components/CaryCloudMemorySync";
 import { LanguageProvider, useLanguage } from "./i18n";
-import {
-  loadPersistedCheckIns,
-  loadPersistedMoments,
-  migrateLegacyStorage,
-} from "./storageMigration";
+import { initializeScope } from "./auth/journalScope";
 import { useLocalNow } from "./utils/useLocalNow";
 import {
   ARABIC_FATAL_MESSAGE,
@@ -102,33 +98,19 @@ const OfflineAppShell = () => {
 
 if (!rootElement) throw new Error("Root element #root is missing");
 migrateUiLanguage();
-migrateLegacyStorage();
-// Normalize the exact values App will hydrate before React renders. This closes the
-// gap where a stale/corrupt legacy fallback can survive an already-completed migration.
-try {
-  localStorage.setItem(
-    "nimmapp_moments_v1",
-    JSON.stringify(loadPersistedMoments()),
-  );
-  localStorage.setItem(
-    "nimmapp_checkins_v1",
-    JSON.stringify(loadPersistedCheckIns()),
-  );
-} catch {
-  // Storage can be unavailable in privacy modes; App already falls back in memory.
-}
+initializeScope().then(initialScope => {
 createRoot(rootElement).render(
   <StrictMode>
     <OfflineAppShell />
     <RuntimeErrorBoundary>
       <LanguageProvider>
-        <CaryAccountGate>
-          {({ accessMode, session, openAccount, mealFirst, openFirstMeal, consumeFirstMeal }) => (
+        <CaryAccountGate initialScope={initialScope}>
+          {({ accessMode, session, scope, openAccount, mealFirst, openFirstMeal, consumeFirstMeal }) => (
             <MomentOnboarding skip={mealFirst}>
               <CaryCloudMemorySync
-                session={accessMode === "account" ? session : null}
+                session={accessMode === "account" ? session : null} scope={scope}
               />
-              <ReactiveApp mealFirst={mealFirst} openFirstMeal={openFirstMeal} consumeFirstMeal={consumeFirstMeal} />
+              <ReactiveApp key={scope.generation} scope={scope} mealFirst={mealFirst} openFirstMeal={openFirstMeal} consumeFirstMeal={consumeFirstMeal} />
               <AccountButton
                 accessMode={accessMode}
                 session={session}
@@ -141,3 +123,9 @@ createRoot(rootElement).render(
     </RuntimeErrorBoundary>
   </StrictMode>,
 );
+}).catch(() => {
+  // A missing lock or ambiguous storage identity must fail closed, not load
+  // a journal under an unverified scope.
+  const language = getUiLanguage();
+  rootElement.textContent = language === "en" ? "Journal storage is unavailable or changed in another tab. Reload the page before trying again." : "تخزين السجل غير متاح أو تغيّر في نافذة أخرى. أعد تحميل الصفحة قبل المحاولة.";
+});

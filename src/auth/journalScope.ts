@@ -1,0 +1,213 @@
+import { clearUnscopedJournalStorage, JOURNAL_STORAGE_KEYS } from './journalStorageIsolation';
+import { getValidStoredSession, type CarySession } from './supabaseAuth';
+import { loadPersistedCheckIns, loadPersistedMoments, migrateLegacyStorage } from '../storageMigration';
+import type { CaryMemorySnapshot } from './caryCloudMemory';
+
+export const JOURNAL_SCOPE_KEY = 'nimmapp_journal_scope_v1';
+export const MODE_KEY = 'cary_access_mode_v1';
+export const SESSION_KEY = 'cary_auth_session_v1';
+const BASELINE_KEY = 'nimmapp_cloud_sync_baseline_v2';
+export const JOURNAL_QUARANTINE_KEY = 'nimmapp_unclaimed_journal_quarantine_v1';
+const LOCK = 'rhythm-device-journal-v1';
+export type Scope = { generation: string; mode: 'guest' | 'account' | 'locked-account' | 'choice' | 'blocked'; accountId: string | null };
+export class JournalConflict extends Error {}
+
+export function withJournalLock<T>(task: () => T | Promise<T>): Promise<T> {
+  if (typeof navigator === 'undefined' || !navigator.locks?.request) return Promise.reject(new JournalConflict());
+  return navigator.locks.request(LOCK, { mode: 'exclusive' }, task);
+}
+function getScope(): Scope | null {
+  const raw = localStorage.getItem(JOURNAL_SCOPE_KEY);
+  if (raw===null) return null;
+  const scope = JSON.parse(raw) as Scope;
+  if (typeof scope?.generation!=='string' || !scope.generation ||
+      !['guest', 'account', 'locked-account', 'choice', 'blocked'].includes(scope.mode) ||
+      (scope.mode==='account'||scope.mode==='locked-account'
+        ? typeof scope.accountId!=='string'||!scope.accountId : scope.accountId!==null)) throw new JournalConflict();
+  return scope;
+}
+function identity(): Pick<Scope, 'mode' | 'accountId'> {
+  const mode = localStorage.getItem(MODE_KEY);
+  const rawSession=localStorage.getItem(SESSION_KEY);
+  // Unlike the historical convenience loader, provenance checks must not
+  // silently equate an unreadable/malformed session with no session.
+  const session = rawSession===null ? null : JSON.parse(rawSession) as CarySession;
+  if(rawSession!==null&&(!session||typeof session.user?.id!=='string'||!session.user.id))return {mode:'blocked',accountId:null};
+  if (mode === 'account' && session?.user?.id) return { mode, accountId: session.user.id };
+  if (mode === 'guest' && !session) return { mode, accountId: null };
+  if (!mode && !session) return { mode: 'choice', accountId: null };
+  return { mode: 'blocked', accountId: null };
+}
+function putScope(mode: Scope['mode'], accountId: string | null): Scope {
+  const scope = { generation: crypto.randomUUID(), mode, accountId };
+  const raw=JSON.stringify(scope);
+  localStorage.setItem(JOURNAL_SCOPE_KEY,raw);
+  if(localStorage.getItem(JOURNAL_SCOPE_KEY)!==raw)throw new JournalConflict();
+  return scope;
+}
+export function validAccountCredential(value: CarySession | null | undefined): value is CarySession {
+  return Boolean(value && typeof value.user?.id==='string' && value.user.id &&
+    typeof value.access_token==='string' && value.access_token &&
+    typeof value.refresh_token==='string' && value.refresh_token);
+}
+export function assertScope(expected: Scope, allowChoice = false) {
+  const actual = getScope();
+  const id = identity();
+  if (!actual || actual.generation !== expected.generation || actual.mode !== expected.mode ||
+      actual.accountId !== expected.accountId || actual.mode !== id.mode || actual.accountId !== id.accountId ||
+      actual.mode === 'blocked' || (!allowChoice && actual.mode === 'choice')) throw new JournalConflict();
+}
+export function scopedJournal<T>(expected: Scope | undefined, task: () => T | Promise<T>): Promise<T> {
+  return withJournalLock(async () => {
+    if (!expected) throw new JournalConflict();
+    assertScope(expected);
+    return task();
+  });
+}
+export function readJournal(): CaryMemorySnapshot {
+  // Refuse to overwrite any structurally malformed persisted array if startup
+  // migration cannot repair it. A blocked read also propagates.
+  const validated = { moments: loadPersistedMoments(), checkIns: loadPersistedCheckIns() };
+  for (const [current, rows] of [
+    ['nimmapp_moments_v2', validated.moments],
+    ['nimmapp_checkins_v2', validated.checkIns],
+  ] as const) {
+    const raw = localStorage.getItem(current);
+    if (raw !== null) {
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed) || parsed.length !== rows.length) throw new JournalConflict();
+    }
+  }
+  return validated;
+}
+function clearJournal() {
+  clearUnscopedJournalStorage();
+  localStorage.removeItem(BASELINE_KEY);
+  localStorage.removeItem('nimmapp_cloud_sync_baseline_v1');
+  if([...JOURNAL_STORAGE_KEYS,BASELINE_KEY,'nimmapp_cloud_sync_baseline_v1'].some(key=>localStorage.getItem(key)!==null))throw new JournalConflict();
+}
+/** Legacy device-global account records lack trusted identity provenance.
+ * Preserve exact raw bytes locally, without loading or sending them. A failed
+ * copy leaves the source untouched and prevents activating the new scope. */
+function quarantineUnclaimedJournal() {
+  const keys = [...JOURNAL_STORAGE_KEYS, BASELINE_KEY, 'nimmapp_cloud_sync_baseline_v1'];
+  const original = keys.flatMap(key => {
+    const raw = localStorage.getItem(key);
+    return raw === null ? [] : [{ key, raw }];
+  });
+  if (!original.length) return;
+  const previous = JSON.parse(localStorage.getItem(JOURNAL_QUARANTINE_KEY) ?? '[]');
+  if (!Array.isArray(previous) || !previous.every(item => item && typeof item.key === 'string' && typeof item.raw === 'string')) throw new JournalConflict();
+  const next = [...previous];
+  for (const item of original) if (!next.some(old => old.key === item.key && old.raw === item.raw)) next.push(item);
+  const bytes = JSON.stringify(next);
+  localStorage.setItem(JOURNAL_QUARANTINE_KEY, bytes);
+  if (localStorage.getItem(JOURNAL_QUARANTINE_KEY) !== bytes) throw new JournalConflict();
+  // Only new v2 keys need to be removed to enforce an empty authenticated
+  // starting snapshot. Never consume late v1 writes as part of this copy.
+  for (const key of ['nimmapp_moments_v2','nimmapp_checkins_v2',BASELINE_KEY]) {
+    localStorage.removeItem(key);
+    if(localStorage.getItem(key)!==null)throw new JournalConflict();
+  }
+}
+export function initializeScope(): Promise<Scope> {
+  return withJournalLock(() => {
+    const existing = getScope();
+    const id = identity();
+    if (existing) {
+      if (existing.mode === 'locked-account' && existing.accountId) return existing;
+      if (existing.mode === 'blocked' || existing.mode !== id.mode || existing.accountId !== id.accountId)
+        throw new JournalConflict();
+      if(existing.mode==='account'){
+        // A corrupt owned cache is not a user deletion. Do not sanitize it:
+        // cloud baseline comparison could turn dropped rows into tombstones.
+        readJournal();
+      }else{
+        // Guest-only validation retains the prior local recovery semantics.
+        migrateLegacyStorage(false);
+      }
+      return existing;
+    }
+    if (id.mode === 'blocked') throw new JournalConflict();
+    if (id.mode === 'guest') {
+      // Only a returning unambiguous guest can carry device-local history.
+      // A prior sync baseline is evidence the device-global history may
+      // belong to an account even if an old app subsequently wrote guest mode.
+      if (localStorage.getItem('nimmapp_cloud_sync_baseline_v1') !== null ||
+          localStorage.getItem(BASELINE_KEY) !== null) quarantineUnclaimedJournal();
+      else if (!migrateLegacyStorage(true)) throw new JournalConflict();
+    } else {
+      quarantineUnclaimedJournal();
+    }
+    const currentIdentity = identity();
+    if (currentIdentity.mode !== id.mode || currentIdentity.accountId !== id.accountId) throw new JournalConflict();
+    return putScope(id.mode, id.accountId);
+  });
+}
+export function transitionScope(expected: Scope | undefined, mode: 'guest' | 'account' | 'choice', session: CarySession | null, guard: () => boolean = () => true): Promise<Scope> {
+  return withJournalLock(() => {
+    if (!expected || !guard()) throw new JournalConflict();
+    assertScope(expected, true);
+    if (mode === 'account' ? !validAccountCredential(session) : session!==null) throw new JournalConflict();
+    if (mode === 'guest' && expected.mode === 'guest') return expected;
+    // Invalidate all mounted instances before clearing or publishing identity.
+    // If any storage write fails, the blocked generation remains: neither
+    // old tabs nor a fresh account can consume ambiguous records.
+    putScope('blocked', null);
+    clearJournal();
+    const sessionRaw=session?JSON.stringify(session):null;
+    if (sessionRaw!==null) localStorage.setItem(SESSION_KEY,sessionRaw);
+    else localStorage.removeItem(SESSION_KEY);
+    if (mode === 'choice') localStorage.removeItem(MODE_KEY);
+    else localStorage.setItem(MODE_KEY, mode);
+    if(localStorage.getItem(SESSION_KEY)!==sessionRaw||localStorage.getItem(MODE_KEY)!==(mode==='choice'?null:mode))throw new JournalConflict();
+    const current=identity();
+    if(current.mode!==mode||current.accountId!==(session?.user?.id??null))throw new JournalConflict();
+    return putScope(mode, session?.user?.id ?? null);
+  });
+}
+export type ScopeRestoration = { scope: Scope; session: CarySession | null };
+export function restoreScopeSession(expected: Scope): Promise<ScopeRestoration> {
+  return withJournalLock(async () => {
+    const current = getScope();
+    // StrictMode or two startup tabs may both observe the same failed refresh.
+    // Once locked, both see the reauthentication path without reusing a token.
+    if (current?.mode === 'locked-account' && current.accountId === expected.accountId &&
+        expected.mode === 'account') return {scope:current,session:null};
+    assertScope(expected);
+    if (expected.mode !== 'account' || !expected.accountId) throw new JournalConflict();
+    const before = localStorage.getItem(SESSION_KEY);
+    let session: CarySession | null = null;
+    try {
+      // Refresh tokens rotate: another new-version tab must re-read after the
+      // preceding refresh completes rather than race with the same credential.
+      session = await getValidStoredSession(AbortSignal.timeout(10_000));
+    } catch { /* Preserve local cache and allow verified same-owner reauth. */ }
+    assertScope(expected);
+    if (localStorage.getItem(SESSION_KEY) !== before) throw new JournalConflict();
+    if (!validAccountCredential(session) || session.user.id !== expected.accountId) {
+      // Scope changes BEFORE any reauthentication UI is visible. The cache
+      // remains intact and cannot be read, exported or synced while locked.
+      return {scope:putScope('locked-account',expected.accountId),session:null};
+    }
+    const next = JSON.stringify(session);
+    if (next !== before) localStorage.setItem(SESSION_KEY, next);
+    if (localStorage.getItem(SESSION_KEY) !== next) throw new JournalConflict();
+    return {scope:expected,session};
+  });
+}
+export function reauthenticateScope(expected: Scope, session: CarySession, guard: () => boolean): Promise<Scope> {
+  return withJournalLock(() => {
+    const current=getScope();
+    if (!guard() || expected.mode!=='locked-account' || current?.mode!=='locked-account' ||
+        expected.generation!==current.generation || !expected.accountId ||
+        current.accountId!==expected.accountId || !validAccountCredential(session) || session.user.id!==expected.accountId) throw new JournalConflict();
+    const next=JSON.stringify(session);
+    localStorage.setItem(SESSION_KEY,next);
+    localStorage.setItem(MODE_KEY,'account');
+    if(localStorage.getItem(SESSION_KEY)!==next||localStorage.getItem(MODE_KEY)!=='account')throw new JournalConflict();
+    // This data belongs to the previously verified account ID, not to
+    // unknown pre-v2 quarantine. No old rows are merged or deleted here.
+    return putScope('account',expected.accountId);
+  });
+}

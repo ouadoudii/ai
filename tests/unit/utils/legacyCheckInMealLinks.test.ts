@@ -20,6 +20,14 @@ describe('legacy check-in meal source reconciliation', () => {
     expect(result[0].tags).toContain(`${CHECKIN_SOURCE_TAG}user-checkin-1000`);
   });
 
+  it('preserves older rows lacking tags and adds an explicit link only when proven', () => {
+    const older = moment({ tags: undefined });
+    expect(linkLegacyCheckInMeals([older], [])).toEqual([older]);
+    expect(linkLegacyCheckInMeals([older], [checkIn()])).toEqual([
+      { ...older, tags: [`${CHECKIN_SOURCE_TAG}user-checkin-1000`] },
+    ]);
+  });
+
   it('does not link a similar standalone meal with a different creation timestamp', () => {
     const standalone = moment({ id: 'manual', createdAt: 1001 });
     const result = linkLegacyCheckInMeals([standalone], [checkIn()]);

@@ -1,5 +1,6 @@
 import { CarySession } from './supabaseAuth';
 import { DailyCheckIn, FoodMoment } from '../types';
+import { validMoment, validCheckIn } from '../storageMigration';
 
 const SUPABASE_URL = 'https://iedexrvvmpymnyyursdx.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_6ZGjIW09VXZ8kT2vu1L2Kg_2JCmDg37';
@@ -26,10 +27,10 @@ function isTombstone(value: unknown): value is Tombstone {
   return Boolean(value && typeof value === 'object' && typeof (value as Tombstone).id === 'string' && typeof (value as Tombstone)[TOMBSTONE] === 'string');
 }
 
-function splitStored<T>(values: unknown): { live: T[]; deletedIds: string[] } {
-  if (!Array.isArray(values)) return { live: [], deletedIds: [] };
+function splitStored<T>(values: unknown, validate: (item: unknown) => item is T): { live: T[]; deletedIds: string[] } {
+  if (!Array.isArray(values) || !values.every(item=>isTombstone(item)||validate(item))) throw new Error('Invalid cloud journal snapshot');
   return {
-    live: values.filter((item) => !isTombstone(item)) as T[],
+    live: values.filter(item => !isTombstone(item)).filter(validate),
     deletedIds: values.filter(isTombstone).map((item) => item.id),
   };
 }
@@ -72,15 +73,18 @@ export function mergeMemory(local: CaryMemorySnapshot, remote: CaryMemorySnapsho
   };
 }
 
-export async function loadCloudMemory(session: CarySession): Promise<CaryMemorySnapshot | null> {
+export async function loadCloudMemory(session: CarySession, signal?: AbortSignal): Promise<CaryMemorySnapshot | null> {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/cary_memory?user_id=eq.${encodeURIComponent(session.user.id)}&select=moments,check_ins`, {
     headers: authHeaders(session),
+    signal,
   });
   if (!res.ok) throw new Error('Cloud-Daten konnten nicht geladen werden.');
   const rows = await res.json();
-  if (!Array.isArray(rows) || !rows[0]) return null;
-  const moments = splitStored<FoodMoment>(rows[0].moments);
-  const checkIns = splitStored<DailyCheckIn>(rows[0].check_ins);
+  if (!Array.isArray(rows) || rows.length>1) throw new Error('Invalid cloud journal response');
+  if(rows.length===0)return null;
+  if(!rows[0]||typeof rows[0]!=='object')throw new Error('Invalid cloud journal response');
+  const moments = splitStored<FoodMoment>(rows[0].moments,validMoment);
+  const checkIns = splitStored<DailyCheckIn>(rows[0].check_ins,validCheckIn);
   return {
     moments: moments.live,
     checkIns: checkIns.live,
@@ -89,9 +93,10 @@ export async function loadCloudMemory(session: CarySession): Promise<CaryMemoryS
   };
 }
 
-export async function saveCloudMemory(session: CarySession, memory: CaryMemorySnapshot): Promise<void> {
+export async function saveCloudMemory(session: CarySession, memory: CaryMemorySnapshot, signal?: AbortSignal): Promise<void> {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/cary_memory?on_conflict=user_id`, {
     method: 'POST',
+    signal,
     headers: {
       ...authHeaders(session),
       Prefer: 'resolution=merge-duplicates,return=minimal',

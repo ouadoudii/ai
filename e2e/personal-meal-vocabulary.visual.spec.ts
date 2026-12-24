@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const MOMENTS_KEY = 'nimmapp_moments_v1';
+const MOMENTS_KEY = 'nimmapp_moments_v2';
 const VOCABULARY_KEY = 'moment.personalMealVocabulary.v1';
 
 for (const viewport of [

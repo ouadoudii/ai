@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadPersistedCheckIns, loadPersistedMoments, migrateLegacyStorage } from '../../src/storageMigration';
 
-const MOMENTS_KEY = 'nimmapp_moments_v1';
-const CHECKINS_KEY = 'nimmapp_checkins_v1';
+const MOMENTS_KEY = 'nimmapp_moments_v2';
+const CHECKINS_KEY = 'nimmapp_checkins_v2';
 const MIGRATION_KEY = 'cary_storage_schema_v3';
 
 const createLocalStorage = (): Storage => {
@@ -64,11 +64,16 @@ describe('persisted storage validation', () => {
     expect(JSON.parse(localStorage.getItem(CHECKINS_KEY) || '[]')).toEqual(legacy);
   });
 
-  it('runtime loaders use a valid legacy fallback when the current payload is corrupt', () => {
+  it('startup migrates a valid legacy record when the current payload is corrupt; runtime does not re-import legacy', () => {
     const legacyMoment = { id: 'legacy-meal', title: 'Couscous', date: '2026-09-19', time: '13:00' };
     localStorage.setItem(MOMENTS_KEY, '{}');
     localStorage.setItem('food_journey_moments_v1', JSON.stringify([legacyMoment]));
 
+    expect(loadPersistedMoments()).toEqual([]);
+    expect(migrateLegacyStorage(true)).toBe(true);
+    expect(loadPersistedMoments()).toEqual([legacyMoment]);
+    localStorage.setItem('nimmapp_moments_v1', JSON.stringify([{...legacyMoment,id:'old-tab'}]));
+    expect(migrateLegacyStorage(false)).toBe(true);
     expect(loadPersistedMoments()).toEqual([legacyMoment]);
   });
 

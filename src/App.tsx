@@ -17,7 +17,7 @@ import { VisualMealToday } from "./components/VisualMealToday";
 import { visualMealImage, visualMealTitle } from "./utils/visualMealCatalog";
 import { MobileBottomNav } from "./components/MobileBottomNav";
 import { AddMomentModal } from "./components/AddMomentModal";
-import { MomentDetailModal } from "./components/MomentDetailModal";
+import { MomentDetailModal, copyMealShareText } from "./components/MomentDetailModal";
 import { TodayHomeView } from "./components/TodayHomeView";
 import { DailyCheckInModal } from "./components/DailyCheckInModal";
 import { CatchUpMiddayCheckInModal } from "./components/CatchUpMiddayCheckInModal";
@@ -59,63 +59,90 @@ import { createVoiceSubmissionSession } from "./utils/voiceSubmissionSession";
 import { useLanguage } from "./i18n";
 import { repeatMeal } from "./utils/repeatMeal";
 import { buildDiscoveryCoachDraft } from "./utils/discoveryCoachDraft";
+import { JournalConflict, readJournal, scopedJournal, type Scope, JOURNAL_SCOPE_KEY } from "./auth/journalScope";
+import type { CaryMemorySnapshot } from "./auth/caryCloudMemory";
+import type { CheckInPersistenceFailure } from "./utils/momentPersistence";
 
-const STORAGE_KEY = "nimmapp_moments_v1";
+const STORAGE_KEY = "nimmapp_moments_v2";
 const SEEDED_CHECKIN_IDS = new Set(["checkin-1", "checkin-2", "checkin-3"]);
 
 export default function App({
+  scope,
   mealFirst = false,
   openFirstMeal = false,
   consumeFirstMeal,
 }: {
+  scope?: Scope;
   mealFirst?: boolean;
   openFirstMeal?: boolean;
   consumeFirstMeal?: () => void;
 } = {}) {
   const { language, t } = useLanguage();
-  const [moments, setMoments] = React.useState<FoodMoment[]>(() => {
-    try {
-      const stored =
-        localStorage.getItem(STORAGE_KEY) ||
-        localStorage.getItem("food_journey_moments_v1");
-      if (stored) return JSON.parse(stored);
-    } catch (e) {
-      console.error("Failed to load moments from localStorage", e);
-    }
-    return [];
-  });
-  const [checkIns, setCheckIns] = React.useState<DailyCheckIn[]>(() => {
-    try {
-      const stored =
-        localStorage.getItem(STORAGE_KEY_CHECKINS) ||
-        localStorage.getItem("getyourcoach_checkins_v1");
-      if (stored) return JSON.parse(stored);
-    } catch (e) {
-      console.error("Failed to load check-ins from localStorage", e);
-    }
-    return [];
-  });
-  const [momentPersistenceError, setMomentPersistenceError] = React.useState<
-    "quota" | "storage" | null
-  >(null);
-  const persistedMoments = React.useRef<FoodMoment[] | null>(null);
-  const persistedCheckIns = React.useRef<DailyCheckIn[] | null>(null);
+  const [moments, setMoments] = React.useState<FoodMoment[]>([]);
+  const [journalReady,setJournalReady]=React.useState(!scope);
+  const [checkIns, setCheckIns] = React.useState<DailyCheckIn[]>([]);
+  const [momentPersistenceError, setMomentPersistenceError] = React.useState<CheckInPersistenceFailure | "conflict" | null>(null);
+  const updateJournal = React.useCallback((next: CaryMemorySnapshot) => {
+    setMoments(next.moments);
+    setCheckIns(next.checkIns);
+  }, []);
   React.useEffect(() => {
-    if (persistedMoments.current === moments) return;
+    if (!scope) return;
+    let active = true;
+    const sync = () => {
+      void scopedJournal(scope, () => {
+        if (active) {updateJournal(readJournal());setJournalReady(true);}
+      }).catch(() => { if (active) {setMomentPersistenceError("conflict");setJournalReady(true);} });
+    };
+    sync();
+    const storage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY || event.key === STORAGE_KEY_CHECKINS || event.key === JOURNAL_SCOPE_KEY || event.key === null) sync();
+    };
+    window.addEventListener("storage", storage);
+    window.addEventListener("rhythm-journal-updated", sync);
+    return () => {
+      active = false;
+      window.removeEventListener("storage", storage);
+      window.removeEventListener("rhythm-journal-updated", sync);
+    };
+  }, [scope, updateJournal]);
+  const mutateJournal = async (
+    mutate: (durable: CaryMemorySnapshot) => CaryMemorySnapshot,
+    guard: () => boolean = () => true,
+    committed: () => void = () => undefined,
+    partial?: (before:CaryMemorySnapshot, attempted:CaryMemorySnapshot) => void,
+    forceCombined = false,
+  ): Promise<true | CheckInPersistenceFailure | "conflict"> => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(moments));
-    } catch (e) {
-      console.error("Failed to save moments", e);
-    }
-  }, [moments]);
-  React.useEffect(() => {
-    if (persistedCheckIns.current === checkIns) return;
-    try {
-      localStorage.setItem(STORAGE_KEY_CHECKINS, JSON.stringify(checkIns));
-    } catch (e) {
-      console.error("Failed to save check-ins", e);
-    }
-  }, [checkIns]);
+      return await scopedJournal(scope, () => {
+        if (!guard()) return "conflict";
+        const durable = readJournal();
+        const next = mutate(durable);
+        const changedMoments = JSON.stringify(durable.moments) !== JSON.stringify(next.moments);
+        const changedCheckIns = JSON.stringify(durable.checkIns) !== JSON.stringify(next.checkIns);
+        const result = changedCheckIns || (forceCombined && changedMoments) ? persistCheckIn(next.checkIns, changedMoments ? next.moments : undefined)
+          : changedMoments ? persistMoments(next.moments) : { ok: true as const };
+        if (result.ok === false) {
+          if(result.reason==='partial'){try{partial?.(durable,next)}catch{/* Warning remains partial even if readback is unavailable. */}}
+          return result.reason;
+        }
+        const observed=readJournal();
+        if(JSON.stringify(observed.moments)!==JSON.stringify(next.moments)||JSON.stringify(observed.checkIns)!==JSON.stringify(next.checkIns)) return "storage";
+        // Keep dependent UI changes in the same commit render as durable rows.
+        // In particular, deleting a selected meal must release its inert dialog
+        // before the journal restores focus to the surviving review control.
+        committed();
+        updateJournal(observed);
+        window.dispatchEvent(new Event("rhythm-journal-saved"));
+        return true;
+      });
+    } catch (error) { return error instanceof JournalConflict ? "conflict" : "storage"; }
+  };
+  const requireCurrent = <T extends { id: string },>(rows: T[], record: T): T => {
+    const current = rows.find(row => row.id === record.id);
+    if (!current || JSON.stringify(current) !== JSON.stringify(record)) throw new JournalConflict();
+    return current;
+  };
   const localizedMoments = React.useMemo(
     () => moments.map((moment) => moment.mealSelection
       ? { ...moment, title: visualMealTitle(moment, language), imageUrl: visualMealImage(moment) }
@@ -140,7 +167,15 @@ export default function App({
   React.useEffect(() => {
     if (openFirstMeal) consumeFirstMeal?.();
   }, [openFirstMeal, consumeFirstMeal]);
-  const [visualCheckIn, setVisualCheckIn] = React.useState<(VisualCheckInSession & { energyOnlyAt?: Date; journeyTarget?: JourneyCheckInTarget }) | null>(null);
+  type VisualSession = VisualCheckInSession & { energyOnlyAt?: Date; journeyTarget?: JourneyCheckInTarget };
+  const [visualCheckIn, setVisualCheckIn] = React.useState<(VisualSession & { epoch: number }) | null>(null);
+  const visualEpoch = React.useRef(0);
+  const visualBaseline = React.useRef<CaryMemorySnapshot | null>(null);
+  const openVisualCheckIn = (session: VisualSession) => {
+    const epoch = ++visualEpoch.current;
+    visualBaseline.current = { moments, checkIns };
+    setVisualCheckIn({ ...session, epoch });
+  };
   const pendingNavigationFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | "timeline-heading" | "rhythm-main" | "guest-today-review" | null>(null);
   React.useLayoutEffect(() => {
     const target = pendingNavigationFocus.current;
@@ -178,6 +213,8 @@ export default function App({
   >(null);
   const [editingCheckIn, setEditingCheckIn] =
     React.useState<DailyCheckIn | null>(null);
+  const checkInBaseline=React.useRef<DailyCheckIn[] | null>(null);
+  const partialCheckInRetry=React.useRef<{epoch:number,before:CaryMemorySnapshot,attempted:CaryMemorySnapshot}|null>(null);
   const [initialMealCategory, setInitialMealCategory] = React.useState<
     import("./types").MomentCategory | null
   >(null);
@@ -198,7 +235,14 @@ export default function App({
   );
   const [selectedMomentDetail, setSelectedMomentDetail] =
     React.useState<FoodMoment | null>(null);
+  const detailBaseline = React.useRef<FoodMoment | null>(null);
+  const selectMomentDetail = (moment: FoodMoment) => {
+    detailBaseline.current = moments.find(row => row.id === moment.id) ?? null;
+    setSelectedMomentDetail(moment);
+  };
   const mealStartedAt = React.useRef<number | null>(null);
+  const mealSaveEpoch = React.useRef(0);
+  const checkInSaveEpoch = React.useRef(0);
   const checkinStartedAt = React.useRef<number | null>(null);
   // Full Voice AI work may outlive its recorder; newer interaction wins.
   const voiceSubmissionSession = React.useRef(createVoiceSubmissionSession());
@@ -231,6 +275,8 @@ export default function App({
     ) => {
       invalidateVoiceSubmission();
       checkinStartedAt.current = Date.now();
+      checkInSaveEpoch.current++;partialCheckInRetry.current=null;
+      checkInBaseline.current=checkIns;
       setRequestedPhase(phase);
       setRequestedCheckInDate(targetDate);
       const date = targetDate || getLocalDateKey();
@@ -333,37 +379,30 @@ export default function App({
     [language],
   );
 
-  const handleSaveMoment = (
+  const handleSaveMoment = async (
     momentData: Omit<FoodMoment, "id" | "createdAt">,
   ) => {
-    const editedMoment = editingMoment
-      ? {
-          ...momentData,
-          id: editingMoment.id,
-          createdAt: editingMoment.createdAt,
-        }
-      : null;
-    const nextMoments = editingMoment
-      ? moments.map((m) => (m.id === editingMoment.id ? editedMoment! : m))
-      : [
-          {
-            ...momentData,
-            id: `moment-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            createdAt: Date.now(),
-          },
-          ...moments,
-        ];
-    const persistence = persistMoments(nextMoments);
-    if (persistence.ok === false) {
-      setMomentPersistenceError(persistence.reason);
-      return persistence.reason;
+    const saveEpoch = mealSaveEpoch.current;
+    const editedMoment: FoodMoment = {
+      ...momentData,
+      id: editingMoment?.id ?? createEntityId("moment", Date.now()),
+      createdAt: editingMoment?.createdAt ?? Date.now(),
+    };
+    const persistence = await mutateJournal(durable => {
+      if (editingMoment) requireCurrent(durable.moments, editingMoment);
+      return {
+        moments: editingMoment ? durable.moments.map(row => row.id === editingMoment.id ? editedMoment : row)
+          : [editedMoment, ...durable.moments],
+        checkIns: editingMoment
+          ? reconcileCheckInFromMomentEdit(durable.checkIns, editingMoment, editedMoment)
+          : durable.checkIns,
+      };
+    }, () => mealSaveEpoch.current === saveEpoch);
+    if (persistence !== true) {
+      setMomentPersistenceError(persistence);
+      return persistence;
     }
     setMomentPersistenceError(null);
-    setMoments(nextMoments);
-    if (editingMoment && editedMoment)
-      setCheckIns((prev) =>
-        reconcileCheckInFromMomentEdit(prev, editingMoment, editedMoment),
-      );
     if (!mealFirst && mealStartedAt.current) {
       trackUx({
         eventName: "flow_finished",
@@ -382,25 +421,37 @@ export default function App({
     return true as const;
   };
 
-  const handleSaveCheckIn = (
+  const handleSaveCheckIn = async (
     checkInData: Omit<DailyCheckIn, "id" | "createdAt">,
   ) => {
+    const saveEpoch = checkInSaveEpoch.current;
     const now = Date.now();
+    const partial = partialCheckInRetry.current?.epoch===saveEpoch ? partialCheckInRetry.current : null;
+    const partialRow=partial?.attempted.checkIns.find(c=>c.date===checkInData.date&&c.timeOfDay===checkInData.timeOfDay);
     const newCheckIn: DailyCheckIn = {
       ...editingCheckIn,
       ...checkInData,
-      id: editingCheckIn?.id ?? createEntityId("user-checkin", now),
-      createdAt: editingCheckIn?.createdAt ?? now,
+      id: partialRow?.id ?? editingCheckIn?.id ?? createEntityId("user-checkin", now),
+      createdAt: partialRow?.createdAt ?? editingCheckIn?.createdAt ?? now,
     };
-    const previousCheckIns = checkIns.filter(
+    const previousCheckIns = (checkInBaseline.current ?? checkIns).filter(
       (c) =>
         c.date === checkInData.date &&
         c.timeOfDay === checkInData.timeOfDay &&
         !SEEDED_CHECKIN_IDS.has(c.id),
     );
+    const persistence = await mutateJournal(durable => {
+    const currentPhase = durable.checkIns.filter(c => c.date === checkInData.date && c.timeOfDay === checkInData.timeOfDay && !SEEDED_CHECKIN_IDS.has(c.id));
+    // A verified partial result belongs only to this still-open save epoch.
+    // Retry it without accepting any intervening changes from another tab.
+    const expectedPartial=partial?.attempted.checkIns.filter(c=>c.date===checkInData.date&&c.timeOfDay===checkInData.timeOfDay&&!SEEDED_CHECKIN_IDS.has(c.id));
+    const retryOwnPartial=Boolean(partial&&expectedPartial&&JSON.stringify(currentPhase)===JSON.stringify(expectedPartial)&&
+      JSON.stringify(durable.moments)===JSON.stringify(partial.before.moments));
+    if (!retryOwnPartial && JSON.stringify(currentPhase) !== JSON.stringify(previousCheckIns)) throw new JournalConflict();
+    if (editingCheckIn&&!retryOwnPartial) requireCurrent(durable.checkIns, editingCheckIn);
     const nextCheckIns = [
       newCheckIn,
-      ...checkIns.filter(
+      ...durable.checkIns.filter(
         (c) =>
           !(
             c.date === checkInData.date &&
@@ -444,22 +495,23 @@ export default function App({
         createdAt: now,
       };
       nextMoments = reconcileCheckInMoments(
-        moments, previousCheckIns, checkInData.date, checkInData.timeOfDay, newMoment,
+        durable.moments, previousCheckIns, checkInData.date, checkInData.timeOfDay, newMoment,
       );
     } else if (previousCheckIns.length) {
       const reconciled = reconcileCheckInMoments(
-        moments, previousCheckIns, checkInData.date, checkInData.timeOfDay,
+        durable.moments, previousCheckIns, checkInData.date, checkInData.timeOfDay,
       );
-      if (reconciled.length !== moments.length) nextMoments = reconciled;
+      if (reconciled.length !== durable.moments.length) nextMoments = reconciled;
     }
-    const persistence = persistCheckIn(nextCheckIns, nextMoments);
-    if (persistence.ok === false) return persistence.reason;
-    persistedCheckIns.current = nextCheckIns;
-    setCheckIns(nextCheckIns);
-    if (nextMoments) {
-      persistedMoments.current = nextMoments;
-      setMoments(nextMoments);
-    }
+    return { moments: nextMoments ?? durable.moments, checkIns: nextCheckIns };
+    }, () => checkInSaveEpoch.current === saveEpoch, undefined, (before,attempted)=>{
+      const observed=readJournal();
+      if(checkInSaveEpoch.current===saveEpoch&&JSON.stringify(observed.checkIns)===JSON.stringify(attempted.checkIns)&&JSON.stringify(observed.moments)===JSON.stringify(before.moments))
+        partialCheckInRetry.current={epoch:saveEpoch,before,attempted};
+    }, Boolean(partial));
+    if (persistence !== true) return persistence;
+    if(checkInSaveEpoch.current!==saveEpoch)return "conflict";
+    partialCheckInRetry.current=null;
     if (checkinStartedAt.current) {
       trackUx({
         eventName: "flow_finished",
@@ -475,19 +527,21 @@ export default function App({
     return true as const;
   };
 
-  const applyVoiceJournal = React.useCallback(
-    (
+  const applyVoiceJournal = async (
       result: Awaited<ReturnType<typeof processVoiceCheckIn>>,
       transcript: string,
+      submissionId: number,
     ) => {
       const journal = buildVoiceJournalEntries(result, transcript, language);
-      if (journal.moments.length)
-        setMoments((prev) => mergeVoiceMoments(prev, journal.moments));
-      if (journal.checkIns.length)
-        setCheckIns((prev) =>
-          mergeVoiceCheckIns(prev, journal.checkIns, SEEDED_CHECKIN_IDS),
-        );
       if (journal.moments.length || journal.checkIns.length) {
+        const persistence = await mutateJournal(durable => ({
+          moments: mergeVoiceMoments(durable.moments, journal.moments),
+          checkIns: mergeVoiceCheckIns(durable.checkIns, journal.checkIns, SEEDED_CHECKIN_IDS),
+        }), () => voiceSubmissionSession.current.isCurrent(submissionId));
+        if (persistence !== true) {
+          if (voiceSubmissionSession.current.isCurrent(submissionId)) setMomentPersistenceError(persistence);
+          return true;
+        }
         trackUx({
           eventName: "flow_finished",
           surface: "voice_journal",
@@ -501,11 +555,10 @@ export default function App({
         return true;
       }
       return false;
-    },
-    [language],
-  );
+    };
 
   const cancelMeal = () => {
+    mealSaveEpoch.current++;
     invalidateVoiceSubmission();
     setInitialMealCategory(null);
     setInitialMealText("");
@@ -530,6 +583,7 @@ export default function App({
     setEditingMoment(null);
   };
   const backFromMeal = () => {
+    mealSaveEpoch.current++;
     invalidateVoiceSubmission();
     setIsAddModalOpen(false);
     setInitialMealText("");
@@ -544,6 +598,8 @@ export default function App({
     setIsCaptureOpen(true);
   };
   const cancelCheckin = () => {
+    checkInSaveEpoch.current++;
+    checkInBaseline.current=null;partialCheckInRetry.current=null;
     setRequestedPhase(null);
     setRequestedCheckInDate(null);
     setEditingCheckIn(null);
@@ -560,36 +616,52 @@ export default function App({
     setIsCheckInModalOpen(false);
     setIsMiddayCatchUpOpen(false);
   };
-  const handleDeleteMoment = (id: string) => {
+  const handleDeleteMoment = async (id: string) => {
     invalidateVoiceSubmission();
-    const moment = moments.find((m) => m.id === id);
-    const sourceCheckInId = moment?.tags
-      .find((tag) => tag.startsWith(CHECKIN_SOURCE_TAG))
-      ?.slice(CHECKIN_SOURCE_TAG.length);
-    setMoments((prev) => prev.filter((m) => m.id !== id));
-    if (sourceCheckInId)
-      setCheckIns((prev) =>
-        prev.map((checkIn) =>
-          checkIn.id === sourceCheckInId
-            ? { ...checkIn, food: undefined }
-            : checkIn,
-        ),
-      );
-    if (selectedMomentDetail?.id === id) setSelectedMomentDetail(null);
+    const moment = detailBaseline.current?.id === id ? detailBaseline.current : moments.find(m => m.id === id);
+    if (!moment) return false;
+    const persistence = await mutateJournal(durable => {
+      const current = requireCurrent(durable.moments, moment);
+      const sourceCheckInId = current.tags?.find(tag => tag.startsWith(CHECKIN_SOURCE_TAG))?.slice(CHECKIN_SOURCE_TAG.length);
+      return {
+        moments: durable.moments.filter(row => row.id !== id),
+        checkIns: sourceCheckInId ? durable.checkIns.map(row => row.id === sourceCheckInId ? { ...row, food: undefined } : row) : durable.checkIns,
+      };
+    }, undefined, () => {
+      setSelectedMomentDetail(previous => previous?.id === id ? null : previous);
+    });
+    if (persistence !== true) { setMomentPersistenceError(persistence); return false; }
+    setMomentPersistenceError(null);
+    return true;
   };
-  const handleToggleFavorite = (id: string) => {
+  const handleToggleFavorite = async (id: string) => {
     invalidateVoiceSubmission();
-    setMoments((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, isFavorite: !m.isFavorite } : m)),
-    );
-    if (selectedMomentDetail?.id === id)
-      setSelectedMomentDetail((prev) =>
-        prev ? { ...prev, isFavorite: !prev.isFavorite } : null,
-      );
+    const moment = detailBaseline.current?.id === id ? detailBaseline.current : moments.find(m => m.id === id);
+    if (!moment) return false;
+    const persistence = await mutateJournal(durable => {
+      requireCurrent(durable.moments, moment);
+      return { ...durable, moments: durable.moments.map(row => row.id === id ? { ...row, isFavorite: !row.isFavorite } : row) };
+    });
+    if (persistence !== true) { setMomentPersistenceError(persistence); return false; }
+    setMomentPersistenceError(null);
+    if (selectedMomentDetail?.id === id) { detailBaseline.current = { ...moment, isFavorite: !moment.isFavorite }; setSelectedMomentDetail(previous => previous ? { ...previous, isFavorite: !previous.isFavorite } : null); }
+    return true;
   };
-  const handleRepeatMeal = (moment: FoodMoment) => {
+  const repeatPending=React.useRef(false);
+  const handleRepeatMeal = async (moment: FoodMoment) => {
+    if(repeatPending.current)return false;
+    repeatPending.current=true;
+    try{
     invalidateVoiceSubmission();
-    setMoments((prev) => [repeatMeal(moment), ...prev]);
+    const persistence = await mutateJournal(durable => {
+      const current = durable.moments.find(row => row.id === moment.id);
+      if (!current) throw new JournalConflict();
+      return { ...durable, moments: [repeatMeal(current), ...durable.moments] };
+    });
+    if (persistence !== true) { setMomentPersistenceError(persistence); return false; }
+    setMomentPersistenceError(null);
+    return true;
+    }finally{repeatPending.current=false;}
   };
   const go = (tab: ActiveTab, reviewDate: string | null = null, fromGuestToday = false) => {
     setInitialJournalReviewDate(!mealFirst && tab === "timeline" ? reviewDate : null);
@@ -629,7 +701,7 @@ export default function App({
         onEnergy={() => {
           const now = new Date();
           if (getGuestSleepEnergy(checkIns, now).energyAction === "available")
-            setVisualCheckIn({ ...getVisualCheckInSession(now), energyOnlyAt: now });
+            openVisualCheckIn({ ...getVisualCheckInSession(now), energyOnlyAt: now });
         }}
       />
     ) : activeTab === "type_analysis" ? (
@@ -646,7 +718,7 @@ export default function App({
         moments={localizedMoments}
         recordedMoments={moments}
         checkIns={checkIns}
-        onSelectMoment={setSelectedMomentDetail}
+        onSelectMoment={selectMomentDetail}
         onOpenAddModal={openCapture}
         selectionOnly={mealFirst}
         initialReviewDate={initialJournalReviewDate}
@@ -662,7 +734,7 @@ export default function App({
         checkIns={checkIns}
         onOpenAddModal={openCapture}
         onOpenCheckInModal={() => beginCheckIn("coach")}
-        onSelectMoment={setSelectedMomentDetail}
+        onSelectMoment={selectMomentDetail}
         onNavigateToTimeline={() => go("timeline")}
         onNavigateToTypeAnalysis={() => go("type_analysis")}
         prefillQuestion={coachDraft}
@@ -684,15 +756,15 @@ export default function App({
           go("timeline", date, true);
           return true;
         }}
-        onCheckIn={() => setVisualCheckIn(getVisualCheckInSession(new Date()))}
+        onCheckIn={() => openVisualCheckIn(getVisualCheckInSession(new Date()))}
         onJourneyCheckIn={(target, rendered) => {
           const now = new Date();
           const session = getVisualCheckInSession(now);
           if (session.date !== rendered.date || session.sleepAvailable !== rendered.sleepAvailable ||
               session.energyPhase !== rendered.energyPhase || !canSelectJourneyStep(target, session)) return;
-          setVisualCheckIn({ ...session, journeyTarget: target, ...(target !== "sleep" ? { energyOnlyAt: now } : {}) });
+          openVisualCheckIn({ ...session, journeyTarget: target, ...(target !== "sleep" ? { energyOnlyAt: now } : {}) });
         }}
-        onSelectMoment={setSelectedMomentDetail} />
+        onSelectMoment={selectMomentDetail} />
     ) : (
       <TodayHomeView
         moments={localizedMoments}
@@ -707,7 +779,7 @@ export default function App({
           }
         }}
         checkIns={checkIns}
-        onSelectMoment={setSelectedMomentDetail}
+        onSelectMoment={selectMomentDetail}
         onOpenAddModal={openCapture}
         onOpenVoiceJournal={() => openVoiceJournal("today_home")}
         onOpenCheckInModal={(phase, targetDate) =>
@@ -731,6 +803,7 @@ export default function App({
       />
     );
 
+  if(!journalReady)return <main role="status" className="p-6">{language==="ar"?"جارٍ فتح السجل…":"Opening your journal…"}</main>;
   return (
     <div className="min-h-screen bg-[#F4EEE4] text-stone-900 pb-28 md:pb-0">
       {!mealFirst && <VoiceFirstEntryOverlay
@@ -762,6 +835,7 @@ export default function App({
       </div>
       <div className="rhythm-workspace">
         <Header
+          scope={scope}
           activeTab={activeTab}
           setActiveTab={go}
           onOpenAddModal={openCapture}
@@ -800,6 +874,7 @@ export default function App({
       <MobileBottomNav
         activeTab={activeTab}
         setActiveTab={go}
+        scope={scope}
         onCapture={openCapture}
         favoriteCount={0}
         onGuestNavigate={goFromGuestNavigation}
@@ -822,6 +897,8 @@ export default function App({
           openFoodCapture(category, true, title)
         }
         onTellCary={() => openVoiceJournal("capture_choice")}
+        moments={moments}
+        onRepeat={async moment=>{const result=await handleRepeatMeal(moment);if(result)go("today");return result;}}
       />
       <VoiceCaptureModal
         isOpen={isVoiceCaptureOpen}
@@ -898,7 +975,7 @@ export default function App({
             return;
           }
           // Journal persistence must never run for a superseded request.
-          if (applyVoiceJournal(result, text)) {
+          if (await applyVoiceJournal(result, text, submissionId)) {
             voiceSubmissionSession.current.finish(submissionId);
             return;
           }
@@ -962,6 +1039,7 @@ export default function App({
         onBack={addModalHasBack ? backFromMeal : undefined}
         onSave={handleSaveMoment}
         editingMoment={editingMoment}
+        moments={moments}
         initialCategory={initialMealCategory}
         initialText={initialMealText}
         initialItems={initialMealItems}
@@ -997,11 +1075,13 @@ export default function App({
         targetDate={requestedCheckInDate}
       />
       {mealFirst && visualCheckIn && (
-        <VisualCheckInDialog session={visualCheckIn} energyOnly={Boolean(visualCheckIn.energyOnlyAt)} journeyTarget={visualCheckIn.journeyTarget}
+        <VisualCheckInDialog key={visualCheckIn.epoch} session={visualCheckIn} energyOnly={Boolean(visualCheckIn.energyOnlyAt)} journeyTarget={visualCheckIn.journeyTarget}
           checkIns={visualCheckIn.energyOnlyAt ? eligibleGuestSleepEnergyCheckIns(checkIns, visualCheckIn.energyOnlyAt) : checkIns}
           moments={localizedMoments}
-          onCancel={() => setVisualCheckIn(null)}
-          onSave={delta => {
+          onCancel={() => { if(visualEpoch.current!==visualCheckIn.epoch)return; visualEpoch.current++; visualBaseline.current = null; setVisualCheckIn(null); }}
+          onSave={async delta => {
+            const baseline=visualBaseline.current;
+            const epoch=visualCheckIn.epoch;
             try {
               // The selected journey target is locked for the lifetime of this dialog.
               // Do not let a stale phase/date silently publish another observation.
@@ -1015,14 +1095,34 @@ export default function App({
                       delta.sleepDuration !== undefined || delta.wakeFeeling !== undefined || delta.energyPhase !== target))
                   return "changed";
               }
-              const result = saveVisualCheckIn(localStorage, { checkIns, moments }, delta, now,
-                { refreshEnergyClock: Boolean(visualCheckIn.energyOnlyAt) });
-              if (result.ok === false) return result.reason;
-              setCheckIns(result.data.checkIns);
-              setMoments(result.data.moments);
-              return true;
+              return await scopedJournal(scope, () => {
+                if (!baseline || visualEpoch.current!==epoch) return "conflict";
+                const durable = readJournal();
+                if (delta.meal && (delta.meal.hunger !== undefined || delta.meal.fullness !== undefined)) {
+                  const before = baseline.moments.find(row => row.id === delta.meal?.id);
+                  if (!before) return "changed";
+                  requireCurrent(durable.moments, before);
+                }
+                const affectedPhases = [
+                  ...(delta.sleepDuration !== undefined || delta.wakeFeeling !== undefined ? ["morning"] : []),
+                  ...(delta.energy !== undefined && delta.energyPhase ? [delta.energyPhase] : []),
+                ];
+                for (const phase of affectedPhases) {
+                  const relevant = (rows: DailyCheckIn[]) => rows.filter(row => row.date === delta.date && row.timeOfDay === phase);
+                  if (JSON.stringify(relevant(baseline.checkIns)) !== JSON.stringify(relevant(durable.checkIns))) return "conflict";
+                }
+                // Each visual delta is explicit. Never re-persist a stale full snapshot.
+                const result = saveVisualCheckIn(localStorage, durable, delta, new Date(),
+                  { refreshEnergyClock: Boolean(visualCheckIn.energyOnlyAt) });
+                if (result.ok === false) return result.reason;
+                const observed=readJournal();
+                if(JSON.stringify(observed.moments)!==JSON.stringify(result.data.moments)||JSON.stringify(observed.checkIns)!==JSON.stringify(result.data.checkIns)) return "storage";
+                updateJournal(observed);
+                window.dispatchEvent(new Event("rhythm-journal-saved"));
+                return true;
+              });
             } catch {
-              return "storage";
+              return "conflict";
             }
           }}
         />
@@ -1030,16 +1130,16 @@ export default function App({
       {isVisualMealOpen && (
         <VisualMealDialog initialCategory={initialMealCategory} initialMoment={editingMoment}
           onSave={handleSaveMoment}
-          onClose={() => { setIsVisualMealOpen(false); setEditingMoment(null); mealStartedAt.current = null; }} />
+          onClose={() => { mealSaveEpoch.current++; setIsVisualMealOpen(false); setEditingMoment(null); mealStartedAt.current = null; }} />
       )}
       <MomentDetailModal
         moment={selectedMomentDetail}
         selectionOnly={mealFirst}
-        onClose={() => setSelectedMomentDetail(null)}
+        onClose={() => {detailBaseline.current = null;setSelectedMomentDetail(null);}}
         onEdit={mealFirst && !selectedMomentDetail?.mealSelection ? undefined : (m) => {
           invalidateVoiceSubmission();
           setSelectedMomentDetail(null);
-          setEditingMoment(moments.find((moment) => moment.id === m.id) ?? m);
+          setEditingMoment(detailBaseline.current?.id === m.id ? detailBaseline.current : (moments.find((moment) => moment.id === m.id) ?? m));
           mealStartedAt.current = Date.now();
           if (!mealFirst) trackUx({
             eventName: "flow_started",
@@ -1052,8 +1152,15 @@ export default function App({
             setIsVisualMealOpen(true);
           } else setIsAddModalOpen(true);
         }}
+        onShare={text => scopedJournal(scope, () => {
+          const moment=detailBaseline.current;
+          if(!moment)throw new JournalConflict();
+          requireCurrent(readJournal().moments,moment);
+          return copyMealShareText(text,navigator.clipboard);
+        })}
         onDelete={handleDeleteMoment}
         onToggleFavorite={handleToggleFavorite}
+        onRepeat={async moment=>{const result=await handleRepeatMeal(moment);if(result)go("today");return result;}}
       />
     </div>
   );

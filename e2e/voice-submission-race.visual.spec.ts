@@ -22,8 +22,8 @@ async function openHarness(browser: Browser, device: DeviceCase, language: Langu
       firstPlan: { title: 'A small step', rationale: 'A small step', focusAreas: [],
         firstStep: 'Start with a moment.', phase: 'midday' }, confirmedAt: 1,
     }));
-    if (localStorage.getItem('nimmapp_moments_v1') === null) localStorage.setItem('nimmapp_moments_v1', '[]');
-    if (localStorage.getItem('nimmapp_checkins_v1') === null) localStorage.setItem('nimmapp_checkins_v1', '[]');
+    if (localStorage.getItem('nimmapp_moments_v2') === null) localStorage.setItem('nimmapp_moments_v2', '[]');
+    if (localStorage.getItem('nimmapp_checkins_v2') === null) localStorage.setItem('nimmapp_checkins_v2', '[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
 
     const queue = [...transcripts];
@@ -115,7 +115,7 @@ async function fulfill(route: Route, result: unknown) {
   await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) });
 }
 async function titles(page: Page): Promise<string[]> {
-  return page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]').map((m: {title: string}) => m.title));
+  return page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]').map((m: {title: string}) => m.title));
 }
 
 for (const device of cases) {

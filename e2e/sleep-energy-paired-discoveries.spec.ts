@@ -24,8 +24,8 @@ function laterEnergy(i: number, energyLevel?: number): DailyCheckIn {
 
 async function openGuestToday(page: Page, checks: DailyCheckIn[]) {
   await page.addInitScript(seed => {
-    localStorage.setItem('nimmapp_moments_v1', '[]');
-    localStorage.setItem('nimmapp_checkins_v1', JSON.stringify(seed));
+    localStorage.setItem('nimmapp_moments_v2', '[]');
+    localStorage.setItem('nimmapp_checkins_v2', JSON.stringify(seed));
     localStorage.setItem('rhythm_language_v1', 'ar');
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');

@@ -12,8 +12,8 @@ const copy = {
   en: { learning: 'Each observation needs at least two meals with both answers', pace: '1 of 2', context: '0 of 2', noCause: 'These records do not establish cause and effect', contextNames: 'a screen, work, or company', claimedPattern: 'Something is starting to repeat' },
 };
 const started = (page: Page) => page.evaluate(() => ({
-  moments: JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]'),
-  checkIns: JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]'),
+  moments: JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]'),
+  checkIns: JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]'),
 }));
 
 function navigationWrites(page: Page): string[] {
@@ -39,8 +39,8 @@ async function loadLegacyJourney(page: Page, locale: 'ar' | 'en', moments: FoodM
       summary: 'Synthetic legacy case', rawIntro: 'Synthetic QA only', confirmedAt: 1, priorities: [], preferences: [],
       firstPlan: { title: 'One small step', rationale: 'Fixture', focusAreas: [], firstStep: 'A useful moment', phase: 'midday' },
     }));
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify(moments));
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify(moments));
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
   }, { moments, locale });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');

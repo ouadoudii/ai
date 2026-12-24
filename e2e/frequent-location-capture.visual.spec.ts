@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const key = 'nimmapp_moments_v1';
+const key = 'nimmapp_moments_v2';
 const now = Date.now();
 const makeMoment = (id: string, location: string, category: 'snack' | 'coffee', createdAt: number) => ({
   id, title: 'Snack', label: 'Snack', category, date: '2026-10-10', time: '14:00',
@@ -31,8 +31,8 @@ async function prepare(page: Page, language: keyof typeof copy, moments = histor
       summary: 'Returning user', priorities: [], preferences: [], rawIntro: 'Returning user',
       confirmedAt: 1, firstPlan: { title: 'Start', rationale: 'Observe', focusAreas: [], firstStep: 'Log a meal', phase: 'midday' },
     }));
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify(moments));
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify(moments));
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
   }, { language, moments });
 }

@@ -61,7 +61,7 @@ test('explicit voice correction replaces the rejected meal and survives reload',
   await installVoiceHarness(page,'I had Couscous for lunch');
   await capture(page);
   await expect.poll(()=>call).toBe(1);
-  await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_checkins_v1')||'[]')[0]?.food?.mealTitle)).toBe('Couscous');
+  await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_checkins_v2')||'[]')[0]?.food?.mealTitle)).toBe('Couscous');
 
   await page.close();
 });
@@ -76,8 +76,8 @@ test('browser state merge keeps explicit correction semantics',async({page})=>{
     localStorage.setItem('rhythm_language_v1','en');
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
-    if (!localStorage.getItem('nimmapp_checkins_v1')) {
-      localStorage.setItem('nimmapp_checkins_v1',JSON.stringify([checkIn]));
+    if (!localStorage.getItem('nimmapp_checkins_v2')) {
+      localStorage.setItem('nimmapp_checkins_v2',JSON.stringify([checkIn]));
     }
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
   },existing);
@@ -86,10 +86,10 @@ test('browser state merge keeps explicit correction semantics',async({page})=>{
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(response('Salad'))});
   });
   await capture(page);
-  await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_checkins_v1')||'[]').find((c:any)=>c.timeOfDay==='midday')?.food?.mealTitle)).toBe('Salad');
+  await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_checkins_v2')||'[]').find((c:any)=>c.timeOfDay==='midday')?.food?.mealTitle)).toBe('Salad');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang','ar');
   await expect(page.locator('html')).toHaveAttribute('dir','rtl');
-  await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_checkins_v1')||'[]').find((c:any)=>c.timeOfDay==='midday')?.food?.mealTitle)).toBe('Salad');
+  await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_checkins_v2')||'[]').find((c:any)=>c.timeOfDay==='midday')?.food?.mealTitle)).toBe('Salad');
   await page.screenshot({path:'test-results/voice-meal-correction.png',fullPage:true});
 });

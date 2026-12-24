@@ -11,7 +11,7 @@ const moments = [
 test('Discovery to Coach Arabic prefill stays unsent on desktop with legacy English locale', async ({ page }, testInfo) => {
   await page.setViewportSize({ width:1280, height:900 });
   await page.addInitScript((seed) => {
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify(seed));
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify(seed));
     localStorage.setItem('rhythm_language_v1', 'en');
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
@@ -36,7 +36,7 @@ test('Discovery to Coach Arabic prefill stays unsent on desktop with legacy Engl
 test('Discovery to Coach prefill stays unsent on mobile Arabic', async ({ page }, testInfo) => {
   await page.setViewportSize({ width:390, height:844 });
   await page.addInitScript((seed) => {
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify(seed));
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify(seed));
     localStorage.setItem('rhythm_language_v1', 'ar');
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');

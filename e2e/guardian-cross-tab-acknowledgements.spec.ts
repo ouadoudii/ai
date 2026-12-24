@@ -21,12 +21,12 @@ for (const viewport of [
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
       localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
-      localStorage.setItem('nimmapp_checkins_v1', JSON.stringify([{
+      localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([{
         id: 'real-sleep-two-tabs', date, time: '06:00', timeOfDay: 'morning',
         sleep: { durationHours: 4.5, quality: 2, wakeFeeling: 'exhausted' },
         wellbeing: { energyLevel: 4 }, createdAt: Date.now() - 1000,
       }]));
-      localStorage.setItem('nimmapp_moments_v1', JSON.stringify([{
+      localStorage.setItem('nimmapp_moments_v2', JSON.stringify([{
         id: 'real-meal-two-tabs', date, time: '06:45', title: 'حريرة',
         label: 'فطور', category: 'breakfast', location: 'البيت', locationCategory: 'home',
         imageUrl: '', rating: 3, hungerLevel: 4, fullnessLevel: 4,
@@ -53,8 +53,8 @@ for (const viewport of [
       await expect(secondGuardian.getByRole('button', { name: /إخفاء الفكرة/ })).toHaveCount(2);
 
       const originalJournal = await page.evaluate(() => ({
-        meals: localStorage.getItem('nimmapp_moments_v1'),
-        checkIns: localStorage.getItem('nimmapp_checkins_v1'),
+        meals: localStorage.getItem('nimmapp_moments_v2'),
+        checkIns: localStorage.getItem('nimmapp_checkins_v2'),
       }));
       await firstGuardian.getByRole('button', { name: /إخفاء الفكرة: قد تحتاج إلى بعض الراحة اليوم/ }).click();
       await expect(secondGuardian.getByRole('button', { name: /إخفاء الفكرة/ })).toHaveCount(1);
@@ -66,8 +66,8 @@ for (const viewport of [
 
       const stored = await page.evaluate((key) => ({
         ids: JSON.parse(localStorage.getItem(key) || '[]') as string[],
-        meals: localStorage.getItem('nimmapp_moments_v1'),
-        checkIns: localStorage.getItem('nimmapp_checkins_v1'),
+        meals: localStorage.getItem('nimmapp_moments_v2'),
+        checkIns: localStorage.getItem('nimmapp_checkins_v2'),
       }), acknowledgementKey);
       expect(stored.ids).toHaveLength(2);
       expect(stored.ids).toContain('alarm-sleep-real-sleep-two-tabs');
@@ -81,8 +81,8 @@ for (const viewport of [
       // without resetting or changing any personal meal/check-in record.
       await otherTab.evaluate((key) => localStorage.removeItem(key), acknowledgementKey);
       await expect(firstGuardian.getByRole('button', { name: /إخفاء الفكرة/ })).toHaveCount(2);
-      expect(await page.evaluate(() => localStorage.getItem('nimmapp_moments_v1'))).toBe(originalJournal.meals);
-      expect(await page.evaluate(() => localStorage.getItem('nimmapp_checkins_v1'))).toBe(originalJournal.checkIns);
+      expect(await page.evaluate(() => localStorage.getItem('nimmapp_moments_v2'))).toBe(originalJournal.meals);
+      expect(await page.evaluate(() => localStorage.getItem('nimmapp_checkins_v2'))).toBe(originalJournal.checkIns);
     } finally {
       await otherTab.close();
     }

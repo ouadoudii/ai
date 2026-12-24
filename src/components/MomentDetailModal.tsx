@@ -5,8 +5,6 @@ import { FoodMoment } from '../types';
 import { hasExplicitMealRating } from '../utils/mealRating';
 import { useLanguage } from '../i18n';
 import { isPinnableMeal, readPinnedMealIds, togglePinnedMealId, writePinnedMealIds } from '../pinnedMeals';
-import { repeatMeal } from '../utils/repeatMeal';
-import { persistMoments } from '../utils/momentPersistence';
 import { isRepeatableDish } from '../utils/dishIdentity';
 import { mealFullnessLabels } from '../utils/visualMealCatalog';
 import { getMomentDetailCopy } from './momentDetailCopy';
@@ -16,9 +14,10 @@ interface Props {
   onClose: () => void;
   selectionOnly?: boolean;
   onEdit?: (m: FoodMoment) => void;
-  onDelete: (id: string) => void;
-  onToggleFavorite: (id: string) => void;
-  onRepeat?: (m: FoodMoment) => void;
+  onDelete: (id: string) => void | boolean | Promise<boolean>;
+  onToggleFavorite: (id: string) => void | boolean | Promise<boolean>;
+  onShare?: (text: string) => Promise<void>;
+  onRepeat?: (m: FoodMoment) => void | boolean | Promise<boolean>;
 }
 
 export { getMomentDetailCopy } from './momentDetailCopy';
@@ -51,18 +50,7 @@ const pinCopy = {
 } as const;
 const repeatCopy = { en: 'Eat again', de: 'Nochmal essen', fr: 'Manger à nouveau', ar: 'أكلها مرة أخرى' } as const;
 
-const repeatFromDetail = (moment: FoodMoment, onRepeat?: Props['onRepeat']) => {
-  if (onRepeat) { onRepeat(moment); return; }
-  try {
-    const raw = localStorage.getItem('nimmapp_moments_v1');
-    const stored: FoodMoment[] = raw ? JSON.parse(raw) : [];
-    const source = stored.find((item) => item.id === moment.id) ?? moment;
-    const result = persistMoments([repeatMeal(source), ...stored]);
-    if (result.ok) window.location.reload();
-  } catch (error) { console.error('Failed to repeat moment', error); }
-};
-
-export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, onClose, onEdit, onDelete, onToggleFavorite, onRepeat }) => {
+export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, onClose, onEdit, onDelete, onToggleFavorite, onRepeat, onShare }) => {
   const { language } = useLanguage();
   const copy = getMomentDetailCopy(language);
   const ar = language === 'ar';
@@ -70,6 +58,8 @@ export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, onCl
   const [copied, setCopied] = React.useState(false);
   const [pinnedIds, setPinnedIds] = React.useState<string[]>(() => readPinnedMealIds());
   const [shareFailed, setShareFailed] = React.useState(false);
+  const [journalError,setJournalError]=React.useState(false);
+  React.useEffect(()=>setJournalError(false),[moment?.id]);
   const overlayRef = React.useRef<HTMLDivElement>(null);
   const dialogRef = React.useRef<HTMLElement>(null);
   const closeButtonRef = React.useRef<HTMLButtonElement>(null);
@@ -126,11 +116,12 @@ export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, onCl
   const share = async () => {
     setCopied(false); setShareFailed(false);
     try {
-      await copyMealShareText(`${moment.title} · ${cat} · ${moment.date} ${moment.time}`, navigator.clipboard);
+      if(!onShare)throw new Error("journal-scope-unavailable");
+      await onShare(`${moment.title} · ${cat} · ${moment.date} ${moment.time}`);
       setCopied(true); setTimeout(() => setCopied(false), 1500);
     } catch { setShareFailed(true); }
   };
-  const remove = () => { if (!window.confirm(copy.deleteConfirm(moment.title))) return; onClose(); onDelete(moment.id); };
+  const remove = async () => { if (!window.confirm(copy.deleteConfirm(moment.title))) return; const result=await onDelete(moment.id); if(result!==false)onClose(); else setJournalError(true); };
   const handleDialogKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Tab') return;
     const focusable: HTMLElement[] = dialogRef.current
@@ -174,12 +165,13 @@ export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, onCl
       </div>
       <footer className="p-4 border-t bg-white flex justify-between gap-3">
         <div className="flex gap-2">
-          <button type="button" onClick={() => onToggleFavorite(moment.id)} className="w-10 h-10 rounded-full border flex items-center justify-center" aria-label={copy.favorite} aria-pressed={Boolean(moment.isFavorite)}><Bookmark className={`w-4 h-4 ${moment.isFavorite ? 'fill-current' : ''}`} /></button>
+          <button type="button" onClick={async()=>{if(await onToggleFavorite(moment.id)===false)setJournalError(true);else setJournalError(false)}} className="w-10 h-10 rounded-full border flex items-center justify-center" aria-label={copy.favorite} aria-pressed={Boolean(moment.isFavorite)}><Bookmark className={`w-4 h-4 ${moment.isFavorite ? 'fill-current' : ''}`} /></button>
           {pinnable && (!selectionOnly || moment.mealSelection?.kind === 'catalog') && <button type="button" data-testid="pin-meal-button" onClick={togglePin} className={`rounded-full border px-3 text-xs font-bold flex items-center gap-1.5 ${pinned ? 'bg-[#526B48] text-white border-[#526B48]' : ''}`} aria-label={pinned ? pinCopy[lang].unpin : pinCopy[lang].pin} aria-pressed={pinned}><Pin className={`w-3.5 h-3.5 ${pinned ? 'fill-current' : ''}`} /><span className="hidden sm:inline">{pinned ? pinCopy[lang].unpin : pinCopy[lang].pin}</span></button>}
           {!selectionOnly && <button type="button" onClick={share} className="rounded-full border px-4 text-xs font-bold flex items-center gap-1.5" aria-live="polite">{copied ? <><Check className="w-3.5 h-3.5" />{copy.copied}</> : shareFailed ? <>{copy.copyFailed}</> : <><Share2 className="w-3.5 h-3.5" />{copy.share}</>}</button>}
         </div>
         <div className="flex gap-2">
-          {!selectionOnly && isRepeatableDish(moment) && <button type="button" data-testid="moment-detail-repeat" onClick={() => repeatFromDetail(moment, onRepeat)} className="rounded-full border px-4 py-2.5 text-xs font-black flex gap-1.5"><Repeat2 className="w-3.5 h-3.5" />{repeatLabel}</button>}
+          {journalError&&<span role="alert" className="text-xs text-amber-900">{ar?"لم يُحفظ التعديل. راجع السجل ثم حاول مجددًا.":"This change was not saved. Review the journal and try again."}</span>}
+          {!selectionOnly && isRepeatableDish(moment) && <button type="button" data-testid="moment-detail-repeat" onClick={async()=>{if(onRepeat){const result=await onRepeat(moment);if(result!==false)onClose();else setJournalError(true)}}} className="rounded-full border px-4 py-2.5 text-xs font-black flex gap-1.5"><Repeat2 className="w-3.5 h-3.5" />{repeatLabel}</button>}
           {onEdit && <button type="button" onClick={() => { skipFocusRestoreRef.current = true; onClose(); onEdit(moment); }} className="rounded-full bg-[#EFE9DE] px-4 py-2.5 text-xs font-black flex gap-1.5"><Edit3 className="w-3.5 h-3.5" />{copy.edit}</button>}
           <button type="button" onClick={remove} className="w-10 h-10 rounded-full text-rose-600 flex items-center justify-center" aria-label={copy.delete}><Trash2 className="w-4 h-4" /></button>
         </div>

@@ -14,8 +14,8 @@ async function createPage(browser: Browser, layout: typeof layouts[number], with
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
     localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({ confirmedAt: Date.now() }));
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
-    localStorage.setItem('nimmapp_moments_v1', seedMoment ? JSON.stringify([seedMoment]) : '[]');
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
+    localStorage.setItem('nimmapp_moments_v2', seedMoment ? JSON.stringify([seedMoment]) : '[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
   }, withMoment ? {
     id: 'editor-a11y', title: 'Accessibility bowl', label: 'Lunch', category: 'lunch',
@@ -77,7 +77,7 @@ for (const layout of layouts) {
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
       await expect(opener).toBeFocused();
-      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]'))).toEqual([]);
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]'))).toEqual([]);
     } finally {
       await context.close();
     }
@@ -99,7 +99,7 @@ for (const layout of layouts) {
       await page.keyboard.press('Escape');
       await expect(editor).toHaveCount(0);
       await expect(await visibleCaptureButton(page, layout)).toBeFocused();
-      const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]'));
+      const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]'));
       expect(stored).toHaveLength(1);
       expect(stored[0]).toMatchObject({ id: 'editor-a11y', title: 'Accessibility bowl', notes: 'Must survive cancellation' });
     } finally {

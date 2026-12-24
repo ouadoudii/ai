@@ -116,16 +116,24 @@ export const FoodCalendarView:React.FC<FoodCalendarViewProps>=({moments,recorded
   if(selectionOnly&&onReturnToToday&&!guestDay){onReturnToToday();return;}
   if(!guestFocusPending.current)return;
   const target=guestDate?guestHeading.current:(originatingGuestCard.current?guestCards.current.get(originatingGuestCard.current):null)??guestTrigger.current??journalHeading.current;
+  let frame=0, remainingFrames=30;
   const focus=()=>{
    if(!target?.isConnected)return;
-   guestFocusPending.current=false;
-   target.focus({preventScroll:true});
-   target.scrollIntoView({block:guestDate?'center':'nearest',inline:'nearest'});
+   // The detail's passive teardown can follow several asynchronous journal
+   // renders. Do not consume the pending focus request while its containing
+   // region is inert, or while the browser has not actually accepted focus.
+   if(!target.closest('[inert]')){
+    target.focus({preventScroll:true});
+    if(document.activeElement===target){
+     guestFocusPending.current=false;
+     target.scrollIntoView({block:guestDate?'center':'nearest',inline:'nearest'});
+     return;
+    }
+   }
+   if(remainingFrames-->0)frame=requestAnimationFrame(focus);
   };
-  // Detail's passive teardown removes inert after this layout effect. Wait
-  // one frame only when the target is still hidden by that existing modal.
-  if(target?.closest('[inert]')){const frame=requestAnimationFrame(focus);return()=>cancelAnimationFrame(frame);}
   focus();
+  return()=>cancelAnimationFrame(frame);
  });
  if(guestDay)return <GuestDayReview day={guestDay} headingRef={guestHeading} backToToday={Boolean(onReturnToToday)} onBack={onReturnToToday??(()=>guestReview(null))} onSelectMeal={meal=>{const current=moments.find(row=>row.id===meal.id);if(current){openedGuestMeal.current=meal.id;onSelectMoment(current);}}} />;
  const resetSearch=()=>{setQuery('');setFilter('all');setSearchScope('all');setCategory('all');};

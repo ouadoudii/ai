@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function seedPersonalPlan(page:Page){
-  await page.evaluate(()=>{
+  await page.addInitScript(()=>{
     localStorage.setItem('rhythm_language_v1','de');
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
     localStorage.setItem('rhythm_voice_entry_seen_v1','true');
-    localStorage.setItem('nimmapp_moments_v1','[]');
-    localStorage.setItem('nimmapp_checkins_v1','[]');
+    localStorage.setItem('nimmapp_moments_v2','[]');
+    localStorage.setItem('nimmapp_checkins_v2','[]');
     localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify({
       summary:'Du möchtest regelmäßiger essen und deine Energie besser verstehen.',
       priorities:['regelmäßiger essen','Energie verstehen'],
@@ -31,10 +31,10 @@ test('daily check-in traps keyboard focus, names sliders, and restores focus aft
   // deterministic midday timezone. Keep the browser clock untouched here:
   // installing or fixing page.clock before navigation can interfere with app
   // bootstrap/hydration on the mobile project. Seed the returning-user state
-  // on the real app origin, then reload so React hydrates from that state.
-  await page.goto('/');
+  // before the first scope is initialized; changing an already-bound mode
+  // directly would deliberately be rejected by the product.
   await seedPersonalPlan(page);
-  await page.reload();
+  await page.goto('/');
 
   const trigger=page.getByTestId('personal-plan-start');
   await expect(trigger).toBeVisible();

@@ -12,7 +12,7 @@ for(const viewport of [{name:'desktop',width:1280,height:900},{name:'mobile',wid
           tags:[],createdAt:1,
         });
         const moments=[meal('real-1','05:20'),meal('real-2','05:30'),meal(sparse?'demo-3':'real-3','05:40')];
-        localStorage.setItem('nimmapp_moments_v1',JSON.stringify(moments));
+        localStorage.setItem('nimmapp_moments_v2',JSON.stringify(moments));
         localStorage.setItem('rhythm_language_v1','en');
         localStorage.setItem('cary_access_mode_v1','guest');
         localStorage.setItem('cary_onboarding_v2_complete','true');
@@ -28,8 +28,8 @@ for(const viewport of [{name:'desktop',width:1280,height:900},{name:'mobile',wid
         await page.locator('input[autocomplete="off"]').fill('Eggs again');
         const now=await page.evaluate(()=>new Date().toTimeString().slice(0,5));
         await page.getByRole('button',{name:'حفظ الوجبة'}).click();
-        await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]').length)).toBe(4);
-        const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]')[0].time);
+        await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]').length)).toBe(4);
+        const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]')[0].time);
         expect(saved).toBe(now);
       }
       await page.screenshot({path:info.outputPath(`usual-time-${sparse?'sparse':'untouched'}.png`),fullPage:true});

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { DailyCheckIn, FoodMoment } from '../src/types';
 
 test.use({ storageState: { cookies: [], origins: [] }, timezoneId: 'Pacific/Auckland' });
-const keys = ['nimmapp_moments_v1', 'nimmapp_checkins_v1'];
+const keys = ['nimmapp_moments_v2', 'nimmapp_checkins_v2'];
 const meal = (id: string, date: string, extra: Partial<FoodMoment> = {}): FoodMoment => ({ id, date, title: 'Recorded meal', category: 'breakfast', time: '', label: '', location: '', imageUrl: '', tags: [], createdAt: 1, ...extra });
 const check = (date: string, phase: DailyCheckIn['timeOfDay'], extra: Partial<DailyCheckIn> = {}): DailyCheckIn => ({ id: `visual-checkin:${date}:${phase}`, date, timeOfDay: phase, time: '', createdAt: 1, wellbeing: {}, ...extra });
 const copy = { en: { lang: 'English', first: /Log your first meal/, back: 'Back to Today', edit: 'Edit', dinner: 'Dinner', save: 'Save meal', remove: 'Delete', today: 'Today' }, ar: { lang: 'العربية', first: /سجّل أول وجبة/, back: 'العودة إلى اليوم', edit: 'تعديل', dinner: 'عشاء', save: 'احفظ الوجبة', remove: 'حذف', today: 'اليوم' } } as const;
@@ -12,7 +12,7 @@ for (const locale of ['ar', 'en'] as const) test(`guest insights ${locale}: real
   await page.clock.install({ time: new Date('2026-01-09T01:00:00Z') }); // Jan 9, 14:00 Auckland
   await page.goto('/');
   await page.getByTestId('ui-language-choice').filter({ visible: true }).getByRole('button', { name: c.lang, exact: true }).click();
-  await page.getByRole('button', { name: c.first }).click(); await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: c.first }).click(); await expect(page.getByTestId('visual-meal-dialog')).toBeVisible(); await page.keyboard.press('Escape');
   const overview = page.getByTestId('guest-insights-overview'), open = page.getByTestId('today-visual-discoveries'), review = page.getByTestId('guest-insights-review');
   await open.click(); await expect(page.getByTestId('guest-sleep-energy-heading')).toBeFocused();
   await expect(overview).toHaveAttribute('data-observed-days', '0'); await expect(page.getByTestId('guest-insights-empty')).toBeVisible(); await expect(review).toHaveCount(0);

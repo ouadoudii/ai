@@ -14,8 +14,8 @@ async function openMomentDetail(browser: Browser, layout: typeof layouts[number]
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
     localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({ confirmedAt: Date.now() }));
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify([{
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify([{
       id: 'accessible-detail', title: 'Harira محفوظة', label: 'Dinner', category: 'dinner',
       date: '2026-10-17', time: '19:15', location: 'Home', imageUrl: '', rating: 4,
       mood: 'satisfied', notes: 'Mixed-script personal note', tags: [], createdAt: Date.now(),

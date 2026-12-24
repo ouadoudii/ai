@@ -17,8 +17,8 @@ for (const language of ['ar', 'en'] as const) {
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       if (!sessionStorage.getItem('nimmapp_checkin_auto_opened')) {
-        localStorage.setItem('nimmapp_checkins_v1', JSON.stringify(checkIns));
-        localStorage.setItem('nimmapp_moments_v1', '[]');
+        localStorage.setItem('nimmapp_checkins_v2', JSON.stringify(checkIns));
+        localStorage.setItem('nimmapp_moments_v2', '[]');
       }
       sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
     }, { locale: language, checkIns: allDone });
@@ -67,7 +67,7 @@ for (const language of ['ar', 'en'] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
 
     await page.clock.setFixedTime(new Date(`${date}T13:00:00Z`));
-    await page.evaluate(checkIn => localStorage.setItem('nimmapp_checkins_v1', JSON.stringify([checkIn])), allDone[0]);
+    await page.evaluate(checkIn => localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([checkIn])), allDone[0]);
     await page.reload();
     await expect(midday).toHaveAttribute('data-completed', 'false');
     await expect(midday).not.toHaveAccessibleName(savedText);

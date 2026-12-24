@@ -11,7 +11,7 @@ async function installHarness(page: Page, transcript: string) {
       summary:'Track my rhythm.',priorities:[],preferences:[],rawIntro:'Track my rhythm.',confirmedAt:1,
       firstPlan:{title:'Observe',rationale:'Notice patterns.',focusAreas:[],firstStep:'Capture the next check-in.',phase:'morning'},
     }));
-    if(localStorage.getItem('nimmapp_checkins_v1')===null)localStorage.setItem('nimmapp_checkins_v1',JSON.stringify([{
+    if(localStorage.getItem('nimmapp_checkins_v2')===null)localStorage.setItem('nimmapp_checkins_v2',JSON.stringify([{
       id:'existing-morning',date,time:'08:00',timeOfDay:'morning',
       sleep:{durationHours:7.5,quality:4,wakeCount:0},
       wellbeing:{energyLevel:2,stressLevel:4,waterGlasses:1,voiceTranscription:'I slept 7.5 hours. Energy 2, stress 4, water 1.'},createdAt:1,
@@ -44,11 +44,11 @@ async function exercise(browser: Browser, mobile: boolean) {
   await page.locator('[data-capture-method="voice"]').click();
   await page.getByRole('button',{name:'ابدأ التسجيل'}).click();
   await page.getByRole('button',{name:'إيقاف التسجيل'}).click();
-  await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_checkins_v1')||'[]')[0])).toMatchObject({
+  await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_checkins_v2')||'[]')[0])).toMatchObject({
     sleep:{durationHours:7.5,quality:4,wakeCount:2},wellbeing:{energyLevel:2,stressLevel:4,waterGlasses:1},
   });
   await page.reload();
-  const stored = await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_checkins_v1')||'[]')[0]);
+  const stored = await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_checkins_v2')||'[]')[0]);
   expect(stored.sleep).toEqual({durationHours:7.5,quality:4,wakeCount:2});
   expect(stored.wellbeing).toMatchObject({energyLevel:2,stressLevel:4,waterGlasses:1});
   await page.screenshot({path:`test-results/voice-partial-numeric-${mobile?'mobile':'desktop'}.png`,fullPage:true});

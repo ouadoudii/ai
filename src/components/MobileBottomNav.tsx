@@ -1,10 +1,12 @@
 import React from "react";
+import type { Scope } from "../auth/journalScope";
 import { Activity, BookOpen, CalendarDays, Home, MessageSquare, Plus } from "lucide-react";
 import { ActiveTab } from "../types";
 import { useLanguage, type AppLanguage } from "../i18n";
 import { trackUx } from "../utils/uxAnalytics";
 import { PersonalDataExportButton } from "./LanguagePicker";
 interface MobileBottomNavProps {
+  scope?: Scope;
   selectionOnly?: boolean;
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
@@ -19,6 +21,7 @@ const navCopy: Record<AppLanguage, { discoveries: string; moments: string }> = {
   ar: { discoveries: "اكتشافاتك", moments: "لحظاتي" },
 };
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
+  scope,
   activeTab,
   setActiveTab,
   onCapture,
@@ -82,7 +85,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             <span className={guestIconChip} aria-hidden="true"><Activity className={icon} /></span>
             <span>{copy.discoveries}</span>
           </button>
-          <PersonalDataExportButton surface="bottom_nav" compact trackAnalytics={false} className={guestItem} iconClassName="w-5 h-5" />
+          <PersonalDataExportButton scope={scope} surface="bottom_nav" compact trackAnalytics={false} className={guestItem} iconClassName="w-5 h-5" />
         </div>
       </nav>
     );
@@ -150,7 +153,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           <span>{t("navCoach")}</span>
         </button>
 
-        <PersonalDataExportButton
+        <PersonalDataExportButton scope={scope}
           surface="bottom_nav"
           compact
           className={item}

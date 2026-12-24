@@ -13,7 +13,7 @@ const meals = [
   {id:'focus-other',title:'Couscous',date:dates[2],category:'dinner',isFavorite:false},
 ].map((m,i)=>({...m,time:'12:00',location:'',imageUrl:'',tags:[],createdAt:i}));
 
-const stored = (page:Page)=>page.evaluate(()=>localStorage.getItem('nimmapp_moments_v1'));
+const stored = (page:Page)=>page.evaluate(()=>localStorage.getItem('nimmapp_moments_v2'));
 async function seed(page:Page,locale:'ar'|'en',entries=meals,photo=false){
  await page.addInitScript(({locale,entries,photo})=>{
    if(sessionStorage.getItem('journal-focus-seeded'))return;
@@ -23,7 +23,7 @@ async function seed(page:Page,locale:'ar'|'en',entries=meals,photo=false){
    localStorage.setItem('cary_access_mode_v1','guest');
    localStorage.setItem('cary_onboarding_v2_complete','true');
    localStorage.setItem('rhythm_guest_meal_first_v1',String(photo));
-   localStorage.setItem('nimmapp_moments_v1',JSON.stringify(entries));
+   localStorage.setItem('nimmapp_moments_v2',JSON.stringify(entries));
  },{locale,entries,photo});
  await page.goto('/');
  await expect(page.locator('html')).toHaveAttribute('dir',locale==='ar'?'rtl':'ltr');

@@ -20,8 +20,8 @@ async function prepare(page: Page, withMeal: boolean, olderMeal = false) {
       confirmedAt: Date.now(),
       firstPlan: { title: 'Observe', rationale: 'Notice', focusAreas: [], firstStep: 'Capture', phase: 'midday' },
     }));
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify(withMeal ? [{
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify(withMeal ? [{
       id: 'calm-harira', title: 'حريرة Harira', label: 'عشاء', category: 'dinner',
       date, time: '19:00', location: 'الرباط', locationCategory: 'home',
       imageUrl: '', rating: 5, mood: 'comfort', nutrition: { calories: 860 },
@@ -53,7 +53,7 @@ for (const layout of layouts) {
     await expect(timeline).not.toContainText(/kcal|سعرة حرارية|calories/i);
     await expect(timeline.locator('svg.lucide-star, svg.lucide-flame')).toHaveCount(0);
     await expect.poll(async () => page.evaluate(() => {
-      const meals = JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]');
+      const meals = JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]');
       const saved = meals.find((meal: { id: string }) => meal.id === 'calm-harira');
       return { rating: saved?.rating, calories: saved?.nutrition?.calories };
     })).toEqual({ rating: 5, calories: 860 });
@@ -104,7 +104,7 @@ for (const layout of layouts) {
     await expect(empty).toHaveCount(0);
     await expect(row).toContainText('حريرة Harira');
     await expect.poll(async () => page.evaluate(() => {
-      const meals = JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]');
+      const meals = JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]');
       return { count: meals.length, id: meals[0]?.id, rating: meals[0]?.rating, calories: meals[0]?.nutrition?.calories };
     })).toEqual({ count: 1, id: 'calm-harira', rating: 5, calories: 860 });
   });

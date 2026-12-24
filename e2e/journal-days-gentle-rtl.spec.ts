@@ -18,7 +18,7 @@ test('Arabic journal celebrates real days without streak pressure on desktop and
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify([
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify([
       meal('recent', day(0)), meal('earlier', day(5)), meal('duplicate', day(5)),
     ]));
   });

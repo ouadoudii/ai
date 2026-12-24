@@ -5,8 +5,8 @@ async function seedReturningGuest(page: any) {
     localStorage.setItem("rhythm_language_v1", "en");
     localStorage.setItem("cary_access_mode_v1", "guest");
     localStorage.setItem("cary_onboarding_v2_complete", "true");
-    localStorage.setItem("nimmapp_moments_v1", "[]");
-    localStorage.setItem("nimmapp_checkins_v1", "[]");
+    localStorage.setItem("nimmapp_moments_v2", "[]");
+    localStorage.setItem("nimmapp_checkins_v2", "[]");
     sessionStorage.setItem("nimmapp_checkin_auto_opened", "true");
   });
 }

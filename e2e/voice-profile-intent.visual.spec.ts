@@ -7,8 +7,8 @@ async function installSpeech(page:any,language:Language,transcript:string){
     localStorage.setItem('rhythm_language_v1','ar');
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
-    localStorage.setItem('nimmapp_moments_v1','[]');
-    localStorage.setItem('nimmapp_checkins_v1','[]');
+    localStorage.setItem('nimmapp_moments_v2','[]');
+    localStorage.setItem('nimmapp_checkins_v2','[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
 
     class FakeSpeechRecognition{
@@ -106,7 +106,7 @@ test('a real meal stays in the meal journal and never calls the profile intent c
   })}));
   await installSpeech(page,'de',transcript);
   await speak(page,'de');
-  await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]').some((m:any)=>m.title==='Vollkornbrot mit Käse'))).toBe(true);
+  await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]').some((m:any)=>m.title==='Vollkornbrot mit Käse'))).toBe(true);
   expect(intentCalls).toBe(0);
   await expect(page.getByTestId('profile-intro-modal')).toHaveCount(0);
 });

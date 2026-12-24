@@ -19,12 +19,12 @@ async function seed(page: Page, locale: 'ar' | 'en', count: number, photo = fals
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_guest_meal_first_v1', String(photo));
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify(moments));
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify(moments));
   }, { locale, moments: meals.slice(0, count), photo });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
 }
-const stored = (page: Page) => page.evaluate(() => localStorage.getItem('nimmapp_moments_v1'));
+const stored = (page: Page) => page.evaluate(() => localStorage.getItem('nimmapp_moments_v2'));
 
 for (const locale of ['ar', 'en'] as const) {
   test(`journal day jumps are localized, fit and reach the unchanged heading in ${locale}`, async ({ page, isMobile }) => {

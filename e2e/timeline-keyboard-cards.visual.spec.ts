@@ -17,7 +17,7 @@ const moment = {
 test.describe('timeline meal keyboard access', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript((seed) => {
-      localStorage.setItem('nimmapp_moments_v1', JSON.stringify([seed]));
+      localStorage.setItem('nimmapp_moments_v2', JSON.stringify([seed]));
       localStorage.setItem('rhythm_language_v1', 'en');
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
@@ -26,7 +26,7 @@ test.describe('timeline meal keyboard access', () => {
       sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
     }, moment);
     await page.goto('/');
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]').some((entry: { id?: string }) => entry.id === 'keyboard-meal'))).toBe(true);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]').some((entry: { id?: string }) => entry.id === 'keyboard-meal'))).toBe(true);
     const desktopTimeline = page.getByRole('navigation',{name:'التنقل الرئيسي'}).getByRole('button',{name:'لحظات',exact:true});
     const mobileTimeline = page.getByTestId('mobile-moments-nav');
     if (await desktopTimeline.isVisible().catch(() => false)) await desktopTimeline.click();

@@ -81,7 +81,7 @@ function Answer<T extends string | number>({ caption, choices, previous, own, va
   );
 }
 
-type SaveError = 'expired' | 'changed' | 'empty' | 'storage';
+type SaveError = 'expired' | 'changed' | 'empty' | 'storage' | 'conflict';
 type Props = {
   session: VisualCheckInSession;
   energyOnly?: boolean;
@@ -89,7 +89,7 @@ type Props = {
   checkIns: DailyCheckIn[];
   moments: FoodMoment[];
   onCancel: () => void;
-  onSave: (delta: VisualCheckInDelta) => true | SaveError;
+  onSave: (delta: VisualCheckInDelta) => true | SaveError | Promise<true | SaveError>;
 };
 
 export const VisualCheckInDialog: React.FC<Props> = ({ session, energyOnly = false, journeyTarget, checkIns, moments, onCancel, onSave }) => {
@@ -139,10 +139,14 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, energyOnly = fal
   const energyChoices = levelChoices(copy.energy);
   if (previousEnergy && !isLevelChoice(previousEnergy.value)) energyChoices.push({ name: format.format(previousEnergy.value), value: previousEnergy.value });
   const changed = sleepDuration !== undefined || wakeFeeling !== undefined || energy !== undefined || meal?.hunger !== undefined || meal?.fullness !== undefined;
-  const save = () => {
-    if (!changed) return;
-    const result = onSave({ date: session.date, energyPhase: session.energyPhase, sleepDuration, wakeFeeling, energy, meal });
+  const saving = React.useRef(false);
+  const save = async () => {
+    if (!changed || saving.current) return;
+    saving.current=true;
+    try {
+    const result = await onSave({ date: session.date, energyPhase: session.energyPhase, sleepDuration, wakeFeeling, energy, meal });
     if (result !== true) setError(result); else onCancel();
+    } finally { saving.current=false; }
   };
 
   return (
@@ -189,7 +193,7 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, energyOnly = fal
               previous={pickedMeal.mealFullness} own value={meal?.fullness} onChange={fullness => setMeal(current => ({ ...current!, fullness }))} copy={copy} />
           </div>}
         </section>}
-        {error && <p role="alert" className="text-sm font-semibold text-amber-950">{copy[error]}</p>}
+        {error && <p role="alert" className="text-sm font-semibold text-amber-950">{error === "conflict" ? (locale === "ar" ? "تغيّر السجل في نافذة أخرى. لم يُحفظ التعديل. أعد تحميل الصفحة قبل المحاولة." : "The journal changed in another tab. This change was not saved. Reload before trying again.") : copy[error]}</p>}
       </div>
       <div className="sticky bottom-0 flex justify-end gap-2 border-t border-stone-200 bg-[#FFFDF8] p-3 sm:px-6">
         <button type="button" className={choiceClass} onClick={onCancel}>{copy.cancel}</button>

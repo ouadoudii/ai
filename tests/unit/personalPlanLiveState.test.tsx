@@ -19,8 +19,8 @@ describe('PersonalPlanHomeCard live state',()=>{
   beforeEach(()=>{
     store.clear();
     store.set(INTRO_PROFILE_STORAGE_KEY,JSON.stringify(profile));
-    store.set('nimmapp_moments_v1',JSON.stringify([]));
-    store.set('nimmapp_checkins_v1',JSON.stringify([]));
+    store.set('nimmapp_moments_v2',JSON.stringify([]));
+    store.set('nimmapp_checkins_v2',JSON.stringify([]));
     vi.stubGlobal('localStorage',localStorageStub);
   });
 
@@ -31,6 +31,6 @@ describe('PersonalPlanHomeCard live state',()=>{
     const liveMoments=[lunch('live-1','14:20'),lunch('live-2','14:35'),lunch('live-3','14:10')];
     const fresh=renderToStaticMarkup(<PersonalPlanHomeCard onStart={vi.fn()} moments={liveMoments} checkIns={[]} completedPhases={new Set()} hour={13}/>);
     expect(fresh).toContain('data-testid="today-priorities"');
-    expect(JSON.parse(store.get('nimmapp_moments_v1')||'[]')).toEqual([]);
+    expect(JSON.parse(store.get('nimmapp_moments_v2')||'[]')).toEqual([]);
   });
 });

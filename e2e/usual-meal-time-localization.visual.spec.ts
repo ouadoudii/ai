@@ -11,7 +11,7 @@ for (const legacyLanguage of legacyLanguages) {
         time, location: 'Home', locationCategory: 'home', imageUrl: '', mood: 'satisfied',
         tags: [], createdAt: i + 1,
       }));
-      localStorage.setItem('nimmapp_moments_v1', JSON.stringify(moments));
+      localStorage.setItem('nimmapp_moments_v2', JSON.stringify(moments));
       localStorage.setItem('rhythm_language_v1', language);
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');

@@ -14,7 +14,7 @@ async function setUp(page: Page, locale: Locale, withEntry: boolean, photoGuest 
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_guest_meal_first_v1', String(photoGuest));
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify(withEntry ? [{
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify(withEntry ? [{
       id: 'shortcut-archive-meal', title: 'بيض مسلوق + pain complet', category: 'breakfast',
       date: '2026-09-20', time: '08:15', location: '', imageUrl: '', tags: [], createdAt: 1,
     }] : []));
@@ -70,7 +70,7 @@ for (const locale of ['ar', 'en'] as const) {
     await expect(detail).toBeVisible();
     await detail.getByTestId('moment-detail-repeat').click();
     await expect(shortcut).toBeVisible();
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]').length)).toBe(2);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]').length)).toBe(2);
     await shortcut.click();
     await page.getByRole('button', { name: copy[locale].add, exact: true }).click();
     await expect(page.locator('[aria-labelledby="capture-choice-title"]')).toBeVisible();

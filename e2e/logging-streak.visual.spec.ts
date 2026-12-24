@@ -28,14 +28,14 @@ async function seed(page: Page) {
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
     localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(introProfile));
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify([
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify([
       { id: 'best-a', title: 'فطور', category: 'breakfast', date: dateKey(8), time: '08:00', createdAt: Date.now() - 691200000 },
       { id: 'best-b', title: 'غداء', category: 'lunch', date: dateKey(7), time: '12:00', createdAt: Date.now() - 604800000 },
       { id: 'best-c', title: 'عشاء', category: 'dinner', date: dateKey(6), time: '19:00', createdAt: Date.now() - 518400000 },
       { id: 'streak-a', title: 'فطور', category: 'breakfast', date: dateKey(1), time: '08:00', createdAt: Date.now() - 86400000 },
       { id: 'streak-b', title: 'عشاء', category: 'dinner', date: dateKey(0), time: '19:00', createdAt: Date.now() },
     ]));
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
   }, profile);
 }

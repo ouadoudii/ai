@@ -7,8 +7,8 @@ const copy = {
 } as const;
 const ts = (h:number,m=0,day=9) => new Date(Date.UTC(2026,0,day-1,h+11,m)); // local NZ summer UTC+13
 const data = (page:Page)=>page.evaluate(()=>({
-  meals:JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]') as FoodMoment[],
-  checks:JSON.parse(localStorage.getItem('nimmapp_checkins_v1')||'[]') as DailyCheckIn[],
+  meals:JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]') as FoodMoment[],
+  checks:JSON.parse(localStorage.getItem('nimmapp_checkins_v2')||'[]') as DailyCheckIn[],
 }));
 for(const locale of ['ar','en'] as const){
   const c=copy[locale];
@@ -17,6 +17,7 @@ for(const locale of ['ar','en'] as const){
     await page.goto('/');
     await page.getByTestId('ui-language-choice').filter({visible:true}).getByRole('button',{name:c.lang,exact:true}).click();
     await page.getByRole('button',{name:c.first}).click();
+    await expect(page.getByTestId('visual-meal-dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     return page.getByTestId('guest-day-journey');
   };
@@ -30,7 +31,7 @@ for(const locale of ['ar','en'] as const){
     const check=page.getByTestId('visual-check-in-dialog'),meal=page.getByTestId('visual-meal-dialog');
     const before=await data(page);
     const writes=async()=>page.evaluate(()=> (window as unknown as {__writes:string[]}).__writes);
-    await page.evaluate(()=>{const original=Storage.prototype.setItem;const keys:string[]=[];Object.defineProperty(window,'__writes',{value:keys});Storage.prototype.setItem=function(k,v){if(k==='nimmapp_moments_v1'||k==='nimmapp_checkins_v1')keys.push(k);return original.call(this,k,v);};});
+    await page.evaluate(()=>{const original=Storage.prototype.setItem;const keys:string[]=[];Object.defineProperty(window,'__writes',{value:keys});Storage.prototype.setItem=function(k,v){if(k==='nimmapp_moments_v2'||k==='nimmapp_checkins_v2')keys.push(k);return original.call(this,k,v);};});
     for(const width of [320,390,1440]){
       await page.setViewportSize({width,height:844});
       await expect(j.locator('button[data-testid^="journey-select-"]')).toHaveCount(6);
@@ -65,21 +66,21 @@ for(const locale of ['ar','en'] as const){
     expect((await data(page)).checks).toEqual([expect.objectContaining({date:'2026-01-09',timeOfDay:'morning',sleep:{wakeFeeling:'normal'},wellbeing:{}})]);
     await select('dinner').click();await meal.getByRole('button',{name:c.dish,exact:true}).click();
     await meal.getByRole('button',{name:c.breakfast,exact:true}).click();
-    await meal.getByRole('button',{name:c.saveMeal,exact:true}).click();
+    await meal.getByRole('button',{name:c.saveMeal,exact:true}).click();await expect(meal).toHaveCount(0);
     await expect(j.getByTestId('journey-step-breakfast')).toHaveAttribute('data-state','recorded');
     await expect(select('breakfast')).toContainText(c.add);
     await select('breakfast').click();await meal.getByRole('button',{name:c.dish,exact:true}).click();
     await expect(meal.getByRole('button',{name:c.breakfast,exact:true})).toHaveAttribute('aria-pressed','true');
-    await meal.getByRole('button',{name:c.saveMeal,exact:true}).click();
+    await meal.getByRole('button',{name:c.saveMeal,exact:true}).click();await expect(meal).toHaveCount(0);
     expect((await data(page)).meals).toHaveLength(2);
     await page.reload();await expect(j.getByTestId('journey-step-breakfast')).toHaveAttribute('data-state','recorded');
     await page.locator('[data-visual-moment-id]').first().click();await page.once('dialog',d=>d.accept());
-    await page.getByTestId('moment-detail-modal').getByRole('button',{name:c.remove,exact:true}).click();
+    await page.getByTestId('moment-detail-modal').getByRole('button',{name:c.remove,exact:true}).click();await expect(page.getByTestId('moment-detail-modal')).toHaveCount(0);
     expect((await data(page)).meals).toHaveLength(1);
     await expect(j.getByTestId('journey-step-breakfast')).toHaveAttribute('data-state','recorded');
     await select('lunch').click();await meal.getByRole('button',{name:c.dish,exact:true}).click();
     await meal.getByRole('button',{name:c.skip,exact:true}).first().click();
-    await meal.getByRole('button',{name:c.saveMeal,exact:true}).click();
+    await meal.getByRole('button',{name:c.saveMeal,exact:true}).click();await expect(meal).toHaveCount(0);
     expect((await data(page)).meals).toEqual(expect.arrayContaining([expect.objectContaining({category:'meal',time:''})]));
     await expect(j.getByTestId('journey-step-lunch')).toHaveAttribute('data-state','later');
     await page.getByTestId('today-visual-check-in').click();
@@ -99,13 +100,14 @@ for(const locale of ['ar','en'] as const){
     await check.getByRole('button',{name:new RegExp(`· ${c.energy}$`)}).click();
     await page.keyboard.press('Escape');await expect(select('midday')).toBeFocused();expect(await data(page)).toEqual(initial);
     const bad:DailyCheckIn={id:'visual-checkin:2026-01-09:midday',date:'2026-01-09',timeOfDay:'midday',time:'16:30',createdAt:100,wellbeing:{energyLevel:2},visualObservedAt:{'wellbeing.energyLevel':1000}};
-    await page.evaluate(row=>localStorage.setItem('nimmapp_checkins_v1',JSON.stringify([row])),bad);await page.reload();await time(page,11);
+    await page.evaluate(row=>localStorage.setItem('nimmapp_checkins_v2',JSON.stringify([row])),bad);await page.reload();await time(page,11);
     await select('midday').click();await expect(check.locator('[aria-pressed="true"]')).toHaveCount(0);
     await check.getByRole('button',{name:new RegExp(`· ${c.energy}$`)}).click();
-    await page.evaluate(()=>{const old=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='nimmapp_checkins_v1')throw new DOMException('test quota','QuotaExceededError');return old.call(this,k,v);};});
+    await page.evaluate(()=>{const old=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='nimmapp_checkins_v2')throw new DOMException('test quota','QuotaExceededError');return old.call(this,k,v);};});
     await check.getByRole('button',{name:c.save,exact:true}).click();await expect(check.getByRole('alert')).toBeVisible();expect((await data(page)).checks).toEqual([bad]);
     await page.keyboard.press('Escape');await page.reload();await time(page,11);
     await select('midday').click();await check.getByRole('button',{name:new RegExp(`· ${c.energy}$`)}).click();await check.getByRole('button',{name:c.save,exact:true}).click();
+    await expect(check).toHaveCount(0);
     const noon=await data(page);expect(noon.checks).toEqual([expect.objectContaining({time:'11:00',timeOfDay:'midday',wellbeing:{energyLevel:2}})]);
     await expect(j.getByTestId('journey-step-midday')).toHaveAttribute('data-state','recorded');
     await time(page,17,59);await select('midday').click();await check.getByRole('button',{name:/· /}).last().click();
@@ -115,6 +117,7 @@ for(const locale of ['ar','en'] as const){
     await expect(select('midday')).toBeDisabled();await select('midday').evaluate((el:HTMLElement)=>el.click());await expect(check).toHaveCount(0);
     await select('evening').click();await expect(check.getByTestId('visual-energy-check-in')).toContainText(c.evening);
     await check.getByRole('button',{name:new RegExp(`· ${c.energy}$`)}).click();await check.getByRole('button',{name:c.save,exact:true}).click();
+    await expect(check).toHaveCount(0);
     const evening=await data(page);expect(evening.checks).toHaveLength(2);expect(evening.checks).toContainEqual(noon.checks[0]);
     await time(page,23,59);await page.clock.setSystemTime(ts(0,0,10));
     await select('evening').evaluate((el:HTMLElement)=>el.click());await expect(check).toHaveCount(0);

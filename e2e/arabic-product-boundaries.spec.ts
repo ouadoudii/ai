@@ -48,13 +48,13 @@ test('Arabic Coach shows legacy meals without injecting old interface labels or 
     if (sessionStorage.getItem(id)) return;
     const now = new Date();
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
     localStorage.setItem('moment.coach.session.v1', JSON.stringify([
       { id: 'old-user', sender: 'user', text: 'Was passt zu tajine الدجاج?', timestamp: '11:00 AM' },
       { id: 'old-coach', sender: 'coach', text: 'Alte Antwort', timestamp: '11:01 AM', suggestions: ['Alte Frage', null, 12] },
       { id: 'irregular-coach', sender: 'coach', text: 'ملاحظة سابقة', timestamp: '11:02 AM', suggestions: { text: 'invalid' } },
     ]));
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify([{
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify([{
       id, title, date, time: '11:45', category: 'lunch', label: 'Altes Mittagessen',
       notes: 'ma note personnelle', tags: [], createdAt: Date.now(),
       coachFeedback: { title: 'Alter Hinweis', message: 'Alte Bewertung für طاجين', badge: 'Genuss', type: 'praise' },
@@ -79,7 +79,7 @@ test('Arabic Coach shows legacy meals without injecting old interface labels or 
   await nav.click();
   await expect(card).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('moment.coach.session.v1'))).toContain('Alte Antwort');
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]'));
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]'));
   expect(stored[0]).toMatchObject({ id, title, label: 'Altes Mittagessen', notes: 'ma note personnelle',
     coachFeedback: { message: 'Alte Bewertung für طاجين', badge: 'Genuss' } });
 });

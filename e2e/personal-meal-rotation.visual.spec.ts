@@ -21,8 +21,8 @@ async function prepare(page: Page, moments: typeof history, language: (typeof le
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify(moments));
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify(moments));
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
   }, { moments, language });
 }
@@ -42,7 +42,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
       await expect(page.getByTestId('personal-rotation-lunch')).toHaveCount(0);
       await candidate.click();
       await expect(page.locator('input[autocomplete="off"]')).toHaveValue('مسمن بالزبدة');
-      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]').length)).toBe(history.length);
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]').length)).toBe(history.length);
       await page.screenshot({ path: testInfo.outputPath(`rotation-${viewport.name}-${language}.png`), fullPage: true });
     });
   }

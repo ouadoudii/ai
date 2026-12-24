@@ -24,14 +24,13 @@ const existingCheckIn = {
 };
 
 async function seedExistingCheckIn(page: Page) {
-  await page.goto("/");
   const localMidday = await page.evaluate(() => {
     const value = new Date();
     value.setHours(13, 0, 0, 0);
     return value.getTime();
   });
   await page.clock.setFixedTime(localMidday);
-  await page.evaluate((seed) => {
+  await page.addInitScript((seed) => {
     const now = new Date();
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const checkIn = { ...seed, date };
@@ -39,9 +38,9 @@ async function seedExistingCheckIn(page: Page) {
     localStorage.setItem("cary_access_mode_v1", "guest");
     localStorage.setItem("cary_onboarding_v2_complete", "true");
     localStorage.setItem("rhythm_voice_entry_seen_v1", "true");
-    localStorage.setItem("nimmapp_checkins_v1", JSON.stringify([checkIn]));
+    localStorage.setItem("nimmapp_checkins_v2", JSON.stringify([checkIn]));
     localStorage.setItem(
-      "nimmapp_moments_v1",
+      "nimmapp_moments_v2",
       JSON.stringify([
         {
           id: "old-linked-meal",
@@ -61,7 +60,7 @@ async function seedExistingCheckIn(page: Page) {
     );
     sessionStorage.setItem("nimmapp_checkin_auto_opened", "true");
   }, existingCheckIn);
-  await page.reload();
+  await page.goto("/");
 }
 
 for (const viewport of [
@@ -91,8 +90,8 @@ for (const viewport of [
 
     await expect(dialog).toHaveCount(0);
     const stored = await page.evaluate(() => ({
-      checkIns: JSON.parse(localStorage.getItem("nimmapp_checkins_v1") || "[]"),
-      moments: JSON.parse(localStorage.getItem("nimmapp_moments_v1") || "[]"),
+      checkIns: JSON.parse(localStorage.getItem("nimmapp_checkins_v2") || "[]"),
+      moments: JSON.parse(localStorage.getItem("nimmapp_moments_v2") || "[]"),
     }));
     expect(stored.checkIns).toHaveLength(1);
     expect(stored.checkIns[0]).toMatchObject({ id: existingCheckIn.id, createdAt: existingCheckIn.createdAt });

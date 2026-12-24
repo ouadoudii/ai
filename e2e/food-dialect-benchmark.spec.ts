@@ -123,7 +123,7 @@ for (const id of ['moroccan-017', 'egyptian-047', 'levantine-046', 'arabizi_mixe
     await expect.poll(() => requestTranscript).toBe(fixture.text);
     await expect.poll(() => actualEngine).toBe('deterministic-fallback');
     const savedMeals = () => page.evaluate(() => {
-      const rows = JSON.parse(localStorage.getItem('nimmapp_moments_v1') ?? '[]') as Array<{id: string; title: string}>;
+      const rows = JSON.parse(localStorage.getItem('nimmapp_moments_v2') ?? '[]') as Array<{id: string; title: string}>;
       return rows.filter(row => row.id.startsWith('voice-moment-')).map(row => row.title);
     });
     expect(reportedMeal).toBe(Boolean(expected));
@@ -167,8 +167,8 @@ for (const {name, transcript, items, category} of mealIntentCases) {
     });
 
     const savedJournal = () => page.evaluate(() => {
-      const meals = JSON.parse(localStorage.getItem('nimmapp_moments_v1') ?? '[]') as Array<{id: string; title: string}>;
-      const checkIns = JSON.parse(localStorage.getItem('nimmapp_checkins_v1') ?? '[]') as Array<{
+      const meals = JSON.parse(localStorage.getItem('nimmapp_moments_v2') ?? '[]') as Array<{id: string; title: string}>;
+      const checkIns = JSON.parse(localStorage.getItem('nimmapp_checkins_v2') ?? '[]') as Array<{
         food?: {mealTitle?: string};
         wellbeing?: {voiceTranscription?: string};
       }>;
@@ -232,7 +232,7 @@ for (const fixture of [
     await page.getByRole('button', {name: /ابدأ التسجيل/u}).click();
     await page.getByRole('button', {name: /إيقاف التسجيل/u}).click();
 
-    const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') ?? '[]') as
+    const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') ?? '[]') as
       Array<{title: string; notes?: string; nutrition?: unknown}>);
     const card = page.getByTestId('meal-clarification-card');
     if (fixture.state === 'missing') {

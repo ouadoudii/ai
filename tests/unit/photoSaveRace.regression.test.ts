@@ -13,7 +13,7 @@ describe('selected photo save readiness regression (#267)', () => {
   });
 
   it('cannot emit a meal while image bytes or photo confirmation are still pending', () => {
-    expect(source).toContain('const save=()=>{if(imageReading||photoConfirmationPending)return;');
+    expect(source).toContain('const save=async()=>{if(imageReading||photoConfirmationPending||saving.current)return;');
     expect(source).toContain("disabled={imageReading||photoConfirmationPending||(Boolean(clarificationQuestion)&&clarificationResolution==='pending')}");
     expect(source).toContain('data-testid="meal-clarification-save" onClick={save} disabled={imageReading||photoConfirmationPending}');
   });

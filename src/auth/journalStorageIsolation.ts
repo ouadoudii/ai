@@ -1,6 +1,8 @@
 export const JOURNAL_STORAGE_KEYS = [
+  'nimmapp_moments_v2',
   'nimmapp_moments_v1',
   'food_journey_moments_v1',
+  'nimmapp_checkins_v2',
   'nimmapp_checkins_v1',
   'getyourcoach_checkins_v1',
 ] as const;

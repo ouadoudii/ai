@@ -177,12 +177,12 @@ test('guest mode persists locally without requiring an account',async({page})=>{
     localStorage.setItem('rhythm_language_v1','en');
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
-    localStorage.setItem('nimmapp_moments_v1',JSON.stringify([{id:'guest-local',title:'Guest local meal',label:'Lunch',category:'lunch',date:'2026-09-07',time:'12:30',location:'Not specified',locationCategory:'home',imageUrl:'',rating:5,mood:'satisfied',tags:[],createdAt:Date.now()}]));
+    localStorage.setItem('nimmapp_moments_v2',JSON.stringify([{id:'guest-local',title:'Guest local meal',label:'Lunch',category:'lunch',date:'2026-09-07',time:'12:30',location:'Not specified',locationCategory:'home',imageUrl:'',rating:5,mood:'satisfied',tags:[],createdAt:Date.now()}]));
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
   });
   await page.goto('/');
   await expect(page.getByRole('button',{name:/فتح الحساب/})).toContainText(/ضيف/);
-  const stored=await page.evaluate(()=>localStorage.getItem('nimmapp_moments_v1'));
+  const stored=await page.evaluate(()=>localStorage.getItem('nimmapp_moments_v2'));
   expect(stored).toContain('guest-local');
 });
 
@@ -218,7 +218,7 @@ test('photo meal flow stores two selected dishes in one meal',async({page})=>{
     localStorage.setItem('rhythm_language_v1','en');
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
-    localStorage.setItem('nimmapp_moments_v1','[]');
+    localStorage.setItem('nimmapp_moments_v2','[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
   });
   await page.goto('/');
@@ -235,7 +235,7 @@ test('photo meal flow stores two selected dishes in one meal',async({page})=>{
   await expect(page.getByTestId('food-visual-salad')).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button',{name:/حفظ الوجبة/}).click();
   await expect.poll(async()=>{
-    const raw=await page.evaluate(()=>localStorage.getItem('nimmapp_moments_v1'));
+    const raw=await page.evaluate(()=>localStorage.getItem('nimmapp_moments_v2'));
     return raw||'';
   }).toContain('باستا · سلطة طازجة');
 });
@@ -485,7 +485,7 @@ test('Voice capture starts, stops, transcribes and stores the recognized meal',a
   await page.getByRole('button',{name:'ابدأ التسجيل'}).click();
   await expect(page.getByRole('button',{name:'إيقاف التسجيل'})).toBeVisible();
   await page.getByRole('button',{name:'إيقاف التسجيل'}).click();
-  await expect.poll(async()=>page.evaluate(()=>localStorage.getItem('nimmapp_moments_v1')||'')).toContain('boiled eggs');
+  await expect.poll(async()=>page.evaluate(()=>localStorage.getItem('nimmapp_moments_v2')||'')).toContain('boiled eggs');
   await expect(page.getByTestId('voice-understanding-card')).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'What did you have?'})).toHaveCount(0);
 });
@@ -573,8 +573,8 @@ test('Arabic Whisper understands a full Darija message semantically with multipl
   await page.getByRole('button',{name:/ابدأ التسجيل/}).click();
   await page.getByRole('button',{name:/إيقاف التسجيل/}).click();
   await expect.poll(()=>receivedTranscript).toContain('كليت جوج بيضات مسلوقين');
-  await expect.poll(async()=>page.evaluate(()=>localStorage.getItem('nimmapp_moments_v1')||'')).toContain('بيض مسلوق');
-  const stored=await page.evaluate(()=>localStorage.getItem('nimmapp_moments_v1')||'');
+  await expect.poll(async()=>page.evaluate(()=>localStorage.getItem('nimmapp_moments_v2')||'')).toContain('بيض مسلوق');
+  const stored=await page.evaluate(()=>localStorage.getItem('nimmapp_moments_v2')||'');
   expect(stored).toContain('خبز');
   expect(stored).toContain('قهوة بالحليب');
   expect(stored).not.toContain('الحلو');
@@ -675,8 +675,8 @@ test('Arabic Whisper transcript is sent once as one complete message',async({pag
   await page.getByRole('button',{name:/ابدأ التسجيل/}).click();
   await page.getByRole('button',{name:/إيقاف التسجيل/}).click();
   await expect.poll(()=>calls).toBe(1);
-  await expect.poll(async()=>page.evaluate(()=>localStorage.getItem('nimmapp_moments_v1')||'')).toContain('مسمن بالعسل');
-  const stored=await page.evaluate(()=>localStorage.getItem('nimmapp_moments_v1')||'');
+  await expect.poll(async()=>page.evaluate(()=>localStorage.getItem('nimmapp_moments_v2')||'')).toContain('مسمن بالعسل');
+  const stored=await page.evaluate(()=>localStorage.getItem('nimmapp_moments_v2')||'');
   expect(stored).toContain('أتاي');
 });
 

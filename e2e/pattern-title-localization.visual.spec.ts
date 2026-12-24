@@ -88,8 +88,8 @@ for (const layout of [
             },
           }),
         );
-        localStorage.setItem("nimmapp_moments_v1", JSON.stringify(seedMoments));
-        localStorage.setItem("nimmapp_checkins_v1", "[]");
+        localStorage.setItem("nimmapp_moments_v2", JSON.stringify(seedMoments));
+        localStorage.setItem("nimmapp_checkins_v2", "[]");
         sessionStorage.setItem("nimmapp_checkin_auto_opened", "true");
       },
       { seedMoments: moments },
@@ -114,7 +114,7 @@ for (const layout of [
         ).toHaveCount(0);
       expect(
         await page.evaluate(() =>
-          JSON.parse(localStorage.getItem("nimmapp_moments_v1") || "[]"),
+          JSON.parse(localStorage.getItem("nimmapp_moments_v2") || "[]"),
         ),
       ).toEqual(moments);
     };

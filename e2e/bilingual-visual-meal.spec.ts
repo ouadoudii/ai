@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await page.route(/(supabase\.co|huggingface\.co|hf\.co|xethub\.hf\.co)\//, route => route.abort());
 });
 
-const journalKey = 'nimmapp_moments_v1';
+const journalKey = 'nimmapp_moments_v2';
 const records = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '[]') as FoodMoment[], journalKey);
 const selectLanguage = (page: Page, locale: 'ar' | 'en') =>
   page.getByTestId('ui-language-choice').filter({ visible: true }).getByRole('button', { name: locale === 'en' ? 'English' : 'العربية' });
@@ -157,6 +157,7 @@ for (const locale of ['ar', 'en'] as const) {
     const final = await preview.getAttribute('src');
     expect(final).toMatch(/^data:image\/jpeg;base64,/);
     await dialog.getByRole('button', { name: copy.save }).click();
+    await expect(dialog).toHaveCount(0);
     const [saved] = await records(page);
     expect(saved).toMatchObject({ title: copy.photoTitle, mealSelection: { kind: 'own-photo' }, imageUrl: final });
     await page.reload();

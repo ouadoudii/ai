@@ -5,7 +5,7 @@ const copy = {
   en: { lang:'English',first:/Log your first meal/, dish:'Shakshuka', breakfast:'Breakfast', lunch:'Lunch', dinner:'Dinner', save:'Save meal', edit:'Edit', remove:'Delete', wake:'As usual', saveAnswers:'Save answers', duration:'How long did you sleep? (optional)' },
   ar: { lang:'العربية',first:/سجّل أول وجبة/,dish:'شكشوكة',breakfast:'فطور',lunch:'غداء',dinner:'عشاء',save:'احفظ الوجبة',edit:'تعديل',remove:'حذف',wake:'عادي',saveAnswers:'احفظ الإجابات',duration:'كم ساعة نمت؟ (اختياري)' },
 } as const;
-const keys = ['nimmapp_moments_v1','nimmapp_checkins_v1'];
+const keys = ['nimmapp_moments_v2','nimmapp_checkins_v2'];
 
 async function expectWholeLabels(journey: Locator) {
   // Real browser line boxes: do not allow a whole-word label to split or
@@ -39,12 +39,13 @@ for (const locale of ['ar','en'] as const) {
     await page.goto('/');
     await page.getByTestId('ui-language-choice').filter({visible:true}).getByRole('button',{name:c.lang,exact:true}).click();
     await page.getByRole('button',{name:c.first}).click();
+    await expect(page.getByTestId('visual-meal-dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     const journey = page.getByTestId('guest-day-journey'), start = page.getByTestId('guest-journey-continue');
     const step = (id:string) => page.getByTestId(`journey-step-${id}`);
     const snapshot = () => page.evaluate(keys=>keys.map(key=>localStorage.getItem(key)),keys);
     const original = await snapshot();
-    await page.evaluate(()=>{const old=Storage.prototype.setItem;const writes:string[]=[];Object.defineProperty(window,'__journeyWrites',{value:writes});Storage.prototype.setItem=function(k,v){if(k==='nimmapp_moments_v1'||k==='nimmapp_checkins_v1')writes.push(k);return old.call(this,k,v);};});
+    await page.evaluate(()=>{const old=Storage.prototype.setItem;const writes:string[]=[];Object.defineProperty(window,'__journeyWrites',{value:writes});Storage.prototype.setItem=function(k,v){if(k==='nimmapp_moments_v2'||k==='nimmapp_checkins_v2')writes.push(k);return old.call(this,k,v);};});
     await expect(journey).toHaveAttribute('data-journey-date','2026-01-09');
     await expect(journey).toHaveAttribute('data-journey-next','journal');
     await expect(step('sleep')).toHaveAttribute('data-state','later');
@@ -74,7 +75,7 @@ for (const locale of ['ar','en'] as const) {
     const editor = page.getByTestId('visual-meal-dialog');
     await editor.getByRole('button',{name:c.dish,exact:true}).click();
     await expect(editor.getByRole('button',{name:c.breakfast,exact:true})).toHaveAttribute('aria-pressed','true');
-    await page.evaluate(()=>{const original=Storage.prototype.setItem; Storage.prototype.setItem=function(k,v){if(k==='nimmapp_moments_v1')throw new DOMException('test quota','QuotaExceededError');return original.call(this,k,v);};});
+    await page.evaluate(()=>{const original=Storage.prototype.setItem; Storage.prototype.setItem=function(k,v){if(k==='nimmapp_moments_v2')throw new DOMException('test quota','QuotaExceededError');return original.call(this,k,v);};});
     await editor.getByRole('button',{name:c.save,exact:true}).click();
     await expect(editor).toBeVisible();
     await expect(editor.getByRole('alert')).toBeVisible();
@@ -130,6 +131,7 @@ for (const locale of ['ar','en'] as const) {
     await page.goto('/');
     await page.getByTestId('ui-language-choice').filter({visible:true}).getByRole('button',{name:c.lang,exact:true}).click();
     await page.getByRole('button',{name:c.first}).click();
+    await expect(page.getByTestId('visual-meal-dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     const journey=page.getByTestId('guest-day-journey');
     await expect(journey).toBeVisible();

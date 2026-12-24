@@ -10,7 +10,7 @@ import { AppLanguage, useLanguage } from '../i18n';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onSaveCheckIn: (checkIn: Omit<DailyCheckIn, 'id' | 'createdAt'>) => true | CheckInPersistenceFailure | void;
+  onSaveCheckIn: (checkIn: Omit<DailyCheckIn, 'id' | 'createdAt'>) => true | CheckInPersistenceFailure | 'conflict' | void | Promise<true | CheckInPersistenceFailure | 'conflict' | void>;
 }
 
 const FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -48,7 +48,7 @@ export const CatchUpMiddayCheckInModal: React.FC<Props> = ({ isOpen, onClose, on
   const [hungerTouched, setHungerTouched] = React.useState(false);
   const [fullnessTouched, setFullnessTouched] = React.useState(false);
   const [energyTouched, setEnergyTouched] = React.useState(false);
-  const [saveFailure, setSaveFailure] = React.useState<CheckInPersistenceFailure | null>(null);
+  const [saveFailure, setSaveFailure] = React.useState<CheckInPersistenceFailure | 'conflict' | null>(null);
   const [note, setNote] = React.useState('');
 
   React.useEffect(() => {
@@ -127,11 +127,15 @@ export const CatchUpMiddayCheckInModal: React.FC<Props> = ({ isOpen, onClose, on
     };
   }, [isOpen]);
 
+  const saving=React.useRef(false);
   if (!isOpen || typeof document === 'undefined') return null;
 
   const mealTitle = mealItems.join(' + ');
   const hasMeaningfulInput = Boolean(mealTitle.trim() || note.trim() || hungerTouched || fullnessTouched || energyTouched);
-  const save = () => {
+
+  const save = async () => {
+    if(saving.current)return;
+    saving.current=true;try{
     if (!hasMeaningfulInput) return;
     const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const food = mealTitle ? {
@@ -145,12 +149,13 @@ export const CatchUpMiddayCheckInModal: React.FC<Props> = ({ isOpen, onClose, on
       ...(note.trim() ? { note: note.trim() } : {}),
       voiceTranscription: '',
     };
-    const result = onSaveCheckIn({ date: getLocalDateKey(), time, timeOfDay: 'midday', food, wellbeing, coachSummary: c.summary });
-    if (result === 'quota' || result === 'storage' || result === 'partial') {
+    const result = await onSaveCheckIn({ date: getLocalDateKey(), time, timeOfDay: 'midday', food, wellbeing, coachSummary: c.summary });
+    if (result === 'quota' || result === 'storage' || result === 'partial' || result === 'conflict') {
       setSaveFailure(previous => previous === 'partial' ? 'partial' : result);
       return;
     }
     onClose();
+    }finally{saving.current=false}
   };
 
   return createPortal(

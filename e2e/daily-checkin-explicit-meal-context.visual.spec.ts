@@ -7,8 +7,8 @@ test('daily check-in does not invent untouched meal context', async ({ page }, t
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-    localStorage.setItem('nimmapp_moments_v1', '[]');
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
+    localStorage.setItem('nimmapp_moments_v2', '[]');
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
     localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({
       summary: 'Profile', priorities: ['meal'], preferences: ['simple'], rawIntro: 'Midday rhythm', confirmedAt: Date.now(),
       firstPlan: { title: 'Plan', rationale: 'Rationale', focusAreas: ['meal'], firstStep: 'Check in', phase: 'midday' }
@@ -27,8 +27,8 @@ test('daily check-in does not invent untouched meal context', async ({ page }, t
   await dialog.getByRole('button', { name: 'خطوة أخيرة', exact: true }).click();
   await dialog.getByRole('button', { name: 'تم', exact: true }).click();
 
-  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]').length)).toBe(1);
-  const food = await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]')[0]?.food);
+  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]').length)).toBe(1);
+  const food = await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]')[0]?.food);
   expect(food.mealTitle).toBe('Loop A meal');
   expect(food).not.toHaveProperty('hungerBefore');
   expect(food).not.toHaveProperty('fullnessAfter');

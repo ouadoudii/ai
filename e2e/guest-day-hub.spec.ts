@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { FoodMoment } from '../src/types';
 
 test.use({ storageState: { cookies: [], origins: [] } });
-const key = 'nimmapp_moments_v1';
+const key = 'nimmapp_moments_v2';
 const copy = {
   en: { language: 'English', first: /Log your first meal/, breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack', skip: 'Skip', save: 'Save meal', edit: 'Edit', remove: 'Delete', dish: 'Shakshuka' },
   ar: { language: 'العربية', first: /سجّل أول وجبة/, breakfast: 'فطور', lunch: 'غداء', dinner: 'عشاء', snack: 'وجبة خفيفة', skip: 'تخطَّ', save: 'احفظ الوجبة', edit: 'تعديل', remove: 'حذف', dish: 'شكشوكة' },
@@ -15,6 +15,7 @@ for (const language of ['ar', 'en'] as const) {
     await page.goto('/');
     await page.getByTestId('ui-language-choice').filter({ visible: true }).getByRole('button', { name: c.language, exact: true }).click();
     await page.getByRole('button', { name: c.first }).click();
+    await expect(page.getByTestId('visual-meal-dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     const dialog = page.getByTestId('visual-meal-dialog');
     const tile = (category: string) => page.getByTestId(`guest-meal-${category}`);
@@ -36,6 +37,7 @@ for (const language of ['ar', 'en'] as const) {
     await pick();
     await categoryButton(c.lunch).click();
     await categoryButton(c.save).click();
+    await expect(dialog).toHaveCount(0);
     await expect(tile('lunch')).toHaveAttribute('data-recorded', 'true');
     await expect(tile('breakfast')).toHaveAttribute('data-recorded', 'false');
     const [saved] = await records();
@@ -52,6 +54,7 @@ for (const language of ['ar', 'en'] as const) {
     await expect(categoryButton(c.dinner)).toHaveAttribute('aria-pressed', 'true');
     await categoryButton(c.skip).first().click();
     await categoryButton(c.save).click();
+    await expect(dialog).toHaveCount(0);
     await expect(tile('dinner')).toHaveAttribute('data-recorded', 'false');
     expect((await records()).find(row => row.id !== saved.id)).toMatchObject({ category: 'meal', time: '' });
     await page.reload();
@@ -61,6 +64,7 @@ for (const language of ['ar', 'en'] as const) {
     await page.getByTestId('moment-detail-modal').getByRole('button', { name: c.edit, exact: true }).click();
     await categoryButton(c.snack).click();
     await categoryButton(c.save).click();
+    await expect(dialog).toHaveCount(0);
     await expect(tile('lunch')).toHaveAttribute('data-recorded', 'false');
     await expect(tile('snack')).toHaveAttribute('data-recorded', 'true');
     expect((await records()).find(row => row.id === saved.id)).toMatchObject({ category: 'snack', time: '' });

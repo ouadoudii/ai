@@ -23,9 +23,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await page.goto('/');
     for (let visit = 0; visit < 2; visit++) {
       await expect.poll(() => page.evaluate(() =>
-        JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]').map((m: { title: string }) => m.title),
+        JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]').map((m: { title: string }) => m.title),
       )).toContain('كسكس Couscous');
-      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]')
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]')
         .some((c: { id: string }) => c.id === 'legacy-check'))).toBe(true);
       // Today can translate meal names; assert the original title in persisted history.
       // The visible Today representation must still contain the recognizable food name.

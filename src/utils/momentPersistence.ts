@@ -1,7 +1,7 @@
 import { DailyCheckIn, FoodMoment } from '../types';
 
-export const MOMENTS_STORAGE_KEY = 'nimmapp_moments_v1';
-export const CHECK_INS_STORAGE_KEY = 'nimmapp_checkins_v1';
+export const MOMENTS_STORAGE_KEY = 'nimmapp_moments_v2';
+export const CHECK_INS_STORAGE_KEY = 'nimmapp_checkins_v2';
 export type PersistenceFailure = 'quota' | 'storage';
 export type CheckInPersistenceFailure = PersistenceFailure | 'partial';
 
@@ -58,7 +58,10 @@ export function persistCheckIn(
   }
 }
 
-export function getMomentPersistenceMessage(language: string, reason: CheckInPersistenceFailure): string {
+export function getMomentPersistenceMessage(language: string, reason: CheckInPersistenceFailure | 'conflict'): string {
+  if (reason === 'conflict') return language === 'ar'
+    ? 'تغيّر السجل في نافذة أخرى. لم يُحفظ التعديل. راجع السجل أو أعد تحميل الصفحة قبل المحاولة.'
+    : 'The journal changed in another tab or is unavailable. This change was not saved. Review the journal or reload before trying again.';
   const messages: Record<string, Record<CheckInPersistenceFailure, string>> = {
     de: {
       partial: 'Dein Check-in wurde möglicherweise nur teilweise gespeichert. Der Entwurf bleibt offen. Versuche es erneut, bevor du die App schließt.',

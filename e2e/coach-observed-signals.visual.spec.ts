@@ -11,8 +11,8 @@ test('Arabic title-only capture keeps hunger and fullness unknown on Desktop and
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
     // Init scripts also run on reload: seed only once so persistence is actually tested.
     if (!sessionStorage.getItem('coach_observed_signals_seeded')) {
-      localStorage.setItem('nimmapp_checkins_v1', '[]');
-      localStorage.setItem('nimmapp_moments_v1', '[]');
+      localStorage.setItem('nimmapp_checkins_v2', '[]');
+      localStorage.setItem('nimmapp_moments_v2', '[]');
       sessionStorage.setItem('coach_observed_signals_seeded', 'true');
     }
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
@@ -30,7 +30,7 @@ test('Arabic title-only capture keeps hunger and fullness unknown on Desktop and
   await expect(editor).toHaveCount(0);
 
   const verifyStored = async () => {
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]'));
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]'));
     expect(stored).toHaveLength(1);
     expect(stored[0].title).toBe(title);
     expect(Object.hasOwn(stored[0], 'hungerLevel')).toBe(false);

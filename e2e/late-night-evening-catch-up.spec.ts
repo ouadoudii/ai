@@ -29,7 +29,7 @@ for (const device of [
       return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
     });
     await page.evaluate(date => {
-      localStorage.setItem('nimmapp_checkins_v1', JSON.stringify([
+      localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([
         { id: 'user-morning', date, time: '08:00', timeOfDay: 'morning', wellbeing: {}, createdAt: 1 },
         { id: 'user-midday', date, time: '13:00', timeOfDay: 'midday', wellbeing: {}, createdAt: 2 },
       ]));
@@ -49,7 +49,7 @@ for (const device of [
     await page.getByRole('button', { name: 'تم', exact: true }).click();
 
     await expect.poll(async () => page.evaluate(date => {
-      const checkIns = JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]');
+      const checkIns = JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]');
       return checkIns.some((entry: any) => entry.date === date && entry.timeOfDay === 'evening');
     }, previousDate)).toBe(true);
   });
