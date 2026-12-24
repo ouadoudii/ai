@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 581,
   "head": "0ca84cb4ef6342f933bbc7bb2f43d49f2ab6bd1a",
   "base": "119c2457cb1b3cc8036fa1afba2b7cfa4973ee75",
   "tree": "1050a5c07b5aae1c0e8f074f4baa0eba3759a08e",
   "branch": "fix/549-guest-cross-tab-safety",
-  "owner": "21458c76-c1a2-49f6-8524-24ba7296724c",
+  "owner": "ebfa3255-dbf7-4f29-ba6d-aaae063f959e",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-CROSS-TAB-SAFETY-01"
@@ -17,5 +17,15 @@
     "run": "qa-581-20261224T0642Z",
     "unit": 1831,
     "browser": 260
+  },
+  "ci": {
+    "run": 51527307209,
+    "conclusion": "success",
+    "jobs": [
+      159245024191,
+      159245024446,
+      159245517024,
+      159256949241
+    ]
   }
 }
