@@ -12,7 +12,7 @@ for(const viewport of [
 ] as const)test(`personal meal companion is opt-in on ${viewport.name}`,async({page},testInfo)=>{
   await page.setViewportSize({width:viewport.width,height:viewport.height});
   await page.addInitScript(({moments,language})=>{
-    localStorage.setItem('nimmapp_moments_v1',JSON.stringify(moments));
+    localStorage.setItem('nimmapp_moments_v2',JSON.stringify(moments));
     localStorage.setItem('rhythm_language_v1',language);
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
@@ -28,11 +28,11 @@ for(const viewport of [
   const suggestion=page.getByTestId('personal-meal-companion-suggestion');
   await expect(suggestion).toBeVisible();
   await expect(suggestion).toContainText('Pain complet');
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]').length)).toBe(3);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]').length)).toBe(3);
   await page.screenshot({path:testInfo.outputPath(`personal-meal-companion-before-${viewport.name}.png`),fullPage:true});
   await suggestion.getByRole('button').click();
   await expect(suggestion).toBeHidden();
   await expect(page.getByText('Pain complet',{exact:true})).toBeVisible();
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]').length)).toBe(3);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]').length)).toBe(3);
   await page.screenshot({path:testInfo.outputPath(`personal-meal-companion-after-${viewport.name}.png`),fullPage:true});
 });

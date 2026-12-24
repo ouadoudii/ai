@@ -25,8 +25,8 @@ async function seed(page:Page,locale:Locale,flavor:Flavor='mixed'){
   if(flavor==='seed')entries=[meal('moment-1',key(now))];
   if(flavor==='blank')entries=[{...meal('blank',key(now),' '),mealSelection:{kind:'own-photo'},imageUrl:'data:image/jpeg;base64,/9j/2Q=='} as typeof entries[number]];
   if(flavor==='invalid')entries=[meal('today',key(now)),meal('malformed','bad','Malformed')];
-  localStorage.setItem('nimmapp_moments_v1',JSON.stringify(entries));
-  if(flavor==='checkin')localStorage.setItem('nimmapp_checkins_v1',JSON.stringify([{id:'checkin-real',date:key(now),time:'12:00',timeOfDay:'midday',createdAt:1,wellbeing:{energyLevel:5}}]));
+  localStorage.setItem('nimmapp_moments_v2',JSON.stringify(entries));
+  if(flavor==='checkin')localStorage.setItem('nimmapp_checkins_v2',JSON.stringify([{id:'checkin-real',date:key(now),time:'12:00',timeOfDay:'midday',createdAt:1,wellbeing:{energyLevel:5}}]));
  },{locale,flavor});
  await page.goto('/');
  await expect(page.locator('html')).toHaveAttribute('dir',locale==='ar'?'rtl':'ltr');
@@ -34,7 +34,7 @@ async function seed(page:Page,locale:Locale,flavor:Flavor='mixed'){
 const review=(page:Page)=>page.getByTestId('today-review-meals');
 const reset=(page:Page)=>page.getByTestId('timeline-day-focus-reset');
 const headings=(page:Page)=>page.getByTestId('moments-timeline').getByRole('heading',{level:3});
-const stored=(page:Page)=>page.evaluate(()=>localStorage.getItem('nimmapp_moments_v1'));
+const stored=(page:Page)=>page.evaluate(()=>localStorage.getItem('nimmapp_moments_v2'));
 const todayNav=(page:Page,locale:Locale,isMobile:boolean)=>
  (isMobile?page.getByRole('navigation').filter({has:page.getByTestId('mobile-moments-nav')}):page.getByTestId('rhythm-navigation-shell').getByRole('navigation'))
  .getByRole('button',{name:copy[locale].today,exact:true});

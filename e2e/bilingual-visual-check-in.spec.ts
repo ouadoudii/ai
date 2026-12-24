@@ -11,8 +11,8 @@ const freeze = async (page: Page, hour: number) => {
   await page.clock.setFixedTime(stamp);
 };
 const read = (page: Page) => page.evaluate(() => ({
-  checkIns: JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]') as DailyCheckIn[],
-  meals: JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]') as FoodMoment[],
+  checkIns: JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]') as DailyCheckIn[],
+  meals: JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]') as FoodMoment[],
 }));
 const setLanguage = (page: Page, locale: 'ar' | 'en') =>
   page.getByTestId('ui-language-choice').filter({ visible: true }).getByRole('button', { name: locale === 'en' ? 'English' : 'العربية' }).click();
@@ -31,9 +31,11 @@ for (const locale of ['ar', 'en'] as const) {
     const mealDialog = page.getByTestId('visual-meal-dialog');
     await mealDialog.getByRole('button', { name: copy.dish, exact: true }).click();
     await mealDialog.getByRole('button', { name: copy.mealSave }).click();
+    await expect(mealDialog).toHaveCount(0);
     await page.getByTestId('today-visual-meal').click();
     await mealDialog.getByRole('button', { name: copy.unlisted }).click();
     await mealDialog.getByRole('button', { name: copy.mealSave }).click();
+    await expect(mealDialog).toHaveCount(0);
     const [notListed, pictured] = (await read(page)).meals;
     const older: DailyCheckIn = {
       id: 'voice-checkin-earlier', date: newer, time: '07:00', timeOfDay: 'morning', createdAt: 1,
@@ -41,9 +43,9 @@ for (const locale of ['ar', 'en'] as const) {
       wellbeing: { note: 'Historical note', energyLevel: 2 }, voiceExplicitFields: ['sleep.durationHours'],
     };
     await page.evaluate(({ older, pictured }) => {
-      localStorage.setItem('nimmapp_checkins_v1', JSON.stringify([older]));
-      const meals = JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]');
-      localStorage.setItem('nimmapp_moments_v1', JSON.stringify([...meals, { ...pictured, id: 'yesterday-pictured', date: '2026-11-29' }]));
+      localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([older]));
+      const meals = JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]');
+      localStorage.setItem('nimmapp_moments_v2', JSON.stringify([...meals, { ...pictured, id: 'yesterday-pictured', date: '2026-11-29' }]));
     }, { older, pictured });
     await page.reload();
     await freeze(page, 9);
@@ -66,6 +68,7 @@ for (const locale of ['ar', 'en'] as const) {
     await page.keyboard.press('Enter');
     await duration.selectOption('6.5');
     await dialog.getByRole('button', { name: copy.save }).click();
+    await expect(dialog).toHaveCount(0);
     const morning = (await read(page)).checkIns.find(row => row.id.startsWith('visual-checkin:'))!;
     expect(morning.sleep).toEqual({ durationHours: 6.5 });
     expect(morning.wellbeing).toEqual({});
@@ -80,6 +83,7 @@ for (const locale of ['ar', 'en'] as const) {
     await dialog.getByRole('button', { name: new RegExp(`· ${copy.hunger}$`) }).click();
     await dialog.getByRole('button', { name: copy.fullness, exact: true }).click();
     await dialog.getByRole('button', { name: copy.save }).click();
+    await expect(dialog).toHaveCount(0);
     const reported = await read(page);
     expect(reported.checkIns).toHaveLength(3);
     expect(reported.checkIns).toContainEqual(older);
@@ -100,6 +104,7 @@ for (const locale of ['ar', 'en'] as const) {
     await energy.getByRole('button', { name: new RegExp(`· ${alternate.high}$`) }).click();
     await dialog.getByTestId('visual-sleep-check-in').getByRole('button', { name: alternate.remove }).click();
     await dialog.getByRole('button', { name: alternate.save }).click();
+    await expect(dialog).toHaveCount(0);
     const edited = await read(page);
     expect(edited.checkIns).toHaveLength(2);
     expect(edited.checkIns).toContainEqual(older);
@@ -132,7 +137,7 @@ test('Discoveries in both languages does not inflate real evidence after correct
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
     localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({ summary: 'Synthetic browser guest', confirmedAt: 1 }));
-    localStorage.setItem('nimmapp_checkins_v1', JSON.stringify([...earlier, unstamped]));
+    localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([...earlier, unstamped]));
   }, { earlier, unstamped });
   await page.goto('/');
   await freeze(page, 9);
@@ -155,6 +160,7 @@ test('Discoveries in both languages does not inflate real evidence after correct
   await expect(duration).toHaveValue('8');
   await duration.selectOption('6.5');
   await dialog.getByRole('button', { name: ui.ar.save }).click();
+  await expect(dialog).toHaveCount(0);
   const written = (await read(page)).checkIns;
   expect(written).toHaveLength(4);
   expect(written.filter(row => !row.id.startsWith('visual-checkin:'))).toEqual(earlier);

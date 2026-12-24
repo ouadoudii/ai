@@ -18,7 +18,7 @@ test('Arabic seven-day journal shows real dates, not a fake streak, on desktop a
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify([
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify([
       meal('real-today', key(0)),
       meal('real-three-days-ago', key(3)),
       meal('real-same-day-duplicate', key(3)),

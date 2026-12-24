@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const MOMENTS_KEY = 'nimmapp_moments_v1';
-const CHECKINS_KEY = 'nimmapp_checkins_v1';
+const MOMENTS_KEY = 'nimmapp_moments_v2';
+const CHECKINS_KEY = 'nimmapp_checkins_v2';
 
 async function prepare(page: Page, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport);

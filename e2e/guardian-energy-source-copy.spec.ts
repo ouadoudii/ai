@@ -25,13 +25,13 @@ for (const viewport of [
         localStorage.setItem('cary_onboarding_v2_complete', 'true');
         localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
         localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
-        localStorage.setItem('nimmapp_moments_v1', JSON.stringify(source === 'meal' ? [{
+        localStorage.setItem('nimmapp_moments_v2', JSON.stringify(source === 'meal' ? [{
           id: 'reported-after-meal', title: 'حريرة 7rira', label: 'غداء', category: 'lunch',
           date, time: '12:30', location: 'البيت', locationCategory: 'home',
           imageUrl: '', tags: ['Darija'], eatingPace: 'slow', distraction: 'mindful',
           energyAfter: 'sluggish', createdAt: Date.now(),
         }] : []));
-        localStorage.setItem('nimmapp_checkins_v1', JSON.stringify(source === 'checkin' ? [{
+        localStorage.setItem('nimmapp_checkins_v2', JSON.stringify(source === 'checkin' ? [{
           id: 'reported-low-energy', date, time: '14:00', timeOfDay: 'midday',
           wellbeing: { energyLevel: 1 }, createdAt: Date.now(),
         }] : []));
@@ -40,8 +40,8 @@ for (const viewport of [
       }, { profile, source });
       await page.goto('/');
       const before = await page.evaluate(() => [
-        localStorage.getItem('nimmapp_moments_v1'),
-        localStorage.getItem('nimmapp_checkins_v1'),
+        localStorage.getItem('nimmapp_moments_v2'),
+        localStorage.getItem('nimmapp_checkins_v2'),
       ]);
       await page.getByTestId(viewport.name === 'desktop' ? 'desktop-coach-nav' : 'mobile-coach-nav').click();
       const guardian = page.getByTestId('guardian');
@@ -59,8 +59,8 @@ for (const viewport of [
       await expect(guardian).not.toContainText(/فشل|عقاب|إنذار|Ghrelin|28%|Überessen/);
       await expect(guardian.locator('.animate-pulse, .animate-ping, [class*="bg-red"], [class*="bg-rose"]')).toHaveCount(0);
       expect(await page.evaluate(() => [
-        localStorage.getItem('nimmapp_moments_v1'),
-        localStorage.getItem('nimmapp_checkins_v1'),
+        localStorage.getItem('nimmapp_moments_v2'),
+        localStorage.getItem('nimmapp_checkins_v2'),
       ])).toEqual(before);
     });
   }

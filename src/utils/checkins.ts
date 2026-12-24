@@ -5,7 +5,7 @@ export type DailyCheckIn = {
   createdAt: string;
 };
 
-export const CHECKIN_STORAGE_KEY = 'nimmapp_checkins_v1';
+export const CHECKIN_STORAGE_KEY = 'nimmapp_checkins_v2';
 
 export function createCheckIn(mood: CheckInMood, now = new Date()): DailyCheckIn {
   return { mood, createdAt: now.toISOString() };

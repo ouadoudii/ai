@@ -54,10 +54,10 @@ test('Arabic voice capture stores one meal when extraction returns spelling vari
   await page.getByRole('button',{name:/إيقاف التسجيل/}).click();
 
   await expect.poll(async()=>page.evaluate(()=>{
-    const moments=JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]') as any[];
+    const moments=JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]') as any[];
     return moments.filter(m=>String(m.id).startsWith('voice-moment-')).length;
   })).toBe(1);
-  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]') as any[]);
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]') as any[]);
   const voice=saved.filter(m=>String(m.id).startsWith('voice-moment-'));
   expect(voice[0]).toMatchObject({category:'breakfast',title:'أُومليت بالجبنة',time:'08:15'});
 });
@@ -80,7 +80,7 @@ test('closing Arabic voice while Whisper is pending ignores the abandoned transc
   await page.waitForTimeout(1200);
   expect(voiceCheckInRequests).toBe(0);
   const voiceMoments=await page.evaluate(()=>{
-    const moments=JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]') as any[];
+    const moments=JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]') as any[];
     return moments.filter(m=>String(m.id).startsWith('voice-moment-')).length;
   });
   expect(voiceMoments).toBe(0);

@@ -25,13 +25,13 @@ for (const viewport of [
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
       localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(savedProfile));
-      localStorage.setItem('nimmapp_moments_v1', JSON.stringify([{
+      localStorage.setItem('nimmapp_moments_v2', JSON.stringify([{
         id: 'sim-personal-future-meal', title: 'حريرة', label: 'عشاء',
         category: 'dinner', date: today, time: '19:00', location: 'البيت',
         locationCategory: 'home', imageUrl: '', tags: [], eatingPace: 'rushed',
         distraction: 'screen', createdAt: Date.now(),
       }]));
-      localStorage.setItem('nimmapp_checkins_v1', JSON.stringify([{
+      localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([{
         id: 'sim-personal-legacy', date: 'Heute', time: '07:00', timeOfDay: 'morning',
         sleep: { durationHours: 4, quality: 1, wakeFeeling: 'exhausted' },
         createdAt: Date.now(),
@@ -41,8 +41,8 @@ for (const viewport of [
     await page.goto('/');
     expect(await page.evaluate(() => new Date().getHours())).toBe(15);
     const original = await page.evaluate(() => [
-      localStorage.getItem('nimmapp_moments_v1'),
-      localStorage.getItem('nimmapp_checkins_v1'),
+      localStorage.getItem('nimmapp_moments_v2'),
+      localStorage.getItem('nimmapp_checkins_v2'),
     ]);
     await page.getByTestId(viewport.name === 'desktop' ? 'desktop-coach-nav' : 'mobile-coach-nav').click();
     const guardian = page.getByTestId('guardian');
@@ -61,8 +61,8 @@ for (const viewport of [
     await expect(guardian).not.toContainText(/فشل|عقاب|إنذار|Ghrelin|28%|Überessen/);
     await expect(guardian.locator('.animate-pulse, .animate-ping, [class*="bg-red"], [class*="bg-rose"]')).toHaveCount(0);
     expect(await page.evaluate(() => [
-      localStorage.getItem('nimmapp_moments_v1'),
-      localStorage.getItem('nimmapp_checkins_v1'),
+      localStorage.getItem('nimmapp_moments_v2'),
+      localStorage.getItem('nimmapp_checkins_v2'),
     ])).toEqual(original);
   });
 }

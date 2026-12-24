@@ -7,8 +7,8 @@ async function prepare(page: import('@playwright/test').Page) {
     localStorage.setItem('cary_onboarding_v2_complete','true');
     localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({ displayName: 'Test', completedAt: new Date().toISOString() }));
     localStorage.setItem('rhythm_voice_entry_seen_v1','true');
-    localStorage.setItem('nimmapp_moments_v1','[]');
-    localStorage.setItem('nimmapp_checkins_v1','[]');
+    localStorage.setItem('nimmapp_moments_v2','[]');
+    localStorage.setItem('nimmapp_checkins_v2','[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
 
     class FakeWorker {
@@ -85,7 +85,7 @@ for (const viewport of [
     await save.click();
 
     await expect.poll(async () => page.evaluate(() => {
-      const moments = JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]');
+      const moments = JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]');
       return moments[0]?.title || '';
     })).toBe(viewport.edit ? 'grilled sandwich' : 'ساندويتش');
   });

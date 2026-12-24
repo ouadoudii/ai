@@ -7,7 +7,7 @@ const copy = {
   en: { lang: 'English', first: /Log your first meal/, today: 'Today', journal: 'Journal', discoveries: 'Discoveries', back: 'Back to Today' },
 };
 const widths = [320,390,768,1440];
-const keys = ['nimmapp_moments_v1','nimmapp_checkins_v1'];
+const keys = ['nimmapp_moments_v2','nimmapp_checkins_v2'];
 const meals = [{ id: 'guest-nav-meal', date: '2026-01-09', title: 'Recorded meal', category: 'breakfast', time: '', label: '', location: '', imageUrl: '', tags: [], createdAt: 1, mealSelection: {kind:'catalog',id:'shakshuka'} }];
 const checks = [{ id:'visual-checkin:2026-01-08:morning', date:'2026-01-08', timeOfDay:'morning', time:'', createdAt:1, wellbeing:{}, sleep:{durationHours:7}, visualObservedAt:{'sleep.durationHours':10} }];
 
@@ -33,7 +33,7 @@ for(const locale of ['ar','en'] as const) {
       await page.clock.install({time:new Date('2026-01-09T01:00:00Z')});
       await page.goto('/');
       await page.getByTestId('ui-language-choice').filter({visible:true}).getByRole('button',{name:c.lang,exact:true}).click();
-      await page.getByRole('button',{name:c.first}).click(); await page.keyboard.press('Escape');
+      await page.getByRole('button',{name:c.first}).click(); await expect(page.getByTestId('visual-meal-dialog')).toBeVisible(); await page.keyboard.press('Escape');
       await page.evaluate(({meals,checks,keys}) => {localStorage.setItem(keys[0],JSON.stringify(meals));localStorage.setItem(keys[1],JSON.stringify(checks));},{meals,checks,keys});
       await page.reload();
       await expect(page.getByTestId('guest-day-hub')).toBeVisible();

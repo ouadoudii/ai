@@ -20,8 +20,8 @@ async function seedMeal(page: import('@playwright/test').Page) {
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify([seed]));
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify([seed]));
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
     // Preserve pinned meal state across navigation and page reloads.
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
   }, meal);
@@ -61,8 +61,8 @@ async function exercisePinFlow(page: import('@playwright/test').Page, mobile: bo
   await expect(repeat).toHaveAccessibleName(`استخدمها مجدداً: ${meal.title}`);
   await page.screenshot({ path: screenshotPath, fullPage: true });
   await repeat.click();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]').length)).toBe(2);
-  const repeated = await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]')[0]);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]').length)).toBe(2);
+  const repeated = await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]')[0]);
   expect(repeated.title).toBe(meal.title);
   expect(repeated.category).toBe(meal.category);
   expect(repeated.id).not.toBe(meal.id);

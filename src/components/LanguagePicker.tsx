@@ -1,30 +1,22 @@
 import React from "react";
 import { Download } from "lucide-react";
-import type { DailyCheckIn, FoodMoment } from "../types";
+import { readJournal, scopedJournal, type Scope } from "../auth/journalScope";
 import { downloadPersonalDataExport } from "../utils/personalDataExport";
 import { useLanguage } from "../i18n";
 import { trackUx } from "../utils/uxAnalytics";
 
 interface Props {
   surface: "header" | "bottom_nav";
+  scope?: Scope;
   className?: string;
   iconClassName?: string;
   compact?: boolean;
   trackAnalytics?: boolean;
 }
 
-const readArray = <T,>(key: string, legacyKey: string): T[] => {
-  try {
-    const raw = localStorage.getItem(key) || localStorage.getItem(legacyKey);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-};
-
 export const PersonalDataExportButton: React.FC<Props> = ({
   surface,
+  scope,
   className = "",
   iconClassName = "h-4 w-4",
   compact = false,
@@ -32,15 +24,11 @@ export const PersonalDataExportButton: React.FC<Props> = ({
 }) => {
   const { language } = useLanguage();
   const ar = language === 'ar';
-  const exportData = () => {
-    const moments = readArray<FoodMoment>(
-      "nimmapp_moments_v1",
-      "food_journey_moments_v1",
-    );
-    const checkIns = readArray<DailyCheckIn>(
-      "nimmapp_checkins_v1",
-      "getyourcoach_checkins_v1",
-    );
+  const [exportError, setExportError] = React.useState(false);
+  const exportData = async () => {
+    try {
+      await scopedJournal(scope, () => {
+    const { moments, checkIns } = readJournal();
     downloadPersonalDataExport(moments, checkIns);
     if (trackAnalytics) trackUx({
       eventName: "personal_data_exported",
@@ -48,8 +36,12 @@ export const PersonalDataExportButton: React.FC<Props> = ({
       language,
       metadata: { moments: moments.length, checkins: checkIns.length },
     });
+    });
+    setExportError(false);
+    } catch { setExportError(true); }
   };
   return (
+    <>
     <button
       type="button"
       data-testid="personal-data-export"
@@ -60,6 +52,8 @@ export const PersonalDataExportButton: React.FC<Props> = ({
       <Download className={iconClassName} aria-hidden="true" />
       <span>{ar ? (compact ? "بياناتي" : "تصدير بياناتي") : (compact ? "My data" : "Export my data")}</span>
     </button>
+    {exportError && <span role="alert" className="text-xs text-amber-900">{ar ? "تغيّر السجل. أعد تحميل الصفحة قبل التصدير." : "Journal changed. Reload before exporting."}</span>}
+    </>
   );
 };
 

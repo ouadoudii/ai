@@ -60,7 +60,7 @@ test('mobile legacy German input asks only the missing Döner details in Arabic 
   await expect(page.getByText('Knoblauchsauce',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'حفظ الوجبة'})).toBeDisabled();
   await expect(page.getByTestId('meal-clarification-skip')).toHaveText('لا أعرف — تابع بدونها');
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]').some((m:any)=>m.title.includes('Döner')))).toBe(false);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]').some((m:any)=>m.title.includes('Döner')))).toBe(false);
   await page.getByTestId('meal-clarification-answer').fill('im Brot, große Portion');
   await page.getByRole('button',{name:'إضافة الجواب'}).click();
   await expect(card).toContainText('تمت إضافة التفصيل');
@@ -74,7 +74,7 @@ test('mobile legacy German input asks only the missing Döner details in Arabic 
   expect(resolvedHeight).toBeLessThanOrEqual(60);
   await page.screenshot({path:'visual-artifacts/composite-meal-mobile-legacy-de-arabic-ui.png',fullPage:true});
   await quickSave.click();
-  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]').some((m:any)=>m.title==='Döner · Hähnchen · Knoblauchsauce · im Brot, große Portion'))).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]').some((m:any)=>m.title==='Döner · Hähnchen · Knoblauchsauce · im Brot, große Portion'))).toBe(true);
 });
 
 test('desktop mixed Arabic/French flow keeps known bowl details and asks one concise question',async({page})=>{
@@ -100,7 +100,7 @@ test('desktop mixed Arabic/French flow keeps known bowl details and asks one con
   await expect(quickSave).toHaveText('حفظ الآن');
   await page.screenshot({path:'visual-artifacts/composite-meal-desktop-ar.png',fullPage:true});
   await quickSave.click();
-  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]').some((m:any)=>m.title==='bowl · دجاج · riz · tahini · portion صغيرة، بلا extras'))).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]').some((m:any)=>m.title==='bowl · دجاج · riz · tahini · portion صغيرة، بلا extras'))).toBe(true);
 });
 
 test('desktop legacy French input requires an answer or explicit unknown choice in Arabic UI before saving',async({page})=>{
@@ -123,7 +123,7 @@ test('desktop legacy French input requires an answer or explicit unknown choice 
   await expect(quickSave).toHaveText('حفظ الآن');
   await page.screenshot({path:'visual-artifacts/composite-meal-desktop-legacy-fr-arabic-ui-skip.png',fullPage:true});
   await quickSave.click();
-  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]').some((m:any)=>m.title==='pizza · champignons'))).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]').some((m:any)=>m.title==='pizza · champignons'))).toBe(true);
 });
 
 test('desktop legacy English sandwich input offers immediate save in Arabic UI after the missing detail',async({page})=>{
@@ -145,5 +145,5 @@ test('desktop legacy English sandwich input offers immediate save in Arabic UI a
   await expect(quickSave).toHaveText('حفظ الآن');
   await page.screenshot({path:'visual-artifacts/composite-meal-desktop-legacy-en-arabic-ui.png',fullPage:true});
   await quickSave.click();
-  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]').some((m:any)=>m.title==='sandwich · turkey · whole-grain bread · mustard, regular size'))).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]').some((m:any)=>m.title==='sandwich · turkey · whole-grain bread · mustard, regular size'))).toBe(true);
 });

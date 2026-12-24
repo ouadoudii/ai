@@ -9,8 +9,8 @@ for (const locale of ['ar', 'de'] as const) {
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('nimmapp_moments_v1', '[]');
-      localStorage.setItem('nimmapp_checkins_v1', '[]');
+      localStorage.setItem('nimmapp_moments_v2', '[]');
+      localStorage.setItem('nimmapp_checkins_v2', '[]');
       sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
     }, locale);
     await page.goto('/');
@@ -29,8 +29,8 @@ for (const locale of ['ar', 'de'] as const) {
       await expect(page.getByTestId('coach-goal-goal-4')).toContainText('0/3');
       await expect(page.getByTestId('coach-goals-section').getByRole('button')).toHaveCount(0);
       const counts = await page.evaluate(() => [
-        JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]').length,
-        JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]').length,
+        JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]').length,
+        JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]').length,
       ]);
       expect(counts).toEqual([0, 0]);
     };
@@ -48,9 +48,9 @@ test('Coach progress rolls over at local midnight without a reload or false succ
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify([{
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify([{
       id: 'observed-yesterday', title: 'حريرة', label: 'عشاء',
       category: 'dinner', date: '2026-10-29', time: '20:00',
       location: 'الدار', locationCategory: 'home', imageUrl: '',
@@ -72,7 +72,7 @@ test('Coach progress rolls over at local midnight without a reload or false succ
   await expect(page.getByTestId('coach-goals-note')).toContainText('لا توجد وجبات مسجلة اليوم بعد');
   await expect(page.getByTestId('coach-goals-summary')).toContainText('0 / 4 مكتملة');
   await expect(page.getByTestId('coach-goals-section')).not.toContainText(/فشل|عقاب|إنذار|Küchenschluss|Überessen/);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]')[0]?.id)).toBe('observed-yesterday');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]')[0]?.id)).toBe('observed-yesterday');
   await page.reload();
   await nav.click();
   await expect(page.getByTestId('coach-goal-goal-1')).toContainText('0/3');

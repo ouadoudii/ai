@@ -14,11 +14,13 @@ describe("check-in meal deletion consistency", () => {
   it("removes only the linked check-in meal when its derived timeline moment is deleted", () => {
     expect(compactApp).toContain("tag.startsWith(CHECKIN_SOURCE_TAG)");
     expect(compactApp).toContain(
-      "checkIn.id===sourceCheckInId?{...checkIn,food:undefined}:checkIn",
+      "row.id===sourceCheckInId?{...row,food:undefined}:row",
     );
   });
 
   it("does not reconcile unrelated check-ins for standalone moments", () => {
-    expect(compactApp).toContain("if(sourceCheckInId)setCheckIns");
+    expect(compactApp).toContain("checkIns:sourceCheckInId?durable.checkIns.map");
+    expect(compactApp).toContain(":durable.checkIns,");
+    expect(compactApp).toContain("constpersistence=awaitmutateJournal(durable=>{");
   });
 });

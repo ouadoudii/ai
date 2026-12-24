@@ -6,8 +6,8 @@ async function seedReturningUser(page:Page){
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
     localStorage.setItem('rhythm_voice_entry_seen_v1','true');
-    localStorage.setItem('nimmapp_moments_v1','[]');
-    localStorage.setItem('nimmapp_checkins_v1','[]');
+    localStorage.setItem('nimmapp_moments_v2','[]');
+    localStorage.setItem('nimmapp_checkins_v2','[]');
     localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify({
       summary:'Returning user',priorities:[],preferences:[],rawIntro:'Returning user',confirmedAt:1,
       firstPlan:{title:'Notice your rhythm',rationale:'Test',focusAreas:[],firstStep:'Notice today.',phase:'midday'},

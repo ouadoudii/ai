@@ -8,8 +8,8 @@ for (const viewport of [{name:'mobile',width:390,height:844},{name:'desktop',wid
       localStorage.setItem('cary_access_mode_v1','guest');
       localStorage.setItem('cary_onboarding_v2_complete','true');
       localStorage.setItem('rhythm_voice_entry_seen_v1','true');
-      localStorage.setItem('nimmapp_moments_v1','[]');
-      localStorage.setItem('nimmapp_checkins_v1','[]');
+      localStorage.setItem('nimmapp_moments_v2','[]');
+      localStorage.setItem('nimmapp_checkins_v2','[]');
       sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
     });
     await page.goto('/');
@@ -31,7 +31,7 @@ for (const viewport of [{name:'mobile',width:390,height:844},{name:'desktop',wid
     await expect(dialog).toHaveAccessibleName(/.+/);
     const add=dialog.getByRole('button',{name:'أضف اللحظة',exact:true});
     await expect(add).toBeDisabled();
-    await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_checkins_v1')||'[]').length)).toBe(0);
+    await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_checkins_v2')||'[]').length)).toBe(0);
     await page.screenshot({path:testInfo.outputPath(`catchup-empty-${viewport.name}.png`),fullPage:true});
 
     await dialog.getByRole('textbox', { name: 'شيء تحب تتذكره؟ (اختياري)' }).fill('أكلت لاحقاً');

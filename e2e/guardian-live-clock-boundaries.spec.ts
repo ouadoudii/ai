@@ -25,8 +25,8 @@ for (const viewport of [
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
       localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(savedProfile));
-      localStorage.setItem('nimmapp_moments_v1', '[]');
-      localStorage.setItem('nimmapp_checkins_v1', JSON.stringify([{
+      localStorage.setItem('nimmapp_moments_v2', '[]');
+      localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([{
         id: 'observed-low-energy', date, time: '12:00', timeOfDay: 'midday',
         wellbeing: { energyLevel: 1 }, createdAt: Date.now() - 3_600_000,
       }]));
@@ -34,7 +34,7 @@ for (const viewport of [
       sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
     }, profile);
     await page.goto('/');
-    const originalCheckIns = await page.evaluate(() => localStorage.getItem('nimmapp_checkins_v1'));
+    const originalCheckIns = await page.evaluate(() => localStorage.getItem('nimmapp_checkins_v2'));
     await page.getByTestId(viewport.name === 'desktop' ? 'desktop-coach-nav' : 'mobile-coach-nav').click();
     const guardian = page.getByTestId('guardian');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
@@ -57,6 +57,6 @@ for (const viewport of [
     await expect(guardian.getByText('هنا متى احتجت')).toBeVisible();
     await expect(guardian).not.toContainText(/فشل|عقاب|إنذار|Ghrelin|28%|Überessen|Küchenschluss/);
     await expect(guardian.locator('.animate-pulse, .animate-ping, [class*="bg-red"], [class*="bg-rose"]')).toHaveCount(0);
-    expect(await page.evaluate(() => localStorage.getItem('nimmapp_checkins_v1'))).toBe(originalCheckIns);
+    expect(await page.evaluate(() => localStorage.getItem('nimmapp_checkins_v2'))).toBe(originalCheckIns);
   });
 }

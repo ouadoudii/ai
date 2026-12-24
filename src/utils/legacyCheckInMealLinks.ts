@@ -13,7 +13,7 @@ export function linkLegacyCheckInMeals(
   checkIns: DailyCheckIn[],
 ): FoodMoment[] {
   const unlinked = moments.filter(
-    moment => !moment.tags.some(tag => tag.startsWith(CHECKIN_SOURCE_TAG)),
+    moment => !(moment.tags ?? []).some(tag => tag.startsWith(CHECKIN_SOURCE_TAG)),
   );
 
   const linkByMomentId = new Map<string, string>();
@@ -46,7 +46,7 @@ export function linkLegacyCheckInMeals(
   return moments.map(moment => {
     const sourceId = linkByMomentId.get(moment.id);
     return sourceId
-      ? { ...moment, tags: [...moment.tags, `${CHECKIN_SOURCE_TAG}${sourceId}`] }
+      ? { ...moment, tags: [...(moment.tags ?? []), `${CHECKIN_SOURCE_TAG}${sourceId}`] }
       : moment;
   });
 }

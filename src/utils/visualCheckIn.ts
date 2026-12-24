@@ -4,8 +4,8 @@ import { getCurrentPhase, isPhaseAvailable } from './phaseAvailability';
 import { getCatalogDish, mealFullnessLabels } from './visualMealCatalog';
 import { isLevelChoice, isSleepDuration, isWakeFeeling, visualCheckInId, type WakeFeeling } from './visualObservation';
 
-export const VISUAL_CHECK_INS_STORAGE_KEY = 'nimmapp_checkins_v1';
-export const VISUAL_MEALS_STORAGE_KEY = 'nimmapp_moments_v1';
+export const VISUAL_CHECK_INS_STORAGE_KEY = 'nimmapp_checkins_v2';
+export const VISUAL_MEALS_STORAGE_KEY = 'nimmapp_moments_v2';
 
 export type VisualCheckInDelta = {
   date: string;

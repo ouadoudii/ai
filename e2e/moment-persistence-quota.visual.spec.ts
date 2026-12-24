@@ -8,7 +8,7 @@ async function prepareGuest(page:any) {
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function(key:string, value:string) {
-      if (key === 'nimmapp_moments_v1' && (window as any).__forceMomentQuotaFailure) {
+      if (key === 'nimmapp_moments_v2' && (window as any).__forceMomentQuotaFailure) {
         throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
       }
       return original.call(this, key, value);
@@ -41,7 +41,7 @@ test('quota failure never presents an unsaved moment as durable', async ({ page 
   await expect(alert).toBeVisible();
   await expect(alert).toContainText(/مساحة|تخزين|الصور/);
   await expect.poll(async () => page.evaluate(() => {
-    const stored = JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]');
+    const stored = JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]');
     return stored.some((moment:any) => moment.title.includes('Quota test snack'));
   })).toBe(false);
   await expect(page.getByRole('dialog').getByText('Quota test snack', { exact: true })).toBeVisible();
@@ -57,13 +57,13 @@ test('successful manual moment remains after reload', async ({ page }) => {
   await saveTypedMeal(page, 'Persistent test snack');
 
   await expect.poll(async () => page.evaluate(() => {
-    const stored = JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]');
+    const stored = JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]');
     return stored.some((moment:any) => moment.title.includes('Persistent test snack'));
   })).toBe(true);
 
   await page.reload();
   await expect.poll(async () => page.evaluate(() => {
-    const stored = JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]');
+    const stored = JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]');
     return stored.some((moment:any) => moment.title.includes('Persistent test snack'));
   })).toBe(true);
   await expect(page.getByTestId('moment-persistence-error')).toHaveCount(0);

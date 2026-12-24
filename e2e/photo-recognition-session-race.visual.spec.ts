@@ -9,8 +9,8 @@ async function prepare(page:Page){
     localStorage.setItem('cary_onboarding_v2_complete','true');
     localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify({displayName:'Test',completedAt:new Date().toISOString()}));
     localStorage.setItem('rhythm_voice_entry_seen_v1','true');
-    localStorage.setItem('nimmapp_moments_v1','[]');
-    localStorage.setItem('nimmapp_checkins_v1','[]');
+    localStorage.setItem('nimmapp_moments_v2','[]');
+    localStorage.setItem('nimmapp_checkins_v2','[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
     const pending:{id:number;worker:FakeWorker}[]=[];
     class FakeWorker {

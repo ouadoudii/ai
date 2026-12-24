@@ -19,8 +19,8 @@ async function setUp(page: Page, locale: 'en' | 'ar', checks: DailyCheckIn[], ph
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_guest_meal_first_v1', String(photoGuest));
-    localStorage.setItem('nimmapp_checkins_v1', JSON.stringify(checks));
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify([
+    localStorage.setItem('nimmapp_checkins_v2', JSON.stringify(checks));
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify([
       { id: 'independent-snack', date: today, time: '12:15', title: 'Apple', category: 'snack',
         imageUrl: '', notes: '', tags: [], createdAt: 1 },
     ]));
@@ -55,7 +55,7 @@ for (const locale of ['ar', 'en'] as const) {
     }
 
     const completed = [check('morning'), check('midday'), check('evening')];
-    await page.evaluate(checks => localStorage.setItem('nimmapp_checkins_v1', JSON.stringify(checks)), completed);
+    await page.evaluate(checks => localStorage.setItem('nimmapp_checkins_v2', JSON.stringify(checks)), completed);
     await page.clock.setFixedTime(new Date(`${today}T18:30:00Z`));
     await page.reload();
     await expect(row.getByRole('status')).toHaveText(statuses[locale][3]);

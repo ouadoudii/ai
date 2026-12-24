@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-const checkKey='nimmapp_checkins_v1';
-const mealKey='nimmapp_moments_v1';
+const checkKey='nimmapp_checkins_v2';
+const mealKey='nimmapp_moments_v2';
 const seed={id:'qa-saved-midday',date:'2026-12-09',time:'12:00',timeOfDay:'midday',createdAt:1,wellbeing:{energyLevel:3}};
 const independentMeal={
   id:'qa-unrelated-breakfast',title:'Oatmeal',label:'Breakfast',category:'breakfast',
@@ -27,6 +27,8 @@ async function setup(page:Page,origin:string,hasCheck=false,eveningArabic=false,
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
     let key='';
     let mealWriteFailed=false;
+    let quotaRejections=0;
+    Object.defineProperty(window,'__localQaQuotaRejections',{get:()=>quotaRejections});
     const original=Storage.prototype.setItem;
     Storage.prototype.setItem=function(k,v){
       if(this===localStorage){
@@ -37,7 +39,7 @@ async function setup(page:Page,origin:string,hasCheck=false,eveningArabic=false,
         if(key==='partial'&&mealWriteFailed&&k===checkKey){
           throw new DOMException('Synthetic rollback fixture','SecurityError');
         }
-        if(k===key) throw new DOMException('Synthetic storage quota fixture','QuotaExceededError');
+        if(k===key) {quotaRejections++;throw new DOMException('Synthetic storage quota fixture','QuotaExceededError');}
       }
       return original.call(this,k,v);
     };
@@ -135,9 +137,21 @@ test('failed meal write and rollback give a persistent partial-save warning in t
 
   // A later simple quota failure does not undo the earlier possible partial write.
   await setQuota(page,checkKey);
+  const quotaRejections=()=>page.evaluate(()=> (window as typeof window & {__localQaQuotaRejections:number}).__localQaQuotaRejections);
+  const beforeRejections=await quotaRejections();
   await save.click();
+  // The earlier partial alert deliberately persists. It cannot prove the
+  // second asynchronous write actually reached the quota failure. Keep the
+  // fault armed until that exact rejection has occurred and the lock released.
+  await expect.poll(quotaRejections).toBe(beforeRejections+1);
+  await page.evaluate(async()=>{
+    await navigator.locks.request('rhythm-device-journal-v1',()=>undefined);
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+  });
   await expect(dialog.getByRole('alert')).toContainText('partially saved');
   await expect(energy).toHaveValue('5');
+  expect(await saved(page,checkKey)).toEqual([expect.objectContaining({id:seed.id,wellbeing:expect.objectContaining({energyLevel:5})})]);
+  expect(await saved(page,mealKey)).toEqual([expect.objectContaining({id:independentMeal.id})]);
 
   await setQuota(page,'');
   await save.click();

@@ -11,8 +11,8 @@ for (const viewport of [
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('nimmapp_moments_v1', '[]');
-      localStorage.setItem('nimmapp_checkins_v1', '[]');
+      localStorage.setItem('nimmapp_moments_v2', '[]');
+      localStorage.setItem('nimmapp_checkins_v2', '[]');
       sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
     });
 
@@ -57,6 +57,6 @@ for (const viewport of [
     await expect(opener).toBeFocused();
     await expect(page.locator('#root')).not.toHaveAttribute('inert', '');
     await expect(page.locator('#root')).not.toHaveAttribute('aria-hidden', 'true');
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]').length)).toBe(0);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]').length)).toBe(0);
   });
 }

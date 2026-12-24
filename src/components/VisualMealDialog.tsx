@@ -8,12 +8,12 @@ import { dishPhotos, getCatalogDish, mealFullnessLabels, photoMealTitle, unliste
 import { encodeLocalMealPhoto } from '../utils/localMealPhoto';
 import { getMomentCategoryLabel } from '../utils/momentCardCopy';
 
-type SaveResult = true | 'quota' | 'storage';
+type SaveResult = true | 'quota' | 'storage' | 'partial' | 'conflict';
 type Props = {
   initialMoment: FoodMoment | null;
   initialCategory?: MomentCategory | null;
   onClose: () => void;
-  onSave: (data: Omit<FoodMoment, 'id' | 'createdAt'>) => SaveResult;
+  onSave: (data: Omit<FoodMoment, 'id' | 'createdAt'>) => SaveResult | Promise<SaveResult>;
 };
 
 const text = {
@@ -146,7 +146,9 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
     }
   };
 
-  const save = () => {
+  const saving = React.useRef(false);
+  const save = async () => {
+    if (saving.current) return;
     if (!selection || !isMealChoice(selection, photo) || readingPhoto) return;
     const dish = getCatalogDish(selection);
     // This records the day of the entry, not an inferred time of consumption.
@@ -169,9 +171,12 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
     next.imageUrl = selection.kind === 'own-photo' ? photo : '';
     if (fullness === undefined) delete next.mealFullness;
     else next.mealFullness = fullness;
-    const result = onSave(next);
-    if (result === true) onClose();
-    else setSaveError(result);
+    saving.current = true;
+    try {
+      const result = await onSave(next);
+      if (result === true) onClose();
+      else setSaveError(result);
+    } finally { saving.current = false; }
   };
 
   return (

@@ -9,7 +9,7 @@ for (const viewport of [{name:'desktop',width:1280,height:900},{name:'mobile',wi
         time,location:'Home',locationCategory:'home',imageUrl:'',mood:'satisfied',
         tags:[],createdAt:i+1,
       }));
-      localStorage.setItem('nimmapp_moments_v1',JSON.stringify(moments));
+      localStorage.setItem('nimmapp_moments_v2',JSON.stringify(moments));
       localStorage.setItem('rhythm_language_v1','en');
       localStorage.setItem('cary_access_mode_v1','guest');
       localStorage.setItem('cary_onboarding_v2_complete','true');
@@ -26,8 +26,8 @@ for (const viewport of [{name:'desktop',width:1280,height:900},{name:'mobile',wi
     await expect(use).toHaveAttribute('aria-pressed','true');
     await page.locator('input[autocomplete="off"]').fill('Eggs again');
     await page.getByRole('button',{name:'حفظ الوجبة'}).click();
-    await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]').length)).toBe(4);
-    const savedTime=await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]')[0].time);
+    await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]').length)).toBe(4);
+    const savedTime=await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]')[0].time);
     expect(savedTime).toBe('05:30');
     await page.screenshot({path:info.outputPath('after.png'),fullPage:true});
   });

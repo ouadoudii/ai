@@ -15,20 +15,19 @@ const installClock = async (page:any) => {
 };
 
 const prepareGuest = async (page:any) => {
-  await page.goto('/');
-  await page.evaluate(()=>{
+  await page.addInitScript(()=>{
     localStorage.setItem('rhythm_language_v1','de');
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
     localStorage.setItem('rhythm_voice_entry_seen_v1','true');
-    localStorage.setItem('nimmapp_moments_v1','[]');
-    localStorage.setItem('nimmapp_checkins_v1',JSON.stringify([{
+    localStorage.setItem('nimmapp_moments_v2','[]');
+    localStorage.setItem('nimmapp_checkins_v2',JSON.stringify([{
       id:'user-checkin-old-morning',date:'2026-09-27',time:'08:00',timeOfDay:'morning',
       food:{mealTitle:'Eier',category:'breakfast'},wellbeing:{mood:'good',energyLevel:4},createdAt:Date.now()
     }]));
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
   });
-  await page.reload();
+  await page.goto('/');
 };
 
 test('mounted Today refreshes to the new local day after returning to the app',async({page})=>{

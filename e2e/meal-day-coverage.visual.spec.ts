@@ -12,7 +12,7 @@ async function seed(page:any,language:string){
     localStorage.setItem('cary_onboarding_v2_complete','true');
     localStorage.setItem('rhythm_voice_entry_seen_v1','true');
     localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify(profile));
-    localStorage.setItem('nimmapp_moments_v1',JSON.stringify([
+    localStorage.setItem('nimmapp_moments_v2',JSON.stringify([
       {id:'coverage-today',title:'Harira حريرة',category:'dinner',date:dateKey(0),time:'19:00',createdAt:Date.now()},
       {id:'coverage-yesterday-a',title:'Couscous',category:'lunch',date:dateKey(1),time:'12:00',createdAt:Date.now()-86400000},
       {id:'coverage-yesterday-b',title:'Tea',category:'coffee',date:dateKey(1),time:'16:00',createdAt:Date.now()-82800000},
@@ -22,7 +22,7 @@ async function seed(page:any,language:string){
       {id:'coverage-future',title:'Future meal',category:'dinner',date:future,time:'19:00',createdAt:Date.now()+86400000},
       {id:'coverage-invalid',title:'Invalid meal',category:'snack',date:'2026-02-31',time:'15:00',createdAt:0},
     ]));
-    localStorage.setItem('nimmapp_checkins_v1','[]');
+    localStorage.setItem('nimmapp_checkins_v2','[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
   },{profile,language});
 }

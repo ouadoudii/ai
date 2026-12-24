@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { FoodMoment } from '../src/types';
 
 test.use({ storageState: { cookies: [], origins: [] } });
-const key = 'nimmapp_moments_v1';
+const key = 'nimmapp_moments_v2';
 const copy = {
   ar: { language: 'العربية', first: /سجّل أول وجبة/, save: 'احفظ الوجبة', unlisted: 'طبقي ليس هنا', breakfast: 'فطور', own: 'صورتي الخاصة', edit: 'تعديل' },
   en: { language: 'English', first: /Log your first meal/, save: 'Save meal', unlisted: 'My dish isn’t here', breakfast: 'Breakfast', own: 'Your own photo', edit: 'Edit' },
@@ -14,6 +14,7 @@ for (const locale of ['ar', 'en'] as const) {
     await page.goto('/');
     await page.getByTestId('ui-language-choice').filter({ visible: true }).getByRole('button', { name: c.language, exact: true }).click();
     await page.getByRole('button', { name: c.first }).click();
+    await expect(page.getByTestId('visual-meal-dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     const hub = page.getByTestId('guest-meal-breakfast');
     await hub.click();
@@ -130,6 +131,7 @@ test('guest editing a malformed catalog selection requires an explicit valid rep
   await page.goto('/');
   await page.getByTestId('ui-language-choice').filter({ visible: true }).getByRole('button', { name: 'English', exact: true }).click();
   await page.getByRole('button', { name: /Log your first meal/ }).click();
+  await expect(page.getByTestId('visual-meal-dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.evaluate(({ key, malformed }) => localStorage.setItem(key, JSON.stringify([malformed])), { key, malformed });
   await page.reload();
@@ -142,6 +144,7 @@ test('guest editing a malformed catalog selection requires an explicit valid rep
   await expect(dialog.getByTestId('visual-dish-selected')).toHaveCount(0);
   await dialog.getByTestId('visual-dish-shakshuka').click();
   await save.click();
+    await expect(dialog).toHaveCount(0);
   const [saved] = await page.evaluate(key => JSON.parse(localStorage.getItem(key) || '[]') as FoodMoment[], key);
   expect(saved).toMatchObject({ id: malformed.id, date: malformed.date, time: malformed.time, createdAt: malformed.createdAt, mealSelection: { kind: 'catalog', id: 'shakshuka' } });
 });
@@ -157,6 +160,7 @@ for (const locale of ['ar', 'en'] as const) {
     await page.goto('/');
     await page.getByTestId('ui-language-choice').filter({ visible: true }).getByRole('button', { name: c.language, exact: true }).click();
     await page.getByRole('button', { name: c.first }).click();
+    await expect(page.getByTestId('visual-meal-dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.evaluate(({ key, invalid }) => localStorage.setItem(key, JSON.stringify([invalid])), { key, invalid });
     await page.reload();
@@ -184,6 +188,7 @@ for (const locale of ['ar', 'en'] as const) {
     await expect(choice).toHaveAttribute('aria-pressed', 'true');
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     await save.click();
+    await expect(dialog).toHaveCount(0);
     const [saved] = await records();
     expect(saved).toMatchObject({ id: invalid.id, date: invalid.date, time: invalid.time, createdAt: invalid.createdAt, mealSelection: { kind: 'catalog', id: 'shakshuka' }, imageUrl: '' });
   });
@@ -203,6 +208,7 @@ for (const locale of ['ar', 'en'] as const) {
     await page.goto('/');
     await page.getByTestId('ui-language-choice').filter({ visible: true }).getByRole('button', { name: c.language, exact: true }).click();
     await page.getByRole('button', { name: c.first }).click();
+    await expect(page.getByTestId('visual-meal-dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     const photo = await page.evaluate(() => {
       const canvas = document.createElement('canvas');
@@ -258,6 +264,7 @@ for (const locale of ['ar', 'en'] as const) {
     await expect(dialog.getByRole('status')).toHaveCount(0);
     await expect(save).toBeEnabled();
     await save.click();
+    await expect(dialog).toHaveCount(0);
     const [saved] = await records();
     expect(saved).toMatchObject({ id: valid.id, date: valid.date, time: valid.time, createdAt: valid.createdAt, mealSelection: { kind: 'own-photo' }, imageUrl: photo });
   });

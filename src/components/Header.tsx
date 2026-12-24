@@ -1,4 +1,5 @@
 import React from "react";
+import type { Scope } from "../auth/journalScope";
 import {
   Activity,
   CalendarDays,
@@ -11,6 +12,7 @@ import { ActiveTab } from "../types";
 import { useLanguage } from "../i18n";
 import { LanguageChoice, PersonalDataExportButton } from "./LanguagePicker";
 interface HeaderProps {
+  scope?: Scope;
   selectionOnly?: boolean;
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
@@ -18,6 +20,7 @@ interface HeaderProps {
   onGuestNavigate?: (tab: ActiveTab) => void;
 }
 export const Header: React.FC<HeaderProps> = ({
+  scope,
   activeTab,
   setActiveTab,
   onOpenAddModal,
@@ -102,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
         <div className="rhythm-navigation-utilities flex shrink-0 flex-wrap items-center gap-2">
           <LanguageChoice />
-          <PersonalDataExportButton
+          <PersonalDataExportButton scope={scope}
             surface="header"
             compact
             trackAnalytics={!selectionOnly}

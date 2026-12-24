@@ -23,8 +23,8 @@ test('a legacy preference migrates on the bookmarked account landing path and th
     localStorage.setItem('rhythm_language_v1', 'fr');
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify([record]));
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify([record]));
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
   }, historical);
 
@@ -38,7 +38,7 @@ test('a legacy preference migrates on the bookmarked account landing path and th
   const journal = navigation.getByRole('button', { name: /^(my )?moments$/i });
   const language = page.getByTestId('ui-language-choice').filter({ visible: true });
   const row = page.getByTestId('timeline-moment-locale-history');
-  const readJournal = () => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]'));
+  const readJournal = () => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]'));
 
   await context.setOffline(true);
   await journal.click();

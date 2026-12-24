@@ -16,8 +16,8 @@ const prepare = async (page:any) => page.addInitScript((seedMoments) => {
   localStorage.setItem('cary_access_mode_v1','guest');
   localStorage.setItem('cary_onboarding_v2_complete','true');
   localStorage.setItem('rhythm_voice_entry_seen_v1','true');
-  localStorage.setItem('nimmapp_moments_v1',JSON.stringify(seedMoments));
-  localStorage.setItem('nimmapp_checkins_v1','[]');
+  localStorage.setItem('nimmapp_moments_v2',JSON.stringify(seedMoments));
+  localStorage.setItem('nimmapp_checkins_v2','[]');
   sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
 }, moments);
 
@@ -59,8 +59,8 @@ for (const viewport of [{name:'desktop',width:1280,height:900},{name:'mobile',wi
       localStorage.setItem('cary_onboarding_v2_complete','true');
       localStorage.setItem('rhythm_voice_entry_seen_v1','true');
       localStorage.setItem('nimmapp_checkin_auto_opened','true');
-      localStorage.setItem('nimmapp_checkins_v1','[]');
-      localStorage.setItem('nimmapp_moments_v1',JSON.stringify([
+      localStorage.setItem('nimmapp_checkins_v2','[]');
+      localStorage.setItem('nimmapp_moments_v2',JSON.stringify([
         {id:'arabic-1',title:'بيض مسلوق',category:'breakfast',date:'2026-10-01',time:'08:00',createdAt:1,tags:[]},
         {id:'arabic-2',title:'بيض، مسلوق!',category:'breakfast',date:'2026-10-02',time:'08:00',createdAt:2,tags:[]},
         {id:'demo-1',title:'Demo food',category:'breakfast',date:'2026-10-03',time:'08:00',createdAt:3,tags:['demo']},

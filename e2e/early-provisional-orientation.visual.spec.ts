@@ -33,8 +33,8 @@ async function installReturningState(page: any, language: 'de' | 'fr') {
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify(meals));
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify(meals));
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
   }, { lang: language, meals: proteinMeals });
 }
@@ -79,7 +79,7 @@ test('desktop legacy French profile shows Arabic observations without animal typ
   await expect(page.getByText('الثعلب · المشاعر والطعام')).toHaveCount(0);
   await expect(card).not.toContainText(/الأسد|الثعلب|الدب|الذئب|2\/12/);
   await expect(page.getByTestId('insights-without-labels')).toContainText('لا نختصر شخصيتك في نوع غذائي');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]'))).toEqual(proteinMeals);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]'))).toEqual(proteinMeals);
   await page.screenshot({
     path: testInfo.outputPath('early-orientation-desktop-legacy-fr-ar.png'),
     fullPage: true,

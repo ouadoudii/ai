@@ -82,7 +82,7 @@ describe('visual guest check-in', () => {
 
   it('rejects stale time and rolls back a combined save if the second key fails', () => {
     const source = { checkIns: [], moments: [meal()] };
-    const values = new Map([['nimmapp_moments_v1', JSON.stringify(source.moments)]]);
+    const values = new Map([['nimmapp_moments_v2', JSON.stringify(source.moments)]]);
     const storage = {
       getItem: (key: string) => values.get(key) ?? null,
       setItem: (key: string, value: string) => { if (key.includes('checkins')) throw Error('unavailable'); values.set(key, value); },
@@ -91,8 +91,8 @@ describe('visual guest check-in', () => {
     const delta = { date, energyPhase: 'midday' as const, energy: 3, meal: { id: 'today', hunger: 3 } };
     expect(saveVisualCheckIn(storage, source, delta, now(18))).toEqual({ ok: false, reason: 'expired' });
     expect(saveVisualCheckIn(storage, source, delta, now(12))).toEqual({ ok: false, reason: 'storage' });
-    expect(values.get('nimmapp_moments_v1')).toBe(JSON.stringify(source.moments));
-    expect(values.has('nimmapp_checkins_v1')).toBe(false);
+    expect(values.get('nimmapp_moments_v2')).toBe(JSON.stringify(source.moments));
+    expect(values.has('nimmapp_checkins_v2')).toBe(false);
   });
 
   it('requires a positive finite timestamp for the visual field itself, even when another field and row are newer', () => {

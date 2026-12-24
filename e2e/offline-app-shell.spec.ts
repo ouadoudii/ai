@@ -34,7 +34,7 @@ for (const locale of ['ar', 'en'] as const) {
     });
     expect(cached).toEqual([origin + '/index.html', ...onlineFiles].sort());
 
-    const journal = (tab: Page) => tab.evaluate(() => localStorage.getItem('nimmapp_moments_v1'));
+    const journal = (tab: Page) => tab.evaluate(() => localStorage.getItem('nimmapp_moments_v2'));
     const saved = await journal(page);
     expect(saved).toContain(t.dish);
     const control = (tab: Page) => tab.evaluate(async () => {

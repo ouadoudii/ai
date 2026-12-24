@@ -34,8 +34,8 @@ test('open generic daily check-in keeps its phase after wall-clock boundary', as
         phase: 'morning',
       },
     }));
-    localStorage.setItem('nimmapp_moments_v1', '[]');
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
+    localStorage.setItem('nimmapp_moments_v2', '[]');
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
   });
   await page.goto('/');

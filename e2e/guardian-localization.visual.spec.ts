@@ -20,8 +20,8 @@ for(const viewport of [{name:'desktop',width:1280,height:900},{name:'mobile',wid
         localStorage.setItem('cary_onboarding_v2_complete','true');
         localStorage.setItem('rhythm_voice_entry_seen_v1','true');
         localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify(profile));
-        localStorage.setItem('nimmapp_moments_v1','[]');
-        localStorage.setItem('nimmapp_checkins_v1','[]');
+        localStorage.setItem('nimmapp_moments_v2','[]');
+        localStorage.setItem('nimmapp_checkins_v2','[]');
         localStorage.removeItem('moment.guardian.acknowledged-occurrences.v1');
         sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
       },{profile,language});
@@ -39,7 +39,7 @@ for(const viewport of [{name:'desktop',width:1280,height:900},{name:'mobile',wid
       await expect(guardian.getByRole('note')).toHaveAttribute('aria-live','polite');
       await expect(guardian).toContainText('حريرة تناولتها على عجل أمام الشاشة');
       await expect(guardian).not.toContainText(/Schnelles Pastagericht|Mittagessen|Schreibtisch|Simuliert/);
-      await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]').length)).toBe(0);
+      await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]').length)).toBe(0);
       await expect(guardian).not.toContainText('اختبار تنبيه');
       await expect(guardian).not.toContainText('نقص النوم');
       await guardian.getByRole('button',{name:new RegExp(labels.ar.sleep)}).click();
@@ -83,8 +83,8 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
       localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
-      localStorage.setItem('nimmapp_moments_v1', JSON.stringify([realMeal]));
-      localStorage.setItem('nimmapp_checkins_v1', JSON.stringify([realCheckIn]));
+      localStorage.setItem('nimmapp_moments_v2', JSON.stringify([realMeal]));
+      localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([realCheckIn]));
       localStorage.removeItem('moment.guardian.acknowledged-occurrences.v1');
       sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
     }, { profile });
@@ -95,8 +95,8 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
     await expect(guardian).toContainText('وجبتي الشخصية الخاصة');
     await expect(guardian).toContainText('4.5 ساعات نوم');
     const originalStorage = await page.evaluate(() => ({
-      meals: localStorage.getItem('nimmapp_moments_v1'),
-      checkIns: localStorage.getItem('nimmapp_checkins_v1'),
+      meals: localStorage.getItem('nimmapp_moments_v2'),
+      checkIns: localStorage.getItem('nimmapp_checkins_v2'),
     }));
 
     await guardian.getByRole('button', { name: 'تجربة لطيفة' }).click();
@@ -107,8 +107,8 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
     await expect(guardian).toContainText('5 ساعات نوم');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect.poll(() => page.evaluate(() => ({
-      meals: localStorage.getItem('nimmapp_moments_v1'),
-      checkIns: localStorage.getItem('nimmapp_checkins_v1'),
+      meals: localStorage.getItem('nimmapp_moments_v2'),
+      checkIns: localStorage.getItem('nimmapp_checkins_v2'),
     }))).toEqual(originalStorage);
 
     await guardian.getByRole('button', { name: /إعادة ضبط/ }).click();
@@ -128,8 +128,8 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
       localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
-      localStorage.setItem('nimmapp_moments_v1', '[]');
-      localStorage.setItem('nimmapp_checkins_v1', '[]');
+      localStorage.setItem('nimmapp_moments_v2', '[]');
+      localStorage.setItem('nimmapp_checkins_v2', '[]');
       sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
     }, profile);
     await page.goto('/');
@@ -171,8 +171,8 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
     await expect(guardian.getByTestId('guardian-demo-exit')).toBeVisible();
     await guardian.getByTestId('guardian-demo-exit').click();
     await expect(guardian.getByTestId('guardian-demo-notice')).toHaveCount(0);
-    expect(await page.evaluate(() => localStorage.getItem('nimmapp_checkins_v1'))).toBe('[]');
-    expect(await page.evaluate(() => localStorage.getItem('nimmapp_moments_v1'))).toBe('[]');
+    expect(await page.evaluate(() => localStorage.getItem('nimmapp_checkins_v2'))).toBe('[]');
+    expect(await page.evaluate(() => localStorage.getItem('nimmapp_moments_v2'))).toBe('[]');
   });
 }
 
@@ -191,8 +191,8 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
       localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
-      localStorage.setItem('nimmapp_moments_v1', '[]');
-      localStorage.setItem('nimmapp_checkins_v1', JSON.stringify([{
+      localStorage.setItem('nimmapp_moments_v2', '[]');
+      localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([{
         id: 'accessible-real-sleep', date, time: '07:00', timeOfDay: 'morning',
         sleep: { durationHours: 5, quality: 2, wakeFeeling: 'tired' },
         wellbeing: { energyLevel: 4 }, createdAt: Date.now(),
@@ -214,7 +214,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
     await expect(dismiss).toHaveClass(/focus-visible:outline-2/);
     const bounds = await dismiss.boundingBox();
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
-    const journalBeforeDismiss = await page.evaluate(() => localStorage.getItem('nimmapp_checkins_v1'));
+    const journalBeforeDismiss = await page.evaluate(() => localStorage.getItem('nimmapp_checkins_v2'));
     await dismiss.focus();
     await expect(dismiss).toBeFocused();
     await page.keyboard.press('Enter');
@@ -223,7 +223,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
     await expect(guardian.getByRole('status')).toBeFocused();
     await expect(guardian.getByRole('status')).toHaveAttribute('tabindex', '-1');
     await expect(guardian.getByRole('status')).toHaveClass(/focus-visible:outline-2/);
-    expect(await page.evaluate(() => localStorage.getItem('nimmapp_checkins_v1'))).toBe(journalBeforeDismiss);
+    expect(await page.evaluate(() => localStorage.getItem('nimmapp_checkins_v2'))).toBe(journalBeforeDismiss);
     await expect(guardian.getByRole('status')).toContainText('خذ يومك على مهل');
     await expect(guardian.getByRole('status')).toHaveAttribute('aria-live', 'polite');
     await expect(guardian.getByRole('heading', { name: 'هنا متى احتجت' })).toBeVisible();

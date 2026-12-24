@@ -41,15 +41,15 @@ async function seed(page: Page, locale: 'ar' | 'en', empty = false, mixed = fals
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_guest_meal_first_v1', String(photoFirst));
-    localStorage.setItem('nimmapp_moments_v1', JSON.stringify(meals));
-    localStorage.setItem('nimmapp_checkins_v1', JSON.stringify(checks));
+    localStorage.setItem('nimmapp_moments_v2', JSON.stringify(meals));
+    localStorage.setItem('nimmapp_checkins_v2', JSON.stringify(checks));
   }, { locale, meals: custom?.meals ?? (empty || checkOnly ? [] : mixed ? malformedAndValidMeals : meals), checks: empty || mixed || custom ? [] : checks, photoFirst: custom?.photoFirst ?? false });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
 }
 
 const stored = (page: Page) => page.evaluate(() => [
-  localStorage.getItem('nimmapp_moments_v1'), localStorage.getItem('nimmapp_checkins_v1'),
+  localStorage.getItem('nimmapp_moments_v2'), localStorage.getItem('nimmapp_checkins_v2'),
 ]);
 const navFor = (page: Page, mobile: boolean) => mobile
   ? page.getByRole('navigation').filter({ has: page.getByTestId('mobile-moments-nav') })

@@ -19,8 +19,8 @@ test('moment lifecycle persists favorite and deletion across reloads', async ({ 
       configurable: true,
       value: { writeText: async (text: string) => { localStorage.setItem('e2e_clipboard_text', text); } },
     });
-    if (localStorage.getItem('nimmapp_moments_v1') === null) {
-      localStorage.setItem('nimmapp_moments_v1', JSON.stringify([{
+    if (localStorage.getItem('nimmapp_moments_v2') === null) {
+      localStorage.setItem('nimmapp_moments_v2', JSON.stringify([{
         id: 'lifecycle-1',
         title: 'Lifecycle bowl',
         label: 'Lunch',
@@ -63,7 +63,7 @@ test('moment lifecycle persists favorite and deletion across reloads', async ({ 
 
   await expect.poll(async () => {
     return page.evaluate(() => {
-      const moments = JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]');
+      const moments = JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]');
       return moments.find((moment: { id: string }) => moment.id === 'lifecycle-1')?.isFavorite;
     });
   }).toBe(true);
@@ -74,7 +74,7 @@ test('moment lifecycle persists favorite and deletion across reloads', async ({ 
   await expect(page.getByTestId('moments-timeline')).toContainText('Lifecycle bowl');
   await expect.poll(async () => {
     return page.evaluate(() => {
-      const moments = JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]');
+      const moments = JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]');
       return moments.find((moment: { id: string }) => moment.id === 'lifecycle-1')?.isFavorite;
     });
   }).toBe(true);
@@ -89,7 +89,7 @@ test('moment lifecycle persists favorite and deletion across reloads', async ({ 
   await page.getByRole('button', { name: 'حذف' }).click();
   await expect.poll(async () => {
     return page.evaluate(() => {
-      const moments = JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]');
+      const moments = JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]');
       return moments.some((moment: { id: string }) => moment.id === 'lifecycle-1');
     });
   }).toBe(false);

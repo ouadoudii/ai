@@ -24,8 +24,8 @@ const freeze = async (page: Page, hour: number) => {
   await page.clock.setFixedTime(stamp);
 };
 const reads = (page: Page) => page.evaluate(() => ({
-  checkIns: JSON.parse(localStorage.getItem('nimmapp_checkins_v1') || '[]') as DailyCheckIn[],
-  meals: localStorage.getItem('nimmapp_moments_v1'),
+  checkIns: JSON.parse(localStorage.getItem('nimmapp_checkins_v2') || '[]') as DailyCheckIn[],
+  meals: localStorage.getItem('nimmapp_moments_v2'),
   hidden: localStorage.getItem('rhythm_guest_sleep_energy_suggestion_v1'),
 }));
 const setLanguage = (page: Page, locale: 'ar' | 'en') =>
@@ -41,8 +41,10 @@ for (const locale of ['ar', 'en'] as const) {
     await freeze(page, hour);
     await setLanguage(page, locale);
     await page.getByRole('button', { name: t.guest }).click();
+    await expect(page.getByTestId('visual-meal-dialog')).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.evaluate(records => localStorage.setItem('nimmapp_checkins_v1', JSON.stringify(records)), records);
+    await expect(page.getByTestId('visual-meal-dialog')).toHaveCount(0);
+    await page.evaluate(records => localStorage.setItem('nimmapp_checkins_v2', JSON.stringify(records)), records);
     await page.reload();
     await freeze(page, hour);
     return mutations;

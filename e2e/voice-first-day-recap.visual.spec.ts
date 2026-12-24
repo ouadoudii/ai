@@ -6,8 +6,8 @@ async function seedProfile(page:any,language:'ar'|'de'='ar',checkIns:any[]=[],mo
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
     localStorage.setItem('rhythm_voice_entry_seen_v1','true');
-    localStorage.setItem('nimmapp_moments_v1',JSON.stringify(moments));
-    localStorage.setItem('nimmapp_checkins_v1',JSON.stringify(checkIns));
+    localStorage.setItem('nimmapp_moments_v2',JSON.stringify(moments));
+    localStorage.setItem('nimmapp_checkins_v2',JSON.stringify(checkIns));
     localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify({
       summary:'بغيت نفهم نهاري مزيان.',priorities:['الطاقة'],preferences:['الصوت'],rawIntro:'كنفضل نهضر.',confirmedAt:Date.now(),
       firstPlan:{title:'راقب نهارك',rationale:'نفهمو الإيقاع ديالك.',focusAreas:['الطاقة'],firstStep:'سجل شنو وقع اليوم.',phase:'midday'}
@@ -102,14 +102,14 @@ test('whole-day voice recap preserves earlier lunch speech and does not duplicat
   await page.getByRole('button',{name:/ابدأ التسجيل/}).click();
   await page.getByRole('button',{name:/إيقاف التسجيل/}).click();
 
-  await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]').some((m:any)=>m.category==='dinner'&&m.title==='حريرة'))).toBe(true);
+  await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]').some((m:any)=>m.category==='dinner'&&m.title==='حريرة'))).toBe(true);
   await expect.poll(async()=>page.evaluate((oldText:string)=>{
-    const checks=JSON.parse(localStorage.getItem('nimmapp_checkins_v1')||'[]');
+    const checks=JSON.parse(localStorage.getItem('nimmapp_checkins_v2')||'[]');
     const midday=checks.find((c:any)=>c.date==='2026-09-18'&&c.timeOfDay==='midday');
     return Boolean(midday?.wellbeing?.voiceTranscription?.includes(oldText));
   },oldTranscript)).toBe(true);
 
-  const saved=await page.evaluate(()=>({moments:JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]'),checks:JSON.parse(localStorage.getItem('nimmapp_checkins_v1')||'[]')}));
+  const saved=await page.evaluate(()=>({moments:JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]'),checks:JSON.parse(localStorage.getItem('nimmapp_checkins_v2')||'[]')}));
   const lunchMoments=saved.moments.filter((m:any)=>m.category==='lunch'&&m.title==='كسكس بالخضرة');
   const lunch=saved.checks.find((c:any)=>c.date==='2026-09-18'&&c.timeOfDay==='midday');
   expect(lunchMoments).toHaveLength(1);

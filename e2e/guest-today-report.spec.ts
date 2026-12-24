@@ -3,7 +3,7 @@ import type { DailyCheckIn, FoodMoment } from '../src/types';
 
 test.use({ storageState: { cookies: [], origins: [] }, timezoneId: 'Pacific/Auckland' });
 const today = '2026-01-09', yesterday='2026-01-08', tomorrow='2026-01-10';
-const keys = ['nimmapp_moments_v1', 'nimmapp_checkins_v1'];
+const keys = ['nimmapp_moments_v2', 'nimmapp_checkins_v2'];
 const meal = (id: string, date = today, extra: Partial<FoodMoment> = {}): FoodMoment => ({ id, date, title: 'Recorded meal', category: 'breakfast', time: '', label: '', location: '', imageUrl: '', tags: [], createdAt: 1, ...extra });
 const check = (extra: Partial<DailyCheckIn> = {}): DailyCheckIn => ({ id: 'visual-checkin:' + today + ':morning', date: today, timeOfDay: 'morning', time: '', createdAt: 1, wellbeing: {}, sleep: {wakeFeeling:'normal'}, visualObservedAt: {'sleep.wakeFeeling':10}, ...extra });
 const copy = {
@@ -37,7 +37,7 @@ for (const locale of ['ar','en'] as const) {
     await page.clock.install({time:new Date('2026-01-09T01:00:00Z')});
     await page.goto('/');
     await page.getByTestId('ui-language-choice').filter({visible:true}).getByRole('button',{name:c.lang,exact:true}).click();
-    await page.getByRole('button',{name:c.first}).click();await page.keyboard.press('Escape');
+    await page.getByRole('button',{name:c.first}).click();await expect(page.getByTestId('visual-meal-dialog')).toBeVisible();await page.keyboard.press('Escape');
     await expect(page.getByTestId('guest-day-hub')).toBeVisible();
   };
   test(`guest direct Today report ${locale}: exact observed day, responsive target, local data and origin isolation`,async({page})=>{

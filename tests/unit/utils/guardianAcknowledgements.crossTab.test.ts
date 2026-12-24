@@ -30,7 +30,7 @@ describe('Guardian cross-tab dismissal safety', () => {
   });
 
   it('reads and writes the same personal key while keeping unrelated journal data untouched', () => {
-    const entries = new Map<string, string>([['nimmapp_checkins_v1', '[{"id":"private"}]']]);
+    const entries = new Map<string, string>([['nimmapp_checkins_v2', '[{"id":"private"}]']]);
     const storage = {
       getItem: (key: string) => entries.get(key) ?? null,
       setItem: (key: string, value: string) => { entries.set(key, value); },
@@ -38,7 +38,7 @@ describe('Guardian cross-tab dismissal safety', () => {
     writeGuardianAcknowledgements(storage, ['alarm-real']);
     expect(entries.get(GUARDIAN_ACKNOWLEDGEMENTS_STORAGE_KEY)).toBe('["alarm-real"]');
     expect(readGuardianAcknowledgements(storage)).toEqual(['alarm-real']);
-    expect(entries.get('nimmapp_checkins_v1')).toBe('[{"id":"private"}]');
+    expect(entries.get('nimmapp_checkins_v2')).toBe('[{"id":"private"}]');
   });
 
   it('allows an in-memory fallback if storage is unavailable', () => {

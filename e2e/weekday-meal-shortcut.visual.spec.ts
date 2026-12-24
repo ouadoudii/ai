@@ -15,7 +15,7 @@ for(const viewport of [
       time:'09:00',location:'Home',locationCategory:'home',imageUrl:'',mood:'satisfied',
       tags:[],createdAt:index+1,
     }));
-    localStorage.setItem('nimmapp_moments_v1',JSON.stringify(seed));
+    localStorage.setItem('nimmapp_moments_v2',JSON.stringify(seed));
     localStorage.setItem('rhythm_language_v1',language);
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
@@ -28,12 +28,12 @@ for(const viewport of [
   const suggestion=page.getByTestId('weekday-meal-shortcut');
   await expect(suggestion).toBeVisible();
   await expect(suggestion).toContainText('بيض مسلوق');
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]').length)).toBe(3);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]').length)).toBe(3);
   await page.screenshot({path:testInfo.outputPath(`weekday-shortcut-before-${viewport.name}.png`),fullPage:true});
   await page.getByTestId('use-weekday-meal-shortcut').click();
   await expect(suggestion).toBeHidden();
   await expect(page.getByText('بيض مسلوق',{exact:true})).toBeVisible();
   await expect(page.getByText('Pain complet',{exact:true})).toBeVisible();
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v1')||'[]').length)).toBe(3);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')||'[]').length)).toBe(3);
   await page.screenshot({path:testInfo.outputPath(`weekday-shortcut-after-${viewport.name}.png`),fullPage:true});
 });

@@ -86,15 +86,15 @@ export async function signUpWithPassword(email: string, password: string): Promi
   return { session, needsEmailConfirmation: false };
 }
 
-export async function refreshSession(session: CarySession): Promise<CarySession | null> {
+export async function refreshSession(session: CarySession, signal?: AbortSignal): Promise<CarySession | null> {
   if (!session.refresh_token) return null;
   const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
     method: 'POST',
     headers,
     body: JSON.stringify({ refresh_token: session.refresh_token }),
+    signal,
   });
   if (!res.ok) {
-    storeSession(null);
     return null;
   }
   const data = await res.json();
@@ -104,15 +104,14 @@ export async function refreshSession(session: CarySession): Promise<CarySession 
     expires_at: data.expires_at,
     user: data.user,
   };
-  storeSession(refreshed);
   return refreshed;
 }
 
-export async function getValidStoredSession(): Promise<CarySession | null> {
+export async function getValidStoredSession(signal?: AbortSignal): Promise<CarySession | null> {
   const session = loadStoredSession();
   if (!session) return null;
-  const expiresSoon = !session.expires_at || session.expires_at * 1000 < Date.now() + 60_000;
-  if (expiresSoon) return refreshSession(session);
+  const expiresSoon = typeof session.expires_at !== 'number' || !Number.isFinite(session.expires_at) || session.expires_at * 1000 < Date.now() + 60_000;
+  if (expiresSoon) return refreshSession(session, signal);
   return session;
 }
 
@@ -123,5 +122,4 @@ export async function signOut(session: CarySession | null) {
       headers: { ...headers, Authorization: `Bearer ${session.access_token}` },
     }).catch(() => undefined);
   }
-  storeSession(null);
 }

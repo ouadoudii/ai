@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const MOMENTS_KEY = 'nimmapp_moments_v1';
+const MOMENTS_KEY = 'nimmapp_moments_v2';
 const PHOTO_URL = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80';
 
 test.describe('meal photo preservation while editing', () => {
@@ -49,6 +49,8 @@ test.describe('meal photo preservation while editing', () => {
       return moments.find((moment: { id?: string }) => moment.id === 'photo-edit-meal')?.imageUrl || '';
     }, MOMENTS_KEY)).toBe(PHOTO_URL);
 
+    // The existing photo alone cannot prove the asynchronous edit was committed.
+    await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) || '[]')[0].title, MOMENTS_KEY)).toContain('with lemon');
     const editedTitle = await page.evaluate(key => JSON.parse(localStorage.getItem(key) || '[]')[0].title, MOMENTS_KEY);
     expect(editedTitle).toContain('with lemon');
     await page.reload();

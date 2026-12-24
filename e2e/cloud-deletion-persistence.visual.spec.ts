@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const MOMENTS_KEY = 'nimmapp_moments_v1';
+const MOMENTS_KEY = 'nimmapp_moments_v2';
 
 test.describe('journal deletion persistence', () => {
   test('a deleted mixed-language meal stays absent after a full reload', async ({ page }) => {

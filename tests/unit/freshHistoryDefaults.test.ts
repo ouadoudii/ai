@@ -9,7 +9,8 @@ describe('fresh personal history defaults', () => {
     expect(appSource).not.toContain("import { INITIAL_DAILY_CHECK_INS }");
     expect(appSource).not.toMatch(/return\s+INITIAL_FOOD_MOMENTS/);
     expect(appSource).not.toMatch(/return\s+INITIAL_DAILY_CHECK_INS/);
-    expect(appSource).toMatch(/Failed to load moments[\s\S]*return \[\]/);
-    expect(appSource).toMatch(/Failed to load check-ins[\s\S]*return \[\]/);
+    expect(appSource).toContain("React.useState<FoodMoment[]>([])");
+    expect(appSource).toContain("React.useState<DailyCheckIn[]>([])");
+    expect(appSource).toContain("scopedJournal(scope");
   });
 });

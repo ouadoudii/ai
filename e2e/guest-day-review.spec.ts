@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { FoodMoment, DailyCheckIn } from '../src/types';
 
 test.use({ storageState: { cookies: [], origins: [] } });
-const mealsKey = 'nimmapp_moments_v1', checksKey = 'nimmapp_checkins_v1';
+const mealsKey = 'nimmapp_moments_v2', checksKey = 'nimmapp_checkins_v2';
 const copy = {
   ar: { lang: 'العربية', start: /سجّل أول وجبة/, edit: 'تعديل', remove: 'حذف', save: 'احفظ الوجبة', dinner: 'عشاء', unknown: 'الوقت غير معروف', categoryUnknown: 'الفئة غير معروفة', sleep: 'مدة النوم', wake: 'الشعور عند الاستيقاظ', midday: 'طاقة منتصف اليوم', evening: 'طاقة المساء' },
   en: { lang: 'English', start: /Log your first meal/, edit: 'Edit', remove: 'Delete', save: 'Save meal', dinner: 'Dinner', unknown: 'Time unknown', categoryUnknown: 'Category unknown', sleep: 'Sleep duration', wake: 'Feeling on waking', midday: 'Midday energy', evening: 'Evening energy' },
@@ -16,7 +16,9 @@ for (const locale of ['en', 'ar'] as const) {
     await page.goto('/');
     await page.getByTestId('ui-language-choice').filter({ visible: true }).getByRole('button', { name: c.lang, exact: true }).click();
     await page.getByRole('button', { name: c.start }).click();
+    await expect(page.getByTestId('visual-meal-dialog')).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(page.getByTestId('visual-meal-dialog')).toHaveCount(0);
     await page.getByTestId('today-visual-journal').click();
     await expect(page.getByTestId('guest-review-picker')).toHaveCount(0);
     await expect(page.getByTestId('guest-history-cards')).toHaveCount(0);
@@ -43,7 +45,7 @@ for (const locale of ['en', 'ar'] as const) {
     const report = page.getByTestId('guest-day-review');
     const storage = () => page.evaluate(([mk, ck]) => [localStorage.getItem(mk), localStorage.getItem(ck)], [mealsKey, checksKey]);
     const before = await storage();
-    await page.evaluate(() => { const original = Storage.prototype.setItem; const writes: string[] = []; Object.defineProperty(window, '__reviewWrites', { value: writes }); Storage.prototype.setItem = function(key, value) { if (key === 'nimmapp_moments_v1' || key === 'nimmapp_checkins_v1') writes.push(key); return original.call(this, key, value); }; });
+    await page.evaluate(() => { const original = Storage.prototype.setItem; const writes: string[] = []; Object.defineProperty(window, '__reviewWrites', { value: writes }); Storage.prototype.setItem = function(key, value) { if (key === 'nimmapp_moments_v2' || key === 'nimmapp_checkins_v2') writes.push(key); return original.call(this, key, value); }; });
     expect(await selector.locator('option').evaluateAll(items => items.map(item => (item as HTMLOptionElement).value))).toEqual(['2026-01-03','2026-01-02','2026-01-01']);
     const cards = page.getByTestId('guest-history-cards');
     const card = page.getByTestId('guest-history-card-2026-01-03');
@@ -104,7 +106,9 @@ for (const locale of ['en', 'ar'] as const) {
     await page.goto('/');
     await page.getByTestId('ui-language-choice').filter({ visible: true }).getByRole('button', { name: c.lang, exact: true }).click();
     await page.getByRole('button', { name: c.start }).click();
+    await expect(page.getByTestId('visual-meal-dialog')).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(page.getByTestId('visual-meal-dialog')).toHaveCount(0);
     const rows = [
       ...Array.from({ length: 7 }, (_, index) => base(`actual-${index}`, `2025-01-0${index + 1}`, { mealSelection: { kind: 'unlisted' } })),
       base('future', '2999-01-01'), base('bad-date', '2025-02-30'),
@@ -119,7 +123,7 @@ for (const locale of ['en', 'ar'] as const) {
     const first = page.getByTestId('guest-history-card-2025-01-07');
     const snapshot = () => page.evaluate(([mk, ck]) => [localStorage.getItem(mk), localStorage.getItem(ck)], [mealsKey, checksKey]);
     const before = await snapshot();
-    const writes = await page.evaluate(() => { const original = Storage.prototype.setItem; const list: string[] = []; Object.defineProperty(window, '__historyWrites', { value: list }); Storage.prototype.setItem = function(key, value) { if (key === 'nimmapp_moments_v1' || key === 'nimmapp_checkins_v1') list.push(key); return original.call(this, key, value); }; return list; });
+    const writes = await page.evaluate(() => { const original = Storage.prototype.setItem; const list: string[] = []; Object.defineProperty(window, '__historyWrites', { value: list }); Storage.prototype.setItem = function(key, value) { if (key === 'nimmapp_moments_v2' || key === 'nimmapp_checkins_v2') list.push(key); return original.call(this, key, value); }; return list; });
     expect(writes).toEqual([]);
     await expect(cards.locator('[data-testid^="guest-history-card-"]')).toHaveCount(5);
     expect(await cards.getByRole('button').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-testid')))).toEqual(['2025-01-07','2025-01-06','2025-01-05','2025-01-04','2025-01-03'].map(date => `guest-history-card-${date}`));

@@ -69,9 +69,9 @@ test('Voice capture stores a recognized meal instead of requiring a second edito
   await installVoiceHarness(page,'ar',transcript);
   await record(page,'ar');
   await expect.poll(()=>calls).toBe(1);
-  await expect.poll(async()=>((await stored(page,'nimmapp_moments_v1')) as any[]).some(m=>m.title==='بيض مسلوق'&&m.category==='breakfast')).toBe(true);
+  await expect.poll(async()=>((await stored(page,'nimmapp_moments_v2')) as any[]).some(m=>m.title==='بيض مسلوق'&&m.category==='breakfast')).toBe(true);
   await expect(page.getByRole('heading',{name:'ماذا أكلت؟'})).toHaveCount(0);
-  const savedMeal = async () => (await stored(page,'nimmapp_moments_v1') as Array<Record<string, unknown>>)
+  const savedMeal = async () => (await stored(page,'nimmapp_moments_v2') as Array<Record<string, unknown>>)
     .find(m => m.title === 'بيض مسلوق' && String(m.id).startsWith('voice-moment-'));
   const verifyUnrated = async () => {
     await expect.poll(async () => (await savedMeal())?.title).toBe('بيض مسلوق');
@@ -104,10 +104,10 @@ test('Arabic free voice keeps negation out and assigns distinct meal moments',as
   await record(page,'ar');
   await expect.poll(()=>received).toBe(transcript);
   await expect.poll(async()=>{
-    const moments=await stored(page,'nimmapp_moments_v1') as any[];
+    const moments=await stored(page,'nimmapp_moments_v2') as any[];
     return moments.filter(m=>String(m.id).startsWith('voice-moment-')).map(m=>m.title).sort().join('|');
   }).toContain('بيض مسلوق وخبز');
-  const moments=await stored(page,'nimmapp_moments_v1') as any[];
+  const moments=await stored(page,'nimmapp_moments_v2') as any[];
   const voice=JSON.stringify(moments.filter(m=>String(m.id).startsWith('voice-moment-')));
   expect(voice).toContain('قهوة بالحليب');
   expect(voice).not.toContain('الحلو');
@@ -129,8 +129,8 @@ test('Arabic Whisper sends one complete message and stores all items from it',as
   await installVoiceHarness(page,'ar',transcript);
   await record(page,'ar');
   await expect.poll(()=>calls).toBe(1);
-  await expect.poll(async()=>JSON.stringify((await stored(page,'nimmapp_moments_v1') as any[]).filter(m=>String(m.id).startsWith('voice-moment-')))).toContain('مسمن بالعسل');
-  const voice=JSON.stringify((await stored(page,'nimmapp_moments_v1') as any[]).filter(m=>String(m.id).startsWith('voice-moment-')));
+  await expect.poll(async()=>JSON.stringify((await stored(page,'nimmapp_moments_v2') as any[]).filter(m=>String(m.id).startsWith('voice-moment-')))).toContain('مسمن بالعسل');
+  const voice=JSON.stringify((await stored(page,'nimmapp_moments_v2') as any[]).filter(m=>String(m.id).startsWith('voice-moment-')));
   expect(voice).toContain('أتاي');
 });
 
@@ -157,11 +157,11 @@ test('One free Darija day report creates meals, sleep and energy entries at thei
   });
   await installVoiceHarness(page,'ar',transcript);
   await record(page,'ar');
-  await expect.poll(async()=>((await stored(page,'nimmapp_moments_v1')) as any[]).filter(m=>String(m.id).startsWith('voice-moment-')).length).toBe(3);
-  const moments=(await stored(page,'nimmapp_moments_v1') as any[]).filter(m=>String(m.id).startsWith('voice-moment-'));
+  await expect.poll(async()=>((await stored(page,'nimmapp_moments_v2')) as any[]).filter(m=>String(m.id).startsWith('voice-moment-')).length).toBe(3);
+  const moments=(await stored(page,'nimmapp_moments_v2') as any[]).filter(m=>String(m.id).startsWith('voice-moment-'));
   expect(moments.map(m=>m.category).sort()).toEqual(['breakfast','lunch','snack']);
   expect(moments.find(m=>m.category==='lunch')?.hungerLevel).toBe(4);
-  const checks=(await stored(page,'nimmapp_checkins_v1') as any[]).filter(c=>String(c.id).startsWith('voice-checkin-'));
+  const checks=(await stored(page,'nimmapp_checkins_v2') as any[]).filter(c=>String(c.id).startsWith('voice-checkin-'));
   expect(checks.find(c=>c.timeOfDay==='morning')?.sleep).toMatchObject({durationHours:7.5,wakeFeeling:'tired'});
   expect(checks.find(c=>c.timeOfDay==='morning')?.wellbeing.energyLevel).toBe(2);
   expect(checks.find(c=>c.timeOfDay==='midday')?.wellbeing.energyLevel).toBe(4);

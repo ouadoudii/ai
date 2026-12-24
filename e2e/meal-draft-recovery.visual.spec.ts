@@ -12,8 +12,8 @@ async function prepare(page: Page) {
       summary: 'Returning user', priorities: [], preferences: [], rawIntro: 'Returning user', confirmedAt: 1,
       firstPlan: { title: 'Start', rationale: 'Observe', focusAreas: [], firstStep: 'Log a meal', phase: 'midday' },
     }));
-    localStorage.setItem('nimmapp_moments_v1', '[]');
-    localStorage.setItem('nimmapp_checkins_v1', '[]');
+    localStorage.setItem('nimmapp_moments_v2', '[]');
+    localStorage.setItem('nimmapp_checkins_v2', '[]');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
   });
 }
@@ -44,7 +44,7 @@ for (const layout of [
       note: 'Frühstück مع العائلة',
       category: 'snack',
     });
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]'))).toEqual([]);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]'))).toEqual([]);
 
     editor = await openTextCapture(page, layout.name);
     const recovery = editor.getByTestId('meal-draft-recovery');
@@ -57,7 +57,7 @@ for (const layout of [
 
     await expect(editor).toHaveCount(0);
     expect(await page.evaluate(key => localStorage.getItem(key), DRAFT_KEY)).toBeNull();
-    const moments = await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v1') || '[]'));
+    const moments = await page.evaluate(() => JSON.parse(localStorage.getItem('nimmapp_moments_v2') || '[]'));
     expect(moments).toHaveLength(1);
     expect(moments[0]).toMatchObject({ title: 'بيض مسلوق avec thé', notes: 'Frühstück مع العائلة' });
   });
