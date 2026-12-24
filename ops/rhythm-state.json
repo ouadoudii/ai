@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 585,
   "head": "4678a2250fcd8e916c71113bc12e6d59590f62d1",
   "base": "171ab8c95c16a0abd6a1791b6b20112b446529b8",
   "tree": "d97df4fde30993f59b9db6bc7fd0e3136b5ac407",
   "branch": "feat/549-guest-journey-express",
-  "owner": "de093727-1d97-4fa4-8d82-65cad522b831",
+  "owner": "de579671-7142-484f-8111-a0473bd7af90",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-JOURNEY-EXPRESS-01"
@@ -17,5 +17,15 @@
     "run": "qa-585-hierarchy-independent-20261224T232342Z",
     "unit": 1877,
     "browser": 82
+  },
+  "ci": {
+    "run": 51684513979,
+    "conclusion": "success",
+    "jobs": [
+      159767692832,
+      159767693233,
+      159768089582,
+      159779776957
+    ]
   }
 }
