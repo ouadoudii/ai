@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-STARTUP-RECOVERY-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-584-startup-independent-20261224T211530Z",
+    "unit": 1867,
+    "browser": 210
   }
 }
