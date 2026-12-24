@@ -1,5 +1,5 @@
 import React, { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import App from "./App.tsx";
 import { CaryAccountGate } from "./components/CaryAccountGate";
 import { MomentOnboarding } from "./components/MomentOnboarding";
@@ -7,12 +7,8 @@ import { CaryCloudMemorySync } from "./components/CaryCloudMemorySync";
 import { LanguageProvider, useLanguage } from "./i18n";
 import { initializeScope } from "./auth/journalScope";
 import { useLocalNow } from "./utils/useLocalNow";
-import {
-  ARABIC_FATAL_MESSAGE,
-  ARABIC_FATAL_TITLE,
-  buildFatalErrorMarkup,
-} from "./utils/fatalUi";
-import { getUiLanguage, migrateUiLanguage, uiDirection } from "./utils/uiLanguage";
+import { buildFatalErrorMarkup } from "./utils/fatalUi";
+import { getUiLanguage, migrateUiLanguage } from "./utils/uiLanguage";
 import "./index.css";
 
 function registerOfflineAppShell() {
@@ -25,9 +21,27 @@ function registerOfflineAppShell() {
 
 const rootElement = document.getElementById("root");
 
+let fatal = false;
+let reactRoot: Root | null = null;
+
 function showFatalError(_error: unknown) {
-  if (!rootElement) return;
-  rootElement.innerHTML = buildFatalErrorMarkup(getUiLanguage());
+  if (!rootElement || fatal) return;
+  fatal = true;
+  // The app root may already belong to React, or a render may be queued.
+  // Conceal it immediately, but never replace React-owned children manually.
+  rootElement.hidden = true;
+  rootElement.inert = true;
+  rootElement.setAttribute("aria-hidden", "true");
+  const host = document.createElement("div");
+  host.id = "rhythm-fatal";
+  host.innerHTML = buildFatalErrorMarkup(getUiLanguage());
+  rootElement.after(host);
+  // A boundary can report during React's commit; unmount after that stack.
+  queueMicrotask(() => {
+    const mounted = reactRoot;
+    reactRoot = null;
+    mounted?.unmount();
+  });
 }
 window.addEventListener("error", (event) =>
   showFatalError(event.error || event.message),
@@ -43,23 +57,13 @@ class RuntimeErrorBoundary extends React.Component<
   static getDerivedStateFromError(error: unknown) {
     return { error };
   }
+  componentDidCatch(error: unknown) {
+    showFatalError(error);
+  }
   render() {
-    if (this.state.error) {
-      const language = getUiLanguage();
-      return (
-        <main
-          lang={language}
-          dir={uiDirection(language)}
-          role="alert"
-          className="min-h-screen flex items-center justify-center p-6 bg-[#f7f2ea]"
-        >
-          <section className="max-w-xl w-full bg-white rounded-3xl p-7">
-            <h1 className="text-xl font-bold">{language === "en" ? "Rhythm could not open" : ARABIC_FATAL_TITLE}</h1>
-            <p className="mt-3 leading-8">{language === "en" ? "Something went wrong. Reload the page and try again." : ARABIC_FATAL_MESSAGE}</p>
-          </section>
-        </main>
-      );
-    }
+    // All fatal failures have one owner; a boundary must not render a second
+    // alert into the app root while an error event is already showing one.
+    if (this.state.error) return null;
     return (this as any).props.children;
   }
 }
@@ -98,8 +102,10 @@ const OfflineAppShell = () => {
 
 if (!rootElement) throw new Error("Root element #root is missing");
 migrateUiLanguage();
-initializeScope().then(initialScope => {
-createRoot(rootElement).render(
+initializeScope(() => !fatal).then(initialScope => {
+if (fatal) return;
+reactRoot = createRoot(rootElement);
+reactRoot.render(
   <StrictMode>
     <OfflineAppShell />
     <RuntimeErrorBoundary>
@@ -124,6 +130,7 @@ createRoot(rootElement).render(
   </StrictMode>,
 );
 }).catch(() => {
+  if (fatal) return;
   // A missing lock or ambiguous storage identity must fail closed, not load
   // a journal under an unverified scope.
   const language = getUiLanguage();

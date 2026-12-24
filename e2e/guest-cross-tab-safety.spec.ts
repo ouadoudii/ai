@@ -328,12 +328,17 @@ test('legacy same-mode account identity change hides cached account and blocks s
 });
 
 test('queued visual check-in cancellation and reopening never apply the cancelled delta', async({context,page})=>{
-  await page.clock.install({time:new Date(2026,0,9,6)});
+  // The runner's timezone differs from the browser's synthetic CI timezone.
+  // Derive the timestamp in the actual context so this always exercises 06:00.
+  const localMorning=await page.evaluate(()=>new Date(2026,0,9,6).getTime());
+  await page.clock.install({time:new Date(localMorning)});
   await startGuest(page);
+  expect(await page.evaluate(()=>[new Date().getDate(),new Date().getHours()])).toEqual([9,6]);
   const other=await context.newPage();await other.goto('/');
   await expect(other.getByTestId('guest-day-hub')).toBeVisible();
   const check=page.getByTestId('visual-check-in-dialog');
   await page.getByTestId('today-visual-check-in').click();
+  await expect(check.getByTestId('visual-sleep-check-in')).toBeVisible();
   await check.getByRole('button',{name:'As usual',exact:true}).click();
   await other.evaluate(()=>new Promise<void>(ready=>{
     void navigator.locks.request('rhythm-device-journal-v1',async()=>{
@@ -346,6 +351,7 @@ test('queued visual check-in cancellation and reopening never apply the cancelle
   await check.getByRole('button',{name:'Close',exact:true}).click();
   await expect(check).toHaveCount(0);
   await page.getByTestId('today-visual-check-in').click();
+  await expect(check.getByTestId('visual-sleep-check-in')).toBeVisible();
   await check.getByRole('button',{name:'Refreshed',exact:true}).click();
   await other.evaluate(()=>(window as typeof window & {releaseJournalTestLock?:()=>void}).releaseJournalTestLock?.());
   await other.evaluate(()=>navigator.locks.request('rhythm-device-journal-v1',()=>undefined));
