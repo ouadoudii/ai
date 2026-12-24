@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-JOURNEY-NINE-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-583-fixed-20261224T184905Z",
+    "unit": 1854,
+    "browser": 132
   }
 }
