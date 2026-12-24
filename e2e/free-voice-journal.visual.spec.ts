@@ -39,7 +39,9 @@ async function record(page:any, language:'ar'|'en') {
   await page.goto('/');
   const desktopCapture = page.getByTestId('desktop-capture-button');
   const mobileCapture = page.getByTestId('primary-capture-button');
-  await (await desktopCapture.isVisible() ? desktopCapture : mobileCapture).click();
+  const target = await page.evaluate(() => matchMedia('(min-width: 768px)').matches) ? desktopCapture : mobileCapture;
+  await expect(target).toBeVisible();
+  await target.click();
   await page.getByRole('dialog').getByRole('button',{name:language==='ar'?/احكِ لي/:/Tell me/}).click();
   await page.getByRole('button',{name:language==='ar'?/ابدأ التسجيل/:'Start recording'}).click();
   await page.getByRole('button',{name:language==='ar'?/إيقاف التسجيل/:'Stop recording'}).click();

@@ -34,8 +34,9 @@ test.describe('meal photo preservation while editing', () => {
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'التنقل الرئيسي' });
     const desktop = nav.getByRole('button', { name: 'لحظات', exact: true });
-    if (await desktop.isVisible()) await desktop.click();
-    else await page.getByTestId('mobile-moments-nav').click();
+    const target = await page.evaluate(() => matchMedia('(min-width: 768px)').matches) ? desktop : page.getByTestId('mobile-moments-nav');
+    await expect(target).toBeVisible();
+    await target.click();
     await page.getByTestId('timeline-moment-photo-edit-meal').click();
     await page.getByRole('button', { name: 'تعديل' }).click();
 
