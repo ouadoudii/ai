@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 583,
-  "head": "3060d16311b9bec5410d02e9f4e4731d5d3bf24c",
-  "base": "8d50298526bf1c103c802afd5a9f47d845cffe6d",
-  "tree": "3b681e91c53587e64ff54d5390e1a06ca83b1971",
-  "branch": "feat/549-guest-journey-nine",
-  "owner": "2bd83f6d-4af5-483c-88ea-69f3db2e1a74",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "d73c59f7cc25bbd0460acb2b002a472cf1f02098",
+  "tree": null,
+  "branch": "fix/549-guest-startup-recovery",
+  "owner": "1b9bc8fe-8dd0-4e52-b770-054d3dd24d3f",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-GUEST-JOURNEY-NINE-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-583-ci-final-20261224T194638Z",
-    "unit": 1855,
-    "browser": 138
-  },
-  "ci": {
-    "run": 51655099550,
-    "conclusion": "success",
-    "jobs": [
-      159670403830,
-      159670403354,
-      159670789179,
-      159683154941
-    ]
-  },
-  "merge": "d73c59f7cc25bbd0460acb2b002a472cf1f02098",
-  "deployment": "dpl_6PCSdYnxGxfWczukYSXaHW3swK2w",
-  "smoke": 51660014086,
-  "mainCi": 51659755158
+    "backlog": "RHY-549-GUEST-STARTUP-RECOVERY-01"
+  }
 }
