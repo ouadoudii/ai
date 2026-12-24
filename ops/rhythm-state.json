@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 581,
+  "head": "0ca84cb4ef6342f933bbc7bb2f43d49f2ab6bd1a",
   "base": "119c2457cb1b3cc8036fa1afba2b7cfa4973ee75",
-  "tree": null,
+  "tree": "1050a5c07b5aae1c0e8f074f4baa0eba3759a08e",
   "branch": "fix/549-guest-cross-tab-safety",
   "owner": "21458c76-c1a2-49f6-8524-24ba7296724c",
   "source": {
