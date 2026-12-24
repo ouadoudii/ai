@@ -7,7 +7,7 @@ import { getGuestSleepEnergy } from '../utils/guestSleepEnergy';
 import { useLocalNow } from '../utils/useLocalNow';
 import { getLocalDateKey } from '../utils/dateKey';
 import { getGuestTodayReview } from '../utils/guestDayReview';
-import { getGuestDayJourney, type JourneyCheckInTarget } from '../utils/guestDayJourney';
+import { getGuestDayJourney, type JourneyCheckInTarget, type JourneyMode } from '../utils/guestDayJourney';
 import { getMomentCategoryLabel } from '../utils/momentCardCopy';
 import type { VisualCheckInSession } from '../utils/visualCheckIn';
 import type { JourneyObservationMoment } from '../utils/journeyObservation';
@@ -24,6 +24,9 @@ type Props = {
   moments: FoodMoment[];
   recordedMoments?: FoodMoment[];
   checkIns: DailyCheckIn[];
+  journeyMode: JourneyMode;
+  isCurrentJourneyMode: (mode: JourneyMode) => boolean;
+  onJourneyMode: (mode: JourneyMode, renderedMode: JourneyMode) => void;
   onRepeatMeal: (moment: FoodMoment) => void;
   onCapture: (category?: MomentCategory) => void;
   onJournal: () => void;
@@ -36,7 +39,7 @@ type Props = {
   onSelectMoment: (moment: FoodMoment) => void;
 };
 
-export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, onRepeatMeal, onCapture, onJournal, onJourneyJournal = onJournal, onReviewToday, onCheckIn, onJourneyCheckIn, onJourneyObservation, onDiscoveries, onSelectMoment }) => {
+export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, journeyMode, isCurrentJourneyMode, onJourneyMode, onRepeatMeal, onCapture, onJournal, onJourneyJournal = onJournal, onReviewToday, onCheckIn, onJourneyCheckIn, onJourneyObservation, onDiscoveries, onSelectMoment }) => {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const copy = text[locale];
@@ -46,7 +49,7 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
   const [, refreshJourney] = React.useReducer((n: number) => n + 1, 0);
   const now = new Date();
   const today = new Intl.DateTimeFormat(copy.dateLocale, { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
-  const journey = getGuestDayJourney(recordedMoments, checkIns, now);
+  const journey = getGuestDayJourney(recordedMoments, checkIns, now, journeyMode);
   const recorded = journey.recordedCategories;
   const todayReview = getGuestTodayReview(recordedMoments, checkIns, now);
   const mealTiles = [
@@ -96,7 +99,7 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
             <CalendarDays aria-hidden="true" size={18} className="shrink-0 text-[#87550F]" /><span className="min-w-0 break-words">{copy.review}</span>
           </button>}
         </section>
-        <GuestDayJourney moments={recordedMoments} checkIns={checkIns} locale={locale} journey={journey} onRefresh={refreshJourney} onCapture={onCapture} onCheckIn={onCheckIn} onJourneyCheckIn={onJourneyCheckIn} onJourneyObservation={onJourneyObservation} onJournal={onJourneyJournal} />
+        <GuestDayJourney moments={recordedMoments} checkIns={checkIns} locale={locale} journey={journey} isCurrentMode={isCurrentJourneyMode} onModeChange={onJourneyMode} onRefresh={refreshJourney} onCapture={onCapture} onCheckIn={onCheckIn} onJourneyCheckIn={onJourneyCheckIn} onJourneyObservation={onJourneyObservation} onJournal={onJourneyJournal} />
         <button type="button" data-testid="today-visual-check-in" onClick={onCheckIn}
           data-energy-state={evidence.energyAction}
           className="flex min-h-16 w-full items-center gap-3 rounded-[24px] border border-[#D9E2D3] bg-[#E9F0E3] p-4 text-start text-[#273C31] hover:bg-[#DFE9D8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#344F40]">

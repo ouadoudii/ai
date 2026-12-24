@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VisualMealToday } from '../../../src/components/VisualMealToday';
+import type { JourneyMode } from '../../../src/utils/guestDayJourney';
 import type { DailyCheckIn, FoodMoment } from '../../../src/types';
 
 vi.mock('../../../src/i18n', () => ({ useLanguage: () => ({ language: 'en' }) }));
@@ -9,8 +10,8 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 10, 20, 1
 afterEach(() => vi.useRealTimers());
 
 const noop = () => {};
-const renderToday = (moments: FoodMoment[] = [], checkIns: DailyCheckIn[] = [], recordedMoments = moments) =>
-  renderToStaticMarkup(<VisualMealToday moments={moments} recordedMoments={recordedMoments} checkIns={checkIns} onCapture={noop}
+const renderToday = (moments: FoodMoment[] = [], checkIns: DailyCheckIn[] = [], recordedMoments = moments, journeyMode: JourneyMode = 'standard') =>
+  renderToStaticMarkup(<VisualMealToday moments={moments} recordedMoments={recordedMoments} checkIns={checkIns} journeyMode={journeyMode} isCurrentJourneyMode={()=>true} onJourneyMode={noop} onCapture={noop}
     onReviewToday={()=>false} onCheckIn={noop} onJourneyCheckIn={noop} onJourneyObservation={noop} onDiscoveries={noop} onJournal={noop} onSelectMoment={noop} onRepeatMeal={noop} />);
 
 const meal = (id: string, date: string) => ({
@@ -74,6 +75,19 @@ describe('picture-first Today', () => {
     expect(page).toContain('Evening energy: Later · 18:00–23:59');
     expect(page).toContain('Lunch: Recorded · Add another');
     expect(page).toContain('Review recorded answers in your journal.');
+  });
+
+  it('renders only the three primary Express moments and retains independently available energy and meals', () => {
+    const page = renderToday([], [], [], 'express');
+    expect(page).toContain('data-journey-mode="express"');
+    expect(page).toContain('data-testid="journey-mode-express" aria-pressed="true"');
+    expect(page).toContain('data-testid="journey-mode-standard" aria-pressed="false"');
+    expect(page.match(/data-testid="journey-select-/g)).toHaveLength(5);
+    for(const id of ['sleep','afternoon','day-end','midday','evening']) expect(page).toContain(`data-testid="journey-select-${id}"`);
+    for(const id of ['breakfast','lunch','dinner','morning-focus','homecoming','evening-routine']) expect(page).not.toContain(`data-testid="journey-select-${id}"`);
+    for(const id of ['breakfast','lunch','dinner']) expect(page).toContain(`data-testid="guest-meal-${id}"`);
+    expect(page).toContain('data-testid="today-visual-check-in"');
+    expect(page).toContain('data-testid="today-visual-journal"');
   });
 
   it('only offers the today review with real raw evidence for this day', () => {

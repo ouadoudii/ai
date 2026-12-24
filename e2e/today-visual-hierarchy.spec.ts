@@ -27,6 +27,57 @@ for (const locale of ['ar', 'en'] as const) {
       await page.keyboard.press('Tab');
       await expect(areas.getByTestId(`guest-meal-${category}`)).toBeFocused();
     }
+    // Both journey mode controls belong in the keyboard sequence. Switch to
+    // Express and back with native keyboard activation before visiting every
+    // original Standard slot; neither presentation change may write answers.
+    const standardMode = areas.getByTestId('journey-mode-standard');
+    const expressMode = areas.getByTestId('journey-mode-express');
+    const journey = areas.getByTestId('guest-day-journey');
+    const journalKeys = ['nimmapp_moments_v2', 'nimmapp_checkins_v2'];
+    const snapshot = () => page.evaluate(keys => keys.map(key => localStorage.getItem(key)), journalKeys);
+    const beforeModes = await snapshot();
+    await page.evaluate(keys => {
+      const writes: string[] = [];
+      Object.defineProperty(window, '__hierarchyJournalWrites', { value: writes });
+      const set = Storage.prototype.setItem, remove = Storage.prototype.removeItem;
+      Storage.prototype.setItem = function(key, value) {
+        if (this === localStorage && keys.includes(key)) writes.push('set:' + key);
+        return set.call(this, key, value);
+      };
+      Storage.prototype.removeItem = function(key) {
+        if (this === localStorage && keys.includes(key)) writes.push('remove:' + key);
+        return remove.call(this, key);
+      };
+    }, journalKeys);
+    await page.keyboard.press('Tab');
+    await expect(standardMode).toBeFocused();
+    await expect(standardMode).toHaveAttribute('aria-pressed', 'true');
+    await expect(journey).toHaveAttribute('data-journey-mode', 'standard');
+    await page.keyboard.press('Tab');
+    await expect(expressMode).toBeFocused();
+    await expect(expressMode).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Enter');
+    await expect(expressMode).toBeFocused();
+    await expect(expressMode).toHaveAttribute('aria-pressed', 'true');
+    await expect(standardMode).toHaveAttribute('aria-pressed', 'false');
+    await expect(journey).toHaveAttribute('data-journey-mode', 'express');
+    const primarySteps = journey.getByTestId('journey-phase-grid').locator('button');
+    await expect(primarySteps).toHaveCount(3);
+    const expressSteps = ['sleep', 'afternoon', 'day-end'];
+    expect(await primarySteps.evaluateAll(buttons => buttons.map(button => button.getAttribute('data-testid'))))
+      .toEqual(expressSteps.map(step => 'journey-select-' + step));
+    await page.keyboard.press('Shift+Tab');
+    await expect(standardMode).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(standardMode).toBeFocused();
+    await expect(standardMode).toHaveAttribute('aria-pressed', 'true');
+    await expect(expressMode).toHaveAttribute('aria-pressed', 'false');
+    await expect(journey).toHaveAttribute('data-journey-mode', 'standard');
+    await expect(primarySteps).toHaveCount(9);
+    expect(await snapshot()).toEqual(beforeModes);
+    expect(await page.evaluate(() => (window as unknown as { __hierarchyJournalWrites: string[] }).__hierarchyJournalWrites)).toEqual([]);
+    await page.keyboard.press('Tab');
+    await expect(expressMode).toBeFocused();
     // The journey is now directly selectable. Preserve the existing
     // capture → journey → check-in → discoveries sequence and assert every
     // added focus stop (including explained, temporarily unavailable slots).

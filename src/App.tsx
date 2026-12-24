@@ -13,7 +13,7 @@ import { eligibleGuestSleepEnergyCheckIns, getGuestSleepEnergy } from "./utils/g
 import { JourneyObservationDialog } from "./components/JourneyObservationDialog";
 import { journeyMomentAvailable, readJourneyObservation, saveJourneyObservation, type JourneyObservationSession } from "./utils/journeyObservation";
 import { VisualCheckInDialog } from "./components/VisualCheckInDialog";
-import { canSelectJourneyStep, type JourneyCheckInTarget } from "./utils/guestDayJourney";
+import { canSelectJourneyStep, type JourneyCheckInTarget, type JourneyMode } from "./utils/guestDayJourney";
 import { equalVisualJournalRaw, getVisualCheckInSession, readVisualJournalRaw, saveVisualCheckIn, type VisualJournalRaw, type VisualCheckInDelta, type VisualCheckInSession } from "./utils/visualCheckIn";
 import { VisualMealToday } from "./components/VisualMealToday";
 import { visualMealImage, visualMealTitle } from "./utils/visualMealCatalog";
@@ -152,6 +152,10 @@ export default function App({
     [moments, language],
   );
 
+  // Presentation only; App is keyed by journal scope generation. Never write
+  // a mode preference to the journal or derive one from recorded answers.
+  const [journeyMode, setJourneyMode] = React.useState<JourneyMode>("standard");
+  const journeyModeRef = React.useRef<JourneyMode>("standard");
   const [activeTab, setActiveTab] = React.useState<ActiveTab>("today");
   const [initialJournalReviewDate, setInitialJournalReviewDate] = React.useState<string | null>(null);
   const [initialGuestReviewDate, setInitialGuestReviewDate] = React.useState<string | null>(null);
@@ -751,7 +755,15 @@ export default function App({
         prefillQuestion={coachDraft}
       />
     ) : mealFirst ? (
-      <VisualMealToday moments={localizedMoments} recordedMoments={moments} checkIns={checkIns} onRepeatMeal={handleRepeatMeal} onCapture={(category) => {
+      <VisualMealToday moments={localizedMoments} recordedMoments={moments} checkIns={checkIns} journeyMode={journeyMode}
+        isCurrentJourneyMode={mode => journeyModeRef.current === mode}
+        onJourneyMode={(mode, renderedMode) => {
+          if (journeyModeRef.current !== renderedMode || scope?.mode !== "guest" || !journalReady ||
+            activeTab !== "today" || visualCheckIn || journeyDraft || isVisualMealOpen) return;
+          journeyModeRef.current = mode;
+          setJourneyMode(mode);
+        }}
+        onRepeatMeal={handleRepeatMeal} onCapture={(category) => {
         if (!category) { openCapture(); return; }
         invalidateVoiceSubmission();
         setEditingMoment(null);

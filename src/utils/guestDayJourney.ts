@@ -4,6 +4,7 @@ import { getCurrentPhase, isPhaseAvailable } from './phaseAvailability';
 import { isJourneyObservationMoment, journeyMomentPhase, type JourneyObservationMoment } from './journeyObservation';
 import { getVisualCheckInSession, type VisualCheckInSession } from './visualCheckIn';
 
+export type JourneyMode = 'standard' | 'express';
 export type JourneyStepId = 'sleep' | 'breakfast' | 'lunch' | 'midday' | 'dinner' | 'evening' | JourneyObservationMoment;
 export type JourneyCheckInTarget = 'sleep' | 'midday' | 'evening';
 export const isJourneyCheckInTarget = (id: JourneyStepId): id is JourneyCheckInTarget =>
@@ -19,7 +20,9 @@ const phases: ReadonlyArray<{ phase: TimeOfDayPhase; ids: readonly JourneyStepId
   { phase: 'evening', ids: ['homecoming', 'dinner', 'evening-routine', 'day-end'] },
 ];
 
-export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: readonly DailyCheckIn[], now: Date) {
+const expressSteps: readonly JourneyStepId[] = ['sleep', 'afternoon', 'day-end'];
+
+export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: readonly DailyCheckIn[], now: Date, mode: JourneyMode = 'standard') {
   const session = getVisualCheckInSession(now);
   const hour = now.getHours();
   const phase = getCurrentPhase(hour);
@@ -46,7 +49,7 @@ export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: rea
   // phase. No future meal or stale energy slot is suggested.
   const groups = phases.map(group => ({
     phase: group.phase,
-    steps: group.ids.map(id => ({
+    steps: group.ids.filter(id => mode === 'standard' || expressSteps.includes(id)).map(id => ({
       id,
       selectable: canSelectJourneyStep(id, session),
       status: !isPhaseAvailable(group.phase, hour) && statuses[id] === 'not-recorded' ? 'later' as const : statuses[id],
@@ -60,6 +63,7 @@ export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: rea
   // A partial sleep answer is valid evidence and never blocks the next meal.
   const next = candidates.find(step => step.status === 'not-recorded')?.id ?? candidates[0]?.id;
   return {
+    mode,
     date: session.date,
     session,
     phase,
@@ -67,18 +71,20 @@ export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: rea
     groups, energySteps,
     recordedCategories: mealCategories,
     next,
-    started: Boolean(meals.length || sleepPartial || review?.midday !== undefined || review?.evening !== undefined || review?.journey?.length),
+    started: mode === 'express'
+      ? expressSteps.some(id => statuses[id] === 'recorded' || statuses[id] === 'partial')
+      : Boolean(meals.length || sleepPartial || review?.midday !== undefined || review?.evening !== undefined || review?.journey?.length),
   };
 }
 
 // Re-evaluate the exact selected moment rather than silently redirecting to
 // a different slot when the rendered date or availability window is stale.
 export function getJourneySelection(
-  id: JourneyStepId, rendered: ReturnType<typeof getGuestDayJourney>, now: Date,
+  id: JourneyStepId, rendered: ReturnType<typeof getGuestDayJourney>, now: Date, mode: JourneyMode = rendered.mode,
 ): 'refresh' | 'unavailable' | 'capture' | 'check-in' | 'observation' {
   const session = getVisualCheckInSession(now);
-  if (session.date !== rendered.session.date || session.sleepAvailable !== rendered.session.sleepAvailable ||
+  if (mode !== rendered.mode || session.date !== rendered.session.date || session.sleepAvailable !== rendered.session.sleepAvailable ||
       session.energyPhase !== rendered.session.energyPhase) return 'refresh';
-  if (!canSelectJourneyStep(id, session)) return 'unavailable';
+  if (![...rendered.groups.flatMap(group => group.steps), ...rendered.energySteps].some(step => step.id === id) || !canSelectJourneyStep(id, session)) return 'unavailable';
   return isJourneyObservationMoment(id) ? 'observation' : isJourneyCheckInTarget(id) ? 'check-in' : 'capture';
 }
