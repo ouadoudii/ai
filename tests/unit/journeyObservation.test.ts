@@ -4,7 +4,10 @@ import { getLocalDateKey } from '../../src/utils/dateKey';
 import { getGuestDayJourney, getJourneySelection } from '../../src/utils/guestDayJourney';
 import { getGuestDayReviews } from '../../src/utils/guestDayReview';
 import { JOURNEY_CHECK_INS_KEY, journeyMomentChoices, journeyObservationId, journeyObservationMoments, readJourneyObservation, saveJourneyObservation, type JourneyObservationSession } from '../../src/utils/journeyObservation';
-import { checkInsForEvidenceProgress } from '../../src/utils/visualObservation';
+import { checkInsForEvidenceProgress, getRecordedCheckInObservation, readVisualObservation, visualCheckInId } from '../../src/utils/visualObservation';
+import { applyVisualCheckIn, saveVisualCheckIn } from '../../src/utils/visualCheckIn';
+import { summarizeShortSleepEnergy } from '../../src/utils/shortSleepEnergy';
+import { getGuestInsightsOverview } from '../../src/utils/guestInsightsOverview';
 import { getGuestSleepEnergy } from '../../src/utils/guestSleepEnergy';
 const now = new Date(2026,0,9,20,30), date = getLocalDateKey(now);
 const scope = () => {};
@@ -64,5 +67,55 @@ describe('nine genuine journey moments',()=>{
       expect(getGuestDayReviews([],rows,now)).toEqual([]);
       const st=makeStore(rows);expect(saveJourneyObservation(st,rows,session('afternoon'),'pause',now,scope)).toEqual({ok:false,reason:'conflict'});expect(st.writes()).toBe(0);
     }
+  });
+});
+
+describe('journey namespace and visual evidence isolation',()=>{
+  const midday = new Date(2026,0,9,14), morning = new Date(2026,0,9,8);
+  const energy:DailyCheckIn = {id:'legacy-energy',date,time:'14:00',timeOfDay:'midday',createdAt:+midday,wellbeing:{energyLevel:5}};
+  const sleep:DailyCheckIn = {id:'legacy-sleep',date,time:'08:00',timeOfDay:'morning',createdAt:+morning,wellbeing:{},sleep:{durationHours:6,wakeFeeling:'tired'}};
+  const marker = {moment:'afternoon',answer:'pause',recordedAt:+midday};
+  it('excludes namespace and any marker including null, malformed and visual/legacy aliases from every shared evidence reader',()=>{
+    const polluted = [
+      {...energy,id:journeyObservationId(date,'afternoon'),journeyObservation:marker},
+      {...energy,id:'guest-journey:broken'},
+      {...energy,journeyObservation:null},
+      {...energy,journeyObservation:undefined},
+      {...energy,journeyObservation:'broken'},
+      {...energy,id:visualCheckInId(date,'midday'),visualObservedAt:{'wellbeing.energyLevel':+midday},journeyObservation:marker},
+      {...sleep,id:'guest-journey:broken-sleep'},
+      {...sleep,journeyObservation:null},
+      {...sleep,id:visualCheckInId(date,'morning'),visualObservedAt:{'sleep.durationHours':+morning,'sleep.wakeFeeling':+morning},journeyObservation:'broken'},
+    ] as DailyCheckIn[];
+    for(const row of polluted){
+      for(const field of ['sleep.durationHours','sleep.wakeFeeling','wellbeing.energyLevel'] as const) expect(getRecordedCheckInObservation(row,field)).toBeUndefined();
+      expect(checkInsForEvidenceProgress([row])).toEqual([]);
+    }
+    expect(readVisualObservation(polluted,date,'midday','wellbeing.energyLevel')).toBeUndefined();
+    expect(readVisualObservation(polluted,date,'morning','sleep.durationHours')).toBeUndefined();
+    expect(getGuestSleepEnergy(polluted,midday)).toEqual({pairedDays:0,lowEnergyDays:0,energyAction:'available'});
+    expect(summarizeShortSleepEnergy(polluted)).toEqual({pairedDays:0,lowEnergyDays:0});
+    expect(getGuestDayReviews([],polluted,now)).toEqual([]);
+    expect(getGuestInsightsOverview([],polluted,now).total).toBe(0);
+    const genuine = [...polluted,energy,sleep];
+    expect(getGuestSleepEnergy(genuine,midday)).toEqual({pairedDays:1,lowEnergyDays:0,energyAction:'recorded'});
+    expect(readVisualObservation(genuine,date,'morning','sleep.wakeFeeling')).toEqual({value:'tired',isQuick:false});
+    expect(checkInsForEvidenceProgress(genuine)).toEqual([energy,sleep]);
+  });
+  it('rejects touched visual alias before any combined write; preserves unrelated raw rows and legitimate writes',()=>{
+    const alias={...energy,id:visualCheckInId(date,'midday'),journeyObservation:null} as DailyCheckIn;
+    const source={checkIns:[alias,sleep],moments:[]};
+    const values=new Map<string,string>([[JOURNEY_CHECK_INS_KEY,JSON.stringify(source.checkIns)],['nimmapp_moments_v2','[]']]);
+    let writes=0;
+    const store={getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>{writes++;values.set(key,value);},removeItem:(key:string)=>{writes++;values.delete(key);}};
+    const before=[...values];
+    const delta={date,energyPhase:'midday' as const,energy:3,sleepDuration:8};
+    expect(applyVisualCheckIn(source,delta,midday)).toEqual({ok:false,reason:'changed'});
+    expect(saveVisualCheckIn(store,source,delta,midday)).toEqual({ok:false,reason:'changed'});
+    expect(saveVisualCheckIn(store,source,{date,energyPhase:'midday',energy:null},midday)).toEqual({ok:false,reason:'changed'});
+    expect(writes).toBe(0);expect([...values]).toEqual(before);
+    const unrelated=saveVisualCheckIn(store,source,{date,energyPhase:'midday',wakeFeeling:'normal'},midday);
+    expect(unrelated.ok).toBe(true);
+    expect(JSON.parse(values.get(JOURNEY_CHECK_INS_KEY)!)).toContainEqual(alias);
   });
 });

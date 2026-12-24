@@ -3,7 +3,7 @@ import { validCheckIn, validMoment } from '../storageMigration';
 import { getLocalDateKey } from './dateKey';
 import { getCurrentPhase, isPhaseAvailable } from './phaseAvailability';
 import { getCatalogDish, mealFullnessLabels } from './visualMealCatalog';
-import { isLevelChoice, isSleepDuration, isWakeFeeling, visualCheckInId, type WakeFeeling } from './visualObservation';
+import { isJourneyObservationRow, isLevelChoice, isSleepDuration, isWakeFeeling, visualCheckInId, type WakeFeeling } from './visualObservation';
 
 export const VISUAL_CHECK_INS_STORAGE_KEY = 'nimmapp_checkins_v2';
 export const VISUAL_MEALS_STORAGE_KEY = 'nimmapp_moments_v2';
@@ -50,6 +50,14 @@ export function applyVisualCheckIn(
       (delta.energy !== undefined && (!session.energyPhase || (delta.energy !== null && !isLevelChoice(delta.energy)))) ||
       (delta.meal?.hunger != null && !isLevelChoice(delta.meal.hunger)) ||
       (delta.meal?.fullness != null && !isMealFullness(delta.meal.fullness))) return { ok: false, reason: 'changed' };
+
+  // A malformed journey row may alias a visual slot. Do not repair, overwrite
+  // or remove it as part of a combined check-in; no other field may be saved
+  // from that transaction either.
+  const touched = new Set<string>();
+  if (delta.sleepDuration !== undefined || delta.wakeFeeling !== undefined) touched.add(visualCheckInId(delta.date, 'morning'));
+  if (delta.energy !== undefined && session.energyPhase) touched.add(visualCheckInId(delta.date, session.energyPhase));
+  if (source.checkIns.some(row => touched.has(row.id) && isJourneyObservationRow(row))) return { ok: false, reason: 'changed' };
 
   let { checkIns, moments } = source;
   const nowMs = now.getTime();

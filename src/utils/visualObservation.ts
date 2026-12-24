@@ -7,6 +7,9 @@ const observationFields = ['sleep.durationHours', 'sleep.wakeFeeling', 'wellbein
 export const visualCheckInId = (date: string, phase: TimeOfDayPhase) => `visual-checkin:${date}:${phase}`;
 const isVisualCheckIn = (row: DailyCheckIn) => typeof row.id === 'string' && row.id.startsWith('visual-checkin:');
 const isDemoCheckInId = (id: string) => /^checkin-\d{1,2}$/.test(id);
+/** A reserved identity or marker (even malformed) cannot be interpreted as legacy evidence. */
+export const isJourneyObservationRow = (row: DailyCheckIn) =>
+  (typeof row.id === 'string' && row.id.startsWith('guest-journey:')) || 'journeyObservation' in row;
 export const isObservationDateKey = (date: string) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const parsed = new Date(`${date}T00:00:00Z`);
@@ -27,7 +30,7 @@ type ObservationFields = {
 };
 
 export function getRecordedCheckInObservation<K extends VisualObservationField>(checkIn: DailyCheckIn, field: K) {
-  if (typeof checkIn.id !== 'string' || isDemoCheckInId(checkIn.id)) return;
+  if (typeof checkIn.id !== 'string' || isDemoCheckInId(checkIn.id) || isJourneyObservationRow(checkIn)) return;
   const phase = checkIn.timeOfDay;
   if (field.startsWith('sleep.') ? phase !== 'morning' : phase !== 'midday' && phase !== 'evening') return;
   if (checkIn.id.startsWith('voice-checkin-') && !(Array.isArray(checkIn.voiceExplicitFields) && checkIn.voiceExplicitFields.includes(field))) return;
@@ -75,7 +78,7 @@ export function readVisualObservation<K extends VisualObservationField>(
  * times in the same phase, and leave the source arrays untouched. */
 export function checkInsForEvidenceProgress(checkIns: DailyCheckIn[]): DailyCheckIn[] {
   // Journey answers are categorical facts, not sleep/energy or nutrition evidence.
-  checkIns = checkIns.filter(row => !row.id.startsWith('guest-journey:') && row.journeyObservation === undefined);
+  checkIns = checkIns.filter(row => !isJourneyObservationRow(row));
   if (!checkIns.some(isVisualCheckIn)) return checkIns;
   const slot = (row: DailyCheckIn) => `${row.date}:${row.timeOfDay}`;
   const legacy = checkIns.filter(row => !isVisualCheckIn(row));

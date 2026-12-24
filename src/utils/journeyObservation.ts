@@ -18,7 +18,7 @@ export const journeyMomentPhase: Readonly<Record<JourneyObservationMoment, TimeO
   'morning-focus': 'morning', afternoon: 'midday', homecoming: 'evening', 'evening-routine': 'evening', 'day-end': 'evening',
 };
 export const journeyObservationId = (date: string, moment: JourneyObservationMoment) => `guest-journey:${date}:${moment}`;
-export const isJourneyObservationRow = (row: DailyCheckIn) => row.id?.startsWith('guest-journey:') || row.journeyObservation !== undefined;
+export { isJourneyObservationRow } from './visualObservation';
 export const isJourneyAnswer = (moment: JourneyObservationMoment, answer: unknown): answer is JourneyObservationAnswer => journeyMomentChoices[moment].some(value => value === answer);
 export const journeyMomentAvailable = (moment: JourneyObservationMoment, now: Date) => isPhaseAvailable(journeyMomentPhase[moment], now.getHours());
 const clock = (now: Date) => `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;

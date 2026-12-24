@@ -91,3 +91,64 @@ test('guest observation and pending draft never enter a newly authenticated acco
   await expect.poll(()=>uploads.length).toBeGreaterThan(0);
   await save(page);await expect(dialog(page).getByRole('alert')).toBeVisible();expect(await rows(other)).toEqual([]);expect(uploads.flat()).toEqual([]);
 });
+
+for(const locale of ['ar','en'] as const){
+  const words=locale==='ar'?{high:'5 · مرتفعة جداً',medium:'3 · متوسطة',wake:'منتعش',save:'احفظ الإجابات',previous:'طاقتك المسجّلة في منتصف اليوم:',error:'تعذّر العثور على الوجبة أو حفظ هذه الإجابة'}:{high:'5 · Very high',medium:'3 · Medium',wake:'Refreshed',save:'Save answers',previous:'Your recorded afternoon energy:',error:'This answer or meal is no longer available'};
+  test(`malformed journey rows cannot masquerade as sleep or energy ${locale}`,async({page})=>{
+    await start(page,locale,14);
+    const energy={date,time:'13:00',timeOfDay:'midday',createdAt:+now(13),wellbeing:{energyLevel:5}};
+    const malformed=[
+      {id:`guest-journey:${date}:afternoon`,...energy,journeyObservation:{moment:'afternoon',answer:'pause',recordedAt:+now(13)}},
+      {id:'guest-journey:invalid',...energy},
+      {id:'legacy-energy-alias',...energy,journeyObservation:null},
+      {id:'legacy-sleep-alias',date,time:'08:00',timeOfDay:'morning',createdAt:+now(8),wellbeing:{},sleep:{durationHours:6,wakeFeeling:'refreshed'},journeyObservation:'broken'},
+    ];
+    await page.evaluate(({key,value})=>localStorage.setItem(key,JSON.stringify(value)),{key:checkKey,value:malformed});
+    await page.reload();
+    await expect(page.getByTestId('journey-step-afternoon')).toHaveAttribute('data-state','not-recorded');
+    await expect(page.getByTestId('journey-step-midday')).toHaveAttribute('data-state','not-recorded');
+    await expect(page.getByTestId('journey-step-sleep')).toHaveAttribute('data-state','not-recorded');
+    await expect(page.getByTestId('today-visual-check-in')).toHaveAttribute('data-energy-state','available');
+    await page.getByTestId('today-visual-discoveries').click();
+    await expect(page.getByTestId('guest-insights-overview')).toHaveAttribute('data-observed-days','0');
+    await expect(page.getByTestId('discoveries-energy-check-in')).toBeVisible();
+    await page.getByTestId('discoveries-energy-check-in').click();
+    let quick=page.getByTestId('visual-check-in-dialog');
+    await expect(quick.getByRole('button',{name:words.high,exact:true})).toHaveAttribute('aria-pressed','false');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button',{name:locale==='ar'?'العودة إلى اليوم':'Back to Today'}).click();
+    await page.getByTestId('today-visual-check-in').click();
+    quick=page.getByTestId('visual-check-in-dialog');
+    await expect(quick.getByRole('button',{name:words.wake,exact:true})).toHaveAttribute('aria-pressed','false');
+    await expect(quick.getByTestId('visual-sleep-check-in').locator('select')).toHaveValue('');
+    await quick.getByRole('button',{name:words.medium,exact:true}).click();
+    await quick.getByRole('button',{name:words.save,exact:true}).click();
+    await expect(quick).toHaveCount(0);
+    const saved=await rows(page);expect(saved).toEqual(expect.arrayContaining(malformed));expect(saved).toHaveLength(5);
+    expect(saved.find(row=>row.id===`visual-checkin:${date}:midday`)?.wellbeing.energyLevel).toBe(3);
+    await expect(page.getByTestId('today-visual-check-in')).toHaveAttribute('data-energy-state','recorded');
+    await page.clock.setSystemTime(now(20));await page.reload();await page.getByTestId('today-visual-check-in').click();
+    await expect(page.getByTestId('visual-energy-check-in').getByText(`${words.previous} ${words.medium}`,{exact:true})).toBeVisible();
+  });
+  test(`visual slot alias rejects entire combined check-in without changing raw data ${locale}`,async({page})=>{
+    await start(page,locale,14);
+    const alias={id:`visual-checkin:${date}:midday`,date,time:'13:00',timeOfDay:'midday',createdAt:+now(13),wellbeing:{energyLevel:5},visualObservedAt:{'wellbeing.energyLevel':+now(13)},journeyObservation:{moment:'afternoon',answer:'pause',recordedAt:+now(13)}};
+    const raw=JSON.stringify([alias]);
+    await page.evaluate(({key,raw})=>localStorage.setItem(key,raw),{key:checkKey,raw});await page.reload();
+    await expect(page.getByTestId('today-visual-check-in')).toHaveAttribute('data-energy-state','available');
+    await expect(page.getByTestId('guest-today-review')).toHaveCount(0);
+    await page.getByTestId('today-visual-check-in').click();
+    const quick=page.getByTestId('visual-check-in-dialog');
+    await expect(quick.getByRole('button',{name:words.high,exact:true})).toHaveAttribute('aria-pressed','false');
+    await quick.getByRole('button',{name:words.medium,exact:true}).click();
+    await quick.getByRole('button',{name:words.wake,exact:true}).click();
+    await quick.getByRole('button',{name:words.save,exact:true}).click();
+    await expect(quick.getByRole('alert')).toContainText(words.error);
+    expect(await page.evaluate(key=>localStorage.getItem(key),checkKey)).toBe(raw);
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('nimmapp_moments_v2')??'[]'))).toEqual([]);
+    await page.keyboard.press('Escape');await page.reload();
+    await expect(page.getByTestId('journey-step-midday')).toHaveAttribute('data-state','not-recorded');
+    await expect(page.getByTestId('journey-step-sleep')).toHaveAttribute('data-state','not-recorded');
+    expect(await page.evaluate(key=>localStorage.getItem(key),checkKey)).toBe(raw);
+  });
+}
