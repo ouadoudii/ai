@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-JOURNEY-EXPRESS-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-585-hierarchy-independent-20261224T232342Z",
+    "unit": 1877,
+    "browser": 82
   }
 }
