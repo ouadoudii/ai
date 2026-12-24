@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 581,
-  "head": "0ca84cb4ef6342f933bbc7bb2f43d49f2ab6bd1a",
-  "base": "119c2457cb1b3cc8036fa1afba2b7cfa4973ee75",
-  "tree": "1050a5c07b5aae1c0e8f074f4baa0eba3759a08e",
-  "branch": "fix/549-guest-cross-tab-safety",
-  "owner": "ebfa3255-dbf7-4f29-ba6d-aaae063f959e",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "08bc36e1232ce83b26bd9f4c7901e6ca9cc96e45",
+  "tree": null,
+  "branch": "fix/549-guest-checkin-partial",
+  "owner": "90661e86-eb29-4410-8d03-7311b8100323",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-GUEST-CROSS-TAB-SAFETY-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-581-20261224T0642Z",
-    "unit": 1831,
-    "browser": 260
-  },
-  "ci": {
-    "run": 51527307209,
-    "conclusion": "success",
-    "jobs": [
-      159245024191,
-      159245024446,
-      159245517024,
-      159256949241
-    ]
-  },
-  "merge": "08bc36e1232ce83b26bd9f4c7901e6ca9cc96e45",
-  "deployment": "dpl_CtYxPLaLw8yjSoPmS1SDX8dZfRAv",
-  "smoke": 51534370915,
-  "mainCi": 51534074546
+    "backlog": "RHY-549-GUEST-CHECKIN-PARTIAL-01"
+  }
 }
