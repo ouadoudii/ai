@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 584,
   "head": "b6ab5786aadf4fc8f18ee406ad5d7c6656a733ae",
   "base": "d73c59f7cc25bbd0460acb2b002a472cf1f02098",
   "tree": "cd84f3327da8414c8481abb40556a6e706864599",
   "branch": "fix/549-guest-startup-recovery",
-  "owner": "1b9bc8fe-8dd0-4e52-b770-054d3dd24d3f",
+  "owner": "e7c3d09a-3f08-4737-9be3-6a0c8bedea01",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-STARTUP-RECOVERY-01"
@@ -17,5 +17,15 @@
     "run": "qa-584-startup-independent-20261224T211530Z",
     "unit": 1867,
     "browser": 210
+  },
+  "ci": {
+    "run": 51667486289,
+    "conclusion": "success",
+    "jobs": [
+      159711410086,
+      159711409704,
+      159711719158,
+      159722069803
+    ]
   }
 }
