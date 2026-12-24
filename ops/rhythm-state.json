@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-CROSS-TAB-SAFETY-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-581-20261224T0642Z",
+    "unit": 1831,
+    "browser": 260
   }
 }
