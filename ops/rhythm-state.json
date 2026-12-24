@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "release",
-  "status": "MERGE_ATTEMPTED",
+  "status": "MERGED_AWAITING_PRODUCTION",
   "pr": 581,
   "head": "0ca84cb4ef6342f933bbc7bb2f43d49f2ab6bd1a",
   "base": "119c2457cb1b3cc8036fa1afba2b7cfa4973ee75",
@@ -27,5 +27,6 @@
       159245517024,
       159256949241
     ]
-  }
+  },
+  "merge": "08bc36e1232ce83b26bd9f4c7901e6ca9cc96e45"
 }
