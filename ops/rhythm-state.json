@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 582,
+  "head": "6e7eda9ce85d81e46c39e755422a0d7dcdd62b97",
   "base": "08bc36e1232ce83b26bd9f4c7901e6ca9cc96e45",
-  "tree": null,
+  "tree": "4b5b9c073df5d007256ad308c18de23881555bcf",
   "branch": "fix/549-guest-checkin-partial",
   "owner": "90661e86-eb29-4410-8d03-7311b8100323",
   "source": {
