@@ -1,8 +1,9 @@
+import type { JourneyNamespace } from './journeyNamespace';
 import type { DailyCheckIn } from '../types';
 import { isPhaseAvailable } from './phaseAvailability';
 import { summarizeShortSleepEnergy } from './shortSleepEnergy';
 import { getVisualCheckInSession } from './visualCheckIn';
-import { getRecordedCheckInObservation, readVisualObservation } from './visualObservation';
+import { getRecordedCheckInObservation, readVisualObservation, visualSlot } from './visualObservation';
 
 export const SLEEP_ENERGY_SUGGESTION_KEY = 'rhythm_guest_sleep_energy_suggestion_v1';
 
@@ -36,23 +37,23 @@ export function guestCheckInClockEligibility(now: Date): (row: DailyCheckIn) => 
   };
 }
 
-export function eligibleGuestSleepEnergyCheckIns(checkIns: DailyCheckIn[], now: Date): DailyCheckIn[] {
+export function eligibleGuestSleepEnergyCheckIns(checkIns: DailyCheckIn[], now: Date, namespace: JourneyNamespace = 'guest'): DailyCheckIn[] {
   const hasEligibleClock = guestCheckInClockEligibility(now);
   return checkIns.filter(row => {
-    if (!hasEligibleClock(row)) return false;
-    const reading = getRecordedCheckInObservation(row, row.timeOfDay === 'morning' ? 'sleep.durationHours' : 'wellbeing.energyLevel');
+    if (!hasEligibleClock(row) || (namespace==='account' && visualSlot(checkIns,row.date,row.timeOfDay,namespace,now).ambiguous)) return false;
+    const reading = getRecordedCheckInObservation(row, row.timeOfDay === 'morning' ? 'sleep.durationHours' : 'wellbeing.energyLevel', namespace);
     if (!reading || reading.stamp > now.getTime()) return false;
     if (!reading.isQuick && row.createdAt != null && (!Number.isFinite(row.createdAt) || row.createdAt < 0)) return false;
     return true;
   });
 }
 
-export function getGuestSleepEnergy(checkIns: DailyCheckIn[], now: Date) {
+export function getGuestSleepEnergy(checkIns: DailyCheckIn[], now: Date, namespace: JourneyNamespace = 'guest') {
   const session = getVisualCheckInSession(now);
-  const eligible = eligibleGuestSleepEnergyCheckIns(checkIns, now);
-  const stats = summarizeShortSleepEnergy(eligible);
+  const eligible = eligibleGuestSleepEnergyCheckIns(checkIns, now, namespace);
+  const stats = summarizeShortSleepEnergy(eligible, namespace);
   const knownInCurrentPhase = session.energyPhase &&
-    readVisualObservation(eligible, session.date, session.energyPhase, 'wellbeing.energyLevel');
+    readVisualObservation(eligible, session.date, session.energyPhase, 'wellbeing.energyLevel', namespace);
   const energyAction = !session.energyPhase ? 'too-early' : knownInCurrentPhase ? 'recorded' : 'available';
   return { ...stats, energyAction } as const;
 }

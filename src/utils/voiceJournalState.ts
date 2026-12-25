@@ -1,4 +1,5 @@
 import { DailyCheckIn, FoodMoment } from '../types';
+import { isJourneyObservationRow, isVisualCheckIn } from './visualObservation';
 import { normalizeVoiceExplicitFields } from './voiceFieldProvenance';
 
 const normalize = (value?: string) => (value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
@@ -96,7 +97,7 @@ export function mergeVoiceMoments(existing: FoodMoment[], incoming: FoodMoment[]
 export function mergeVoiceCheckIns(existing: DailyCheckIn[], incoming: DailyCheckIn[], seededIds: ReadonlySet<string> = new Set()): DailyCheckIn[] {
   let next = [...existing];
   for (const item of incoming) {
-    const index = next.findIndex(current => current.date === item.date && current.timeOfDay === item.timeOfDay && !seededIds.has(current.id));
+    const index = next.findIndex(current => current.date === item.date && current.timeOfDay === item.timeOfDay && !seededIds.has(current.id) && !isJourneyObservationRow(current) && !isVisualCheckIn(current));
     if (index < 0) { next = [item, ...next]; continue; }
     const current = next[index];
     const currentFood = current.food;

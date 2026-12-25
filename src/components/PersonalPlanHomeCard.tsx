@@ -1,4 +1,5 @@
 import React from 'react';
+import type { JourneyNamespace } from '../utils/journeyNamespace';
 import { ArrowRight, CheckCircle2, Compass, Sparkles, Activity, Clock3 } from 'lucide-react';
 import { useLanguage } from '../i18n';
 import { dailyCheckInCopy } from '../dailyCheckInCopy';
@@ -11,6 +12,7 @@ import { DailyCheckIn, FoodMoment } from '../types';
 
 interface Props{
   profile?:IntroProfile|null;
+  namespace?:JourneyNamespace;
   scope?:Scope;
   onStart:(phase:PlanPhase)=>void;
   moments:FoodMoment[];
@@ -19,13 +21,13 @@ interface Props{
   hour:number;
 }
 
-export const PersonalPlanHomeCard:React.FC<Props>=({profile,scope,onStart,moments,checkIns,completedPhases,hour})=>{
+export const PersonalPlanHomeCard:React.FC<Props>=({profile,scope,onStart,moments,checkIns,completedPhases,hour,namespace='guest'}:Props)=>{
   const {language}=useLanguage();
   const statusId=React.useId();
   if(!profile||!personalScopeCurrent(scope))return null;
 
   const lang=(['de','en','fr','ar'].includes(language)?language:'en') as TodayPriorityLanguage;
-  const priorities=buildTodayPriorities(moments,checkIns,lang);
+  const priorities=buildTodayPriorities(moments,checkIns,lang,namespace);
 
   const copy=language==='de'
     ?{eyebrow:'Heute wichtig',why:'Aus deinen Angaben beim Einstieg',next:'Eine kleine Sache für heute',later:(time:string)=>`Ab ${time} verfügbar`,phase:{morning:'Morgen-Check-in starten',midday:'Mittag-Check-in starten',evening:'Abend-Check-in starten'}}

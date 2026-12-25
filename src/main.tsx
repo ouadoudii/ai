@@ -95,7 +95,7 @@ const AccountButton: React.FC<{
 };
 
 const ReactiveApp: React.FC<React.ComponentProps<typeof App>> = (props) => {
-  useLocalNow();
+  useLocalNow(props.scope?.mode !== "account");
   return <App {...props} />;
 };
 

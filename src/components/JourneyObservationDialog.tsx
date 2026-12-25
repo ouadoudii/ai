@@ -12,7 +12,7 @@ export const JourneyObservationDialog: React.FC<{ session:JourneyObservationSess
   const c = copy[locale];
   const baseline = session.baseline?.journeyObservation?.answer ?? null;
   const [answer,setAnswer] = React.useState<JourneyObservationAnswer|null>(baseline);
-  const [error,setError] = React.useState<JourneyObservationError>();
+  const [error,setError] = React.useState<JourneyObservationError|undefined>(session.ambiguous?'conflict':undefined);
   const [saving,setSaving] = React.useState(false);
   const alive = React.useRef(true);
   const dialog = React.useRef<HTMLDialogElement>(null), cancel = React.useRef<HTMLButtonElement>(null);

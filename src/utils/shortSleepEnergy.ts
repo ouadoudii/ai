@@ -1,5 +1,6 @@
+import type { JourneyNamespace } from './journeyNamespace';
 import type { DailyCheckIn } from '../types';
-import { getRecordedCheckInObservation, isObservationDateKey } from './visualObservation';
+import { getRecordedCheckInObservation, isObservationDateKey, visualSlot } from './visualObservation';
 
 type Reading = { value: number; recordedAt: number; ambiguous: boolean };
 type DayReadings = Partial<Record<'morning' | 'midday' | 'evening', Reading>>;
@@ -9,14 +10,14 @@ type DayReadings = Partial<Record<'morning' | 'midday' | 'evening', Reading>>;
  * If equally recent records conflict, omit the affected day rather than guessing.
  * Prefer the evening value when both later phases are explicitly recorded.
  */
-export function summarizeShortSleepEnergy(checkIns: DailyCheckIn[]) {
+export function summarizeShortSleepEnergy(checkIns: DailyCheckIn[], namespace: JourneyNamespace = 'guest') {
   const days = new Map<string, DayReadings>();
   for (const checkIn of checkIns) {
-    if (!isObservationDateKey(checkIn.date)) continue;
+    if (!isObservationDateKey(checkIn.date) || (namespace==='account' && visualSlot(checkIns,checkIn.date,checkIn.timeOfDay,namespace).ambiguous)) continue;
     const phase = checkIn.timeOfDay;
     if (phase !== 'morning' && phase !== 'midday' && phase !== 'evening') continue;
     const field = phase === 'morning' ? 'sleep.durationHours' : 'wellbeing.energyLevel';
-    const reading = getRecordedCheckInObservation(checkIn, field);
+    const reading = getRecordedCheckInObservation(checkIn, field, namespace);
     if (!reading) continue;
     const { value, stamp: recordedAt } = reading;
     const day = days.get(checkIn.date) ?? {};
