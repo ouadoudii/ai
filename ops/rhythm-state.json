@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 592,
+  "head": "5d2c24109b482436c60062e0c12428a74c1f04b0",
   "base": "d03129e7a8277c827e8ab0d0f5471df17cf1c7e7",
-  "tree": null,
+  "tree": "679bb2159be9c46a2611ed80fc9967be92acb44d",
   "branch": "feat/549-account-history-nav",
   "owner": "01d64985-78a4-4d8e-a13c-0608d7b7dace",
   "source": {
