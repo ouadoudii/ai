@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 586,
   "head": "d099b4eba44f0558639b521b8e56e74e379e17ff",
   "base": "2e93a84f0b85ecdb7c2bf00a9598bd5e54dd75bf",
   "tree": "ffee446a1cb334739ef9ba20379a54ab2ea8e9ec",
   "branch": "fix/445-ci-node24-actions",
-  "owner": "9b7def52-dfe4-4ec9-b5fc-ec9f18a7d38e",
+  "owner": "25661d9e-b092-48d4-a142-ce47d0514c8c",
   "source": {
     "issue": 445,
     "backlog": "RHY-445-CI-NODE24-ACTIONS-01"
@@ -17,5 +17,15 @@
     "run": "qa-586-node24-independent-20261225T003700Z",
     "unit": 19,
     "browser": 0
+  },
+  "ci": {
+    "run": 51694773427,
+    "conclusion": "success",
+    "jobs": [
+      159801643052,
+      159801643493,
+      159802073327,
+      159810840158
+    ]
   }
 }
