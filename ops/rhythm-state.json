@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 588,
+  "head": "8389e305342daefb94c02f4dc88f32a6c22883df",
   "base": "1b56edb3ea875de2933d28d476e099eb324b02e5",
-  "tree": null,
+  "tree": "5a4f3f8b60c0068b4cdfe62cd49a15386bc78dda",
   "branch": "fix/549-personal-context-scope",
   "owner": "0faaae2d-8fdc-43ae-aec3-5c4ef150cb28",
   "source": {
