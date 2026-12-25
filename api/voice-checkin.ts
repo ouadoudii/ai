@@ -3,7 +3,10 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { extractMealItemsDeterministic, hasExcludedMealWithoutAffirmation, withoutPlannedMeals } from './meal-extractor.js';
 import { extractMealWithGroq } from './groq-meal-extractor.js';
 import { getSingleRegionalMeal, materialPortionQuestion, supportsSingleRegionalReview } from '../src/domain/regional-meal-knowledge.js';
-import { assistantTextForLocale, resolveAssistantLocale } from '../src/utils/assistantLocale.js';
+import { ARAB_FOOD_ALIASES } from '../src/utils/arabicFoodIntelligence.js';
+import { FOOD_VISUALS } from '../src/utils/foodVisuals.js';
+import { REGIONAL_DISHES } from '../src/domain/regional-meal-atlas.js';
+import { resolveAssistantLocale } from '../src/utils/assistantLocale.js';
 import { isUiLanguage, type UiLanguage } from '../src/utils/uiLanguage.js';
 import { LIMITS, applyApiSecurityHeaders, cleanText, publicError, rateLimit, requestAssistantLocale } from './security.js';
 
@@ -90,6 +93,130 @@ function localizeDeterministicMeal(extraction: ReturnType<typeof extractMealItem
   return { ...extraction, mealItems, mealTitle: mealItems.join(' · ') };
 }
 
+// Optional provider decoration must be demonstrably in the requested UI
+// language. Prove each clause separately; a greeting cannot authorize a
+// foreign sentence. This is a conservative journal-copy grammar, not a
+// universal language classifier. Uncertain copy uses the localized fallback;
+// source transcripts and structured journal facts are never filtered here.
+const englishVoiceWords = new Set((
+  'a an the this that these those it its i me my we us our you your yours he she they them their there here ' +
+  'am is are was were be been being have has had do does did can could would should will may might must ' +
+  'and or but so because if as then than when where why what which who how much many more less some any all each every both ' +
+  'in on at by to of for from with without about into over under after before during throughout around between until through ' +
+  'not no yes too very just only also really still already again rather together re ve ll don t doesn didn isn aren hasn haven wouldn couldn shouldn s m ' +
+  'great good nice excellent wonderful lovely well done thanks thank welcome awesome amazing proud happy glad positive ' +
+  'work progress step habit habits small simple balanced steady mindful gentle healthy delicious nourishing nutritious ' +
+  'record recorded recording log logged logging capture captured saved save noted note noticed notice observe observed understand understood ' +
+  'journal check checkin voice entry entries details information meals meal breakfast lunch dinner snack snacks food foods ' +
+  'water hydration hydrated drink drinks drinking ate eat eaten eating enjoy enjoyed enjoying hunger hungry fullness full ' +
+  'satisfied satisfying energy mood rest rested sleep slept sleeping calm stress stressed feeling feel felt feelings wellbeing ' +
+  'today tomorrow yesterday daily day days morning mornings afternoon evening night nights time times ' +
+  'stay keep continue try take make choose remember focus aim start begin finish move walk listen pay attention ' +
+  'slow slowly mindfully regularly enough maintain support supports help helps improve reflect reflection track tracking ' +
+  'portion portions serving servings amount amounts size sizes quantity quantities gram grams g ml cup cups glass glasses ' +
+  'piece pieces slice slices bowl bowls plate plates spoon spoons tablespoon tablespoons teaspoon teaspoons ' +
+  'half whole one two three four five several large larger small smaller medium big little bit approximately roughly ' +
+  'bread rice chicken vegetables fruit milk tea coffee sugar salt oil cheese eggs egg fish meat protein fiber fibre carbs fat ' +
+  'fresh cooked grilled fried boiled roasted mixed plain sweet savory savoury sauce filling toppings ingredients ' +
+  'normally usual often always sometimes prefer add added include included contain contained ' +
+  'couldn wasn weren won cannot let please tell share describe clarify specify approximate exactly ' +
+  'made thoughtful encouraging useful helpful nourishing noticing listening enjoying celebrate celebrating appreciate appreciated ' +
+  'seven six eight nine ten hour hours minutes minute consistent consistency bedtime routine routines count build right change ' +
+  'need needs break breaks light heavy hearty kind yourself yourselves myself ourselves afterward afterwards earlier later ' +
+  'delicious tasty enjoyable nourishing restful refreshed tired awake waking asleep relaxation relax relaxed evening bedtime ' +
+  'additionally enough better best easier easy difficult challenge challenges support effort efforts success celebrate celebration ' +
+  'wholegrain grains toast oatmeal vegetables nuts seeds legumes beans lentils protein proteins fats carbohydrates ' +
+  'hydration fluids fluid thirst thirsty nourishment nutrients nutrient nutritional mindful mindfulness attention ' +
+  'taste texture flavor flavour balance balanced strength stronger activity active movement walk walking exercise ' +
+  'gentleness kindness patience patient feeling feelings different difference changes choices pattern patterns ' +
+  'according like looks sounds seems reported mentioned said put assigned recorded completed complete ready ' +
+  'consumed consumption appetite body mindful rhythm moment moments choice choices'
+).split(' '));
+// Mere shared Latin words (e.g. "on a", "portion", "journal") are
+// insufficient. At least one affirmative English structural, action or
+// concise-copy marker must remain outside the recognized food phrase.
+const englishVoiceEvidence = new Set((
+  'i me my we us our you your yours they them their am is are was were be been being have has had could would should will ' +
+  'what which why how where when the with without from throughout after before because between ' +
+  'great good nice excellent wonderful lovely well done thanks thank welcome awesome amazing proud happy glad ' +
+  'record recorded recording log logged logging capture captured saved save noted check voice ' +
+  'meal meals breakfast lunch dinner snack food foods water hydrated drink eat eaten eating hunger hungry fullness ' +
+  'sleep slept resting feeling feels feel felt stay keep try take choose remember start finish move walk listen ' +
+  'serving servings amount amounts size sizes grams cups glasses pieces slices ' +
+  'balanced healthy mindful gently nourishing steadily plenty please tell share describe clarify specify ' +
+  'today tomorrow yesterday daily day days morning afternoon evening night progress work habit habits step steps sounds delicious kind choice choices'
+).split(' '));
+// Standard English inflections of known words are native evidence too;
+// do not infer vocabulary from arbitrary provider text or the transcript.
+function englishStem(word: string, vocabulary: Set<string>): boolean {
+  if (vocabulary.has(word)) return true;
+  return ['ing','ed','es','s'].some(suffix => {
+    if (!word.endsWith(suffix) || word.length <= suffix.length + 2) return false;
+    const stem = word.slice(0, -suffix.length);
+    return vocabulary.has(stem) || (suffix === 'ing' || suffix === 'ed') && vocabulary.has(stem + 'e');
+  });
+}
+const wordsForVoiceProof = (value: string) => value.toLowerCase().normalize('NFD')
+  .replace(/\p{Mark}/gu, '').match(/\p{Letter}+/gu) ?? [];
+const isArabicWord = (word: string) => /^\p{Script=Arabic}+$/u.test(word);
+
+// Match only complete bounded known noun phrases. Provider-supplied meal
+// labels or quoted transcript content cannot extend this lexicon.
+const knownVoiceFoodPhrases = [
+  ...FRENCH_DETERMINISTIC_LABELS.flat(), ...GERMAN_DETERMINISTIC_LABELS.flat(), ...ENGLISH_DETERMINISTIC_LABELS.flat(),
+  ...ARAB_FOOD_ALIASES.flatMap(group => [group.canonicalEn, group.canonicalAr, ...group.aliases]),
+  ...FOOD_VISUALS.flatMap(food => [food.nameEn, food.nameAr, ...food.keywords]),
+  ...REGIONAL_DISHES.flatMap(dish => [dish.label, ...dish.aliases, ...dish.variants.flatMap(variant => [variant.label, ...variant.aliases])]),
+  'pain complet', 'pain de campagne', 'pain au chocolat', 'can of tuna', 'طاجين الدجاج مع الزيتون',
+  'Vollkornbrot mit Frischkäse',
+].map(wordsForVoiceProof).filter(words => words.length > 0 && words.length <= 8).sort((a, b) => b.length - a.length);
+
+const voiceFoodByFirstWord = new Map<string, string[][]>();
+for (const phrase of knownVoiceFoodPhrases) {
+  const candidates = voiceFoodByFirstWord.get(phrase[0]) ?? [];
+  candidates.push(phrase);
+  voiceFoodByFirstWord.set(phrase[0], candidates);
+}
+
+function voiceProseForLocale(value: unknown, locale: UiLanguage): string | undefined {
+  if (typeof value !== 'string') return;
+  const text = value.trim();
+  if (!text) return;
+  const nativeWord = locale === 'ar' ? isArabicWord : (word: string) => englishStem(word, englishVoiceWords);
+  let provedClause = false;
+  for (const clause of text.split(/[.!?؟؛;،,:…\n]+/u)) {
+    const words = wordsForVoiceProof(clause);
+    if (!words.length) continue;
+    let nativeCount = 0;
+    let evidenceCount = 0;
+    let uncertainLatin = false;
+    for (let index = 0; index < words.length;) {
+      const phrase = voiceFoodByFirstWord.get(words[index])?.find(candidate =>
+        candidate.some(word => !nativeWord(word)) &&
+        candidate.every((word, offset) => words[index + offset] === word));
+      if (phrase) { index += phrase.length; continue; }
+      if (!nativeWord(words[index])) {
+        // English has an open vocabulary. One unfamiliar Latin word in a
+        // strongly native clause may be an ordinary adjective/noun. Permit
+        // only an isolated interior word, bracketed by proven native words;
+        // never an unknown script, phrase, or an entire uncertain clause.
+        if (locale !== 'en' || uncertainLatin || !/^\p{Script=Latin}+$/u.test(words[index]) ||
+            index === 0 || index === words.length - 1 ||
+            !nativeWord(words[index - 1]) || !nativeWord(words[index + 1])) return;
+        uncertainLatin = true;
+      } else {
+        nativeCount += 1;
+        if (locale === 'ar' || englishStem(words[index], englishVoiceEvidence)) evidenceCount += 1;
+      }
+      index += 1;
+    }
+    // A standalone borrowed name is not proof of localized generated prose.
+    if (!evidenceCount || (uncertainLatin && (nativeCount < 4 || evidenceCount < 2))) return;
+    provedClause = true;
+  }
+  return provedClause ? text : undefined;
+}
+
 function fallbackFeedback(language: UiLanguage, captured: boolean) {
   if (language === 'ar') return {
     title: captured ? 'تسجلات رسالتك 💚' : 'مومنت معاك 💚',
@@ -120,7 +247,9 @@ function normalizeSemantic(extracted: any, deterministic: ReturnType<typeof extr
     mealTitle: cleanText(extracted?.mealTitle, 240) || cleanText(firstMeal?.mealTitle, 240) || mealItems.join(' · '),
     mealCategory: cleanText(extracted?.mealCategory, 32) || cleanText(firstMeal?.category, 32) || deterministic.mealCategory,
     mealContext: cleanText(extracted?.mealContext, 500) || deterministic.mealContext,
-    clarificationQuestion: assistantTextForLocale(cleanText(extracted?.clarificationQuestion, 300), language) ?? '',
+    // Validate generated prose only; an invalid optional question is omitted
+    // rather than inventing a question about facts we may already know.
+    clarificationQuestion: voiceProseForLocale(cleanText(extracted?.clarificationQuestion, 300), language) ?? '',
     extractionEngine: engine,
   };
 }
@@ -203,9 +332,9 @@ export async function handleVoiceCheckIn(req: Request, res: Response) {
         return res.status(200).json({
           coachFeedback: {
             ...fallback,
-            title: assistantTextForLocale(cleanText(gemini.coachTitle, 160), language) ?? fallback.title,
-            message: assistantTextForLocale(cleanText(gemini.coachResponse, 1200), language) ?? fallback.message,
-            badge: assistantTextForLocale(cleanText(gemini.badge, 80), language) ?? fallback.badge,
+            title: voiceProseForLocale(cleanText(gemini.coachTitle, 160), language) ?? fallback.title,
+            message: voiceProseForLocale(cleanText(gemini.coachResponse, 1200), language) ?? fallback.message,
+            badge: voiceProseForLocale(cleanText(gemini.badge, 80), language) ?? fallback.badge,
             habitScore: Math.min(100, Math.max(0, Number(gemini.habitScore) || 88)),
           },
           extractedData: applyRegionalContext(normalized),
