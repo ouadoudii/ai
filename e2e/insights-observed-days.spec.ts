@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 
 const copy = {
   en: { discover: 'Discoveries', journal: 'Open journal', zero: 'No days with recorded meals yet',

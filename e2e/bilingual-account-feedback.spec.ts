@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Page, type Request } from './support/scopedTest';
 
 test('account validation and pending login feedback follow the selected UI language', async ({ page }) => {
   await page.addInitScript(() => {

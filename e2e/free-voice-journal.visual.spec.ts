@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 async function installVoiceHarness(page:any, language:'ar'|'en', transcript:string) {
   await page.addInitScript(({lang,text}:{lang:string;text:string})=>{

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -24,7 +24,7 @@ for (const viewport of [
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(savedProfile));
+      localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(savedProfile));
       localStorage.setItem('nimmapp_moments_v2', JSON.stringify([{
         id: 'sim-personal-future-meal', title: 'حريرة', label: 'عشاء',
         category: 'dinner', date: today, time: '19:00', location: 'البيت',

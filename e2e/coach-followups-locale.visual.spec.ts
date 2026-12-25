@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './support/scopedTest';
 import { buildCoachFollowUps, type CoachLocale } from '../src/utils/coachFollowUps';
 
 async function verifyChat(page: Page, legacyLocale: CoachLocale, nav: string) {

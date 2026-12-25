@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 
 // Guardian's time-of-day regressions must not inherit the CI-wide moving timezone.
 // Keep the observed local hour equal to the seeded fixture hour on every runner.
@@ -19,7 +19,7 @@ async function seed(page: Page, recent: boolean, wakeFeeling: 'exhausted' | 'ref
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-    localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
+    localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(profile));
     localStorage.setItem('nimmapp_moments_v2', JSON.stringify(eveningDinner ? [{
       id: 'family-evening-meal', title: 'كسكس مع العائلة', label: 'عشاء',
       category: 'dinner', date, time: '21:30', location: 'الرباط',
@@ -258,7 +258,7 @@ for (const viewport of [
         localStorage.setItem('cary_access_mode_v1', 'guest');
         localStorage.setItem('cary_onboarding_v2_complete', 'true');
         localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-        localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
+        localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(profile));
         localStorage.setItem('nimmapp_checkins_v2', '[]');
         localStorage.setItem('nimmapp_moments_v2', JSON.stringify([
           {
@@ -309,7 +309,7 @@ for (const viewport of [
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
+      localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(profile));
       localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([{
         id: 'earlier-low-checkin', date, time: '14:00', timeOfDay: 'midday',
         wellbeing: { energyLevel: 1 }, createdAt: Date.now(),
@@ -357,7 +357,7 @@ for (const viewport of [
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
+      localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(profile));
       localStorage.setItem('nimmapp_moments_v2', JSON.stringify([
         { id: 'future-rushed', title: 'حريرة', label: 'عشاء', category: 'dinner',
           date, time: '19:00', location: 'البيت', locationCategory: 'home',

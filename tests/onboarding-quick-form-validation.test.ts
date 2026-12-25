@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getOnboardingWeightSelection, shouldAutofocusOnboardingDialog, reconcileOnboardingWeightInput, resolveOnboardingWeightSelectionBeforeInput, sanitizeOnboardingWeightInput, parseOnboardingWeight, PROFILE_INTRO_KEY, shouldShowVoiceFirstEntry, voiceFirstEntryCopy } from '../src/components/VoiceFirstEntryOverlay';
+import { getOnboardingWeightSelection, shouldAutofocusOnboardingDialog, reconcileOnboardingWeightInput, resolveOnboardingWeightSelectionBeforeInput, sanitizeOnboardingWeightInput, parseOnboardingWeight, shouldShowVoiceFirstEntry, voiceFirstEntryCopy } from '../src/components/VoiceFirstEntryOverlay';
 
 describe('quick onboarding form guards', () => {
   it('does not steal an already focused input when deferred dialog autofocus runs', () => {
@@ -89,10 +89,8 @@ describe('quick onboarding form guards', () => {
   });
 
   it('keeps onboarding hidden once a profile has been persisted', () => {
-    const emptyStorage = { getItem: () => null };
-    const profiledStorage = { getItem: (key: string) => key === PROFILE_INTRO_KEY ? '{"summary":"ready"}' : null };
-    expect(shouldShowVoiceFirstEntry(emptyStorage)).toBe(true);
-    expect(shouldShowVoiceFirstEntry(profiledStorage)).toBe(false);
+    expect(shouldShowVoiceFirstEntry(false)).toBe(true);
+    expect(shouldShowVoiceFirstEntry(true)).toBe(false);
   });
   it('uses the Arabic ريثم brand throughout the live quick form', () => {
     const copy = voiceFirstEntryCopy('ar');

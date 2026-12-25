@@ -1,4 +1,4 @@
-import { devices, expect, test, type Browser } from '@playwright/test';
+import { devices, expect, test, type Browser } from './support/scopedTest';
 
 const layouts = ['desktop', 'mobile'] as const;
 
@@ -13,7 +13,7 @@ async function openMomentDetail(browser: Browser, layout: typeof layouts[number]
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-    localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({ confirmedAt: Date.now() }));
+    localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify({ confirmedAt: Date.now() }));
     localStorage.setItem('nimmapp_checkins_v2', '[]');
     localStorage.setItem('nimmapp_moments_v2', JSON.stringify([{
       id: 'accessible-detail', title: 'Harira محفوظة', label: 'Dinner', category: 'dinner',

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/scopedTest';
 
 const moment = {
   id: 'keyboard-meal',
@@ -22,7 +22,7 @@ test.describe('timeline meal keyboard access', () => {
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({ confirmedAt: Date.now() }));
+      localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify({ confirmedAt: Date.now() }));
       sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
     }, moment);
     await page.goto('/');

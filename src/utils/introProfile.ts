@@ -1,6 +1,9 @@
 import { AppLanguage } from '../i18n';
+import type { Scope } from '../auth/journalScope';
+import { JournalConflict } from '../auth/journalScope';
+import { LEGACY_INTRO_PROFILE_KEY, readPersonalContextLocked, requirePersonalScope, withPersonalContext, writePersonalContextLocked } from '../auth/personalContext';
 
-export const INTRO_PROFILE_STORAGE_KEY='rhythm_intro_profile_v1';
+export const INTRO_PROFILE_STORAGE_KEY=LEGACY_INTRO_PROFILE_KEY;
 
 export type PlanPhase='morning'|'midday'|'evening';
 
@@ -106,38 +109,42 @@ export function safeIntroProfileDraft(value:unknown,rawIntro:string,language:App
 
 const languageName:Record<AppLanguage,string>={de:'German',en:'English',fr:'French',ar:'Arabic'};
 
-export async function createIntroProfileDraft(rawIntro:string,language:AppLanguage):Promise<IntroProfileDraft>{
+export async function createIntroProfileDraft(rawIntro:string,language:AppLanguage,scope:Scope|undefined,guard:()=>boolean=()=>true):Promise<IntroProfileDraft>{
   const intro=rawIntro.trim();
   if(!intro)return safeIntroProfileDraft({},'',language);
   const prompt=`Create a provisional onboarding profile AND one small personal first plan from the user's own introduction below. Return ONLY valid JSON with exactly these top-level keys: summary (string), priorities (array of short strings), preferences (array of short strings), firstPlan (object). firstPlan must contain exactly: title (string), rationale (string), focusAreas (array of 1-3 short strings), firstStep (one concrete observation/check-in instruction), phase (one of morning, midday, evening). Write all user-facing text in ${languageName[language]}. Choose the plan semantically from the whole message, not from keyword matching. Use only information the user explicitly stated. Do not infer health conditions, diagnoses, religion, ethnicity, politics, sexuality, or other sensitive attributes. Do not invent facts or promise outcomes. Prefer one focused, low-friction observation for the next few days over generic advice. Keep summary under 70 words, priorities max 5, preferences max 5. User introduction: ${JSON.stringify(intro)}`;
+  requirePersonalScope(scope,guard);
   try{
-    const res=await fetch('/api/coach-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:prompt,moments:[],checkIns:[]})});
+    // Begin the outbound request while holding the existing journal lock.
+    // Return a wrapper, so the lock is not held during the provider response.
+    const {pending}=await withPersonalContext(scope,guard,()=>({pending:fetch('/api/coach-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:prompt,moments:[],checkIns:[]})})}));
+    const res=await pending;
     if(!res.ok)throw new Error(`API returned status ${res.status}`);
     const payload=await res.json();
     const reply=typeof payload?.reply==='string'?payload.reply:'';
     const parsed=JSON.parse(extractJson(reply));
-    return safeIntroProfileDraft(parsed,intro,language);
+    return await withPersonalContext(scope,guard,()=>safeIntroProfileDraft(parsed,intro,language));
   }catch(error){
-    console.warn('Could not create AI intro profile; keeping a user-editable local draft.',error);
-    return safeIntroProfileDraft({},intro,language);
+    if(error instanceof JournalConflict)throw error;
+    return withPersonalContext(scope,guard,()=>safeIntroProfileDraft({},intro,language));
   }
 }
 
-export function saveIntroProfile(draft:IntroProfileDraft){
+export function saveIntroProfile(draft:IntroProfileDraft,scope:Scope|undefined,guard:()=>boolean=()=>true):Promise<IntroProfile>{
   const profile:IntroProfile={...safeIntroProfileDraft(draft,draft.rawIntro),confirmedAt:Date.now()};
-  try{localStorage.setItem(INTRO_PROFILE_STORAGE_KEY,JSON.stringify(profile))}catch{}
-  return profile;
+  return withPersonalContext(scope,guard,current=>{
+    writePersonalContextLocked('intro',current,profile);
+    return profile;
+  });
 }
 
-export function loadIntroProfile():IntroProfile|null{
-  try{
-    const raw=localStorage.getItem(INTRO_PROFILE_STORAGE_KEY);
-    if(!raw)return null;
-    const parsed=JSON.parse(raw) as Record<string,unknown>;
-    if(typeof parsed.confirmedAt!=='number'||typeof parsed.rawIntro!=='string')return null;
-    const safe=safeIntroProfileDraft(parsed,parsed.rawIntro);
-    return{...safe,confirmedAt:parsed.confirmedAt};
-  }catch{
-    return null;
-  }
+export function loadIntroProfileLocked(scope:Scope):IntroProfile|null{
+  const parsed=readPersonalContextLocked('intro',scope) as Record<string,unknown>|null;
+  if(!parsed||typeof parsed.confirmedAt!=='number'||typeof parsed.rawIntro!=='string')return null;
+  const safe=safeIntroProfileDraft(parsed,parsed.rawIntro);
+  return{...safe,confirmedAt:parsed.confirmedAt};
+}
+
+export function loadIntroProfile(scope:Scope|undefined):Promise<IntroProfile|null>{
+  return withPersonalContext(scope,()=>true,loadIntroProfileLocked).catch(()=>null);
 }

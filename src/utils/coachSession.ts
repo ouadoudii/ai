@@ -1,6 +1,8 @@
-import { CoachChatMessage } from '../types';
+import type { CoachChatMessage } from '../types';
+import type { Scope } from '../auth/journalScope';
+import { LEGACY_COACH_SESSION_KEY, readPersonalContextLocked, withPersonalContext, writePersonalContextLocked } from '../auth/personalContext';
 
-export const COACH_SESSION_STORAGE_KEY = 'moment.coach.session.v1';
+export const COACH_SESSION_STORAGE_KEY = LEGACY_COACH_SESSION_KEY;
 const MAX_SESSION_MESSAGES = 40;
 
 const isCoachMessage = (value: unknown): value is CoachChatMessage => {
@@ -14,33 +16,25 @@ const isCoachMessage = (value: unknown): value is CoachChatMessage => {
   );
 };
 
-export const readCoachSession = (storage: Pick<Storage, 'getItem'> = localStorage): CoachChatMessage[] => {
-  try {
-    const raw = storage.getItem(COACH_SESSION_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isCoachMessage).slice(-MAX_SESSION_MESSAGES);
-  } catch {
-    return [];
-  }
-};
+export function readCoachSessionLocked(scope: Scope): CoachChatMessage[] {
+  const parsed = readPersonalContextLocked('coach', scope);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter(isCoachMessage).slice(-MAX_SESSION_MESSAGES);
+}
 
-export const restoreCoachSessionOrDefault = (
-  defaultMessages: CoachChatMessage[],
-  storage: Pick<Storage, 'getItem'> = localStorage,
-): CoachChatMessage[] => {
-  const restored = readCoachSession(storage);
+export function appendCoachMessageLocked(scope: Scope, message: CoachChatMessage): CoachChatMessage[] {
+  const messages = [...readCoachSessionLocked(scope), message].slice(-MAX_SESSION_MESSAGES);
+  writePersonalContextLocked('coach', scope, messages);
+  return messages;
+}
+
+export const readCoachSession = (scope: Scope | undefined): Promise<CoachChatMessage[]> =>
+  withPersonalContext(scope, () => true, readCoachSessionLocked).catch(() => []);
+
+export const restoreCoachSessionOrDefault = async (defaultMessages: CoachChatMessage[], scope: Scope | undefined): Promise<CoachChatMessage[]> => {
+  const restored = await readCoachSession(scope);
   return restored.length > 0 ? restored : defaultMessages;
 };
 
-export const writeCoachSession = (
-  messages: CoachChatMessage[],
-  storage: Pick<Storage, 'setItem'> = localStorage,
-): void => {
-  try {
-    storage.setItem(COACH_SESSION_STORAGE_KEY, JSON.stringify(messages.slice(-MAX_SESSION_MESSAGES)));
-  } catch {
-    // Chat continuity is best-effort: storage quota/privacy mode must never break Cary.
-  }
-};
+export const writeCoachSession = (messages: CoachChatMessage[], scope: Scope | undefined): Promise<void> =>
+  withPersonalContext(scope, () => true, current => writePersonalContextLocked('coach', current, messages.slice(-MAX_SESSION_MESSAGES)));

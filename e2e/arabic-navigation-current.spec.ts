@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/scopedTest';
 
 for (const { name, viewport } of [
   { name: 'desktop', viewport: { width: 1440, height: 900 } },

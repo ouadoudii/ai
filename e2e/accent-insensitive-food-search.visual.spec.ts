@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/scopedTest';
 
 async function seedLegacyFrenchGuest(page: any) {
   await page.addInitScript(() => {

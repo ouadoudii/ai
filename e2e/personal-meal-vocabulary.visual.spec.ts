@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 const MOMENTS_KEY = 'nimmapp_moments_v2';
 const VOCABULARY_KEY = 'moment.personalMealVocabulary.v1';

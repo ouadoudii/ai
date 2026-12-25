@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('production shell presents Arabic ريثم branding before and after app startup', async ({ page }) => {
   await page.addInitScript(() => {

@@ -30,4 +30,5 @@ test('a new guest can save and find a first dish without a profile or account', 
   await expect(editor).toHaveCount(0);
   await expect(page.getByTestId('voice-first-entry-overlay')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('rhythm_intro_profile_v1'))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('rhythm_intro_profile_v2:guest:'+encodeURIComponent(JSON.parse(localStorage.getItem('nimmapp_journal_scope_v1')||'{}').generation)))).toBeNull();
 });

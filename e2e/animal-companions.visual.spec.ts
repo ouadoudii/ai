@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('mobile Today home avoids unrelated animal overlays without blocking the main flow', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });

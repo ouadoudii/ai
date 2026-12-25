@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getModalFocusTargetIndex, getOnboardingWeightSelection, resolveOnboardingWeightSelectionBeforeInput, reconcileOnboardingWeightInput, PROFILE_INTRO_KEY, parseOnboardingWeight, sanitizeOnboardingWeightInput, shouldShowVoiceFirstEntry, updateOnboardingForm, voiceFirstEntryCopy } from '../../src/components/VoiceFirstEntryOverlay';
+import { getModalFocusTargetIndex, getOnboardingWeightSelection, resolveOnboardingWeightSelectionBeforeInput, reconcileOnboardingWeightInput, parseOnboardingWeight, sanitizeOnboardingWeightInput, shouldShowVoiceFirstEntry, updateOnboardingForm, voiceFirstEntryCopy } from '../../src/components/VoiceFirstEntryOverlay';
 
 describe('required first onboarding',()=>{
   it('only unlocks once an intro profile exists',()=>{
-    const storage={getItem:(key:string)=>key===PROFILE_INTRO_KEY?null:'true'};
-    expect(shouldShowVoiceFirstEntry(storage)).toBe(true);
-    expect(shouldShowVoiceFirstEntry({getItem:key=>key===PROFILE_INTRO_KEY?'saved-profile':null})).toBe(false);
+    expect(shouldShowVoiceFirstEntry(false)).toBe(true);
+    expect(shouldShowVoiceFirstEntry(true)).toBe(false);
   });
 
   it.each([

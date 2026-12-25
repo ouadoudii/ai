@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/scopedTest';
 
 test('Daily Check-In selected choice semantics are exposed to browser accessibility APIs', async ({ page }) => {
  await page.goto('/');

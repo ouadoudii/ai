@@ -1,4 +1,4 @@
-import { devices, expect, test, type Browser } from '@playwright/test';
+import { devices, expect, test, type Browser } from './support/scopedTest';
 
 type Layout = 'desktop' | 'mobile';
 
@@ -14,7 +14,7 @@ async function openNewUser(browser: Browser, layout: Layout) {
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('nimmapp_moments_v2', '[]');
     localStorage.setItem('nimmapp_checkins_v2', '[]');
-    localStorage.removeItem('rhythm_intro_profile_v1');
+    localStorage.removeItem('rhythm_e2e_intro_fixture');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
     sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
   });

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 // These scenarios need a real 15:00 browser-local clock. The shared E2E
 // timezone intentionally shifts with CI start time and must not change it.
@@ -22,7 +22,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
+      localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(profile));
       localStorage.setItem('nimmapp_moments_v2', '[]');
       localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([
         { id: 'legacy-sleep-a', date: today, timeOfDay: 'morning', createdAt: 1, sleep: { durationHours: 5, wakeFeeling: 'tired' } },
@@ -51,7 +51,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
+      localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(profile));
       localStorage.setItem('nimmapp_moments_v2', '[]');
       localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([
         { id: 'invalid-time-low', date: today, time: '99:99', timeOfDay: 'morning', createdAt: 1, sleep: { durationHours: 5, wakeFeeling: 'tired' } },
@@ -81,7 +81,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
+      localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(profile));
       localStorage.setItem('nimmapp_moments_v2', JSON.stringify([
         { id: 'invalid-clock-rushed', title: 'حريرة', label: 'غداء', category: 'lunch',
           date: today, time: '99:99', createdAt: 300, location: 'الرباط',
@@ -119,7 +119,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
+      localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(profile));
       localStorage.setItem('nimmapp_moments_v2', '[]');
       localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([
         { id: 'impossible-sleep', date: today, time: '07:00', timeOfDay: 'morning',
@@ -152,7 +152,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
+      localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(profile));
       localStorage.setItem('nimmapp_moments_v2', '[]');
       localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([
         { id: 'valid-sleep-earlier', date: today, time: '07:30', timeOfDay: 'morning',
@@ -186,7 +186,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
+      localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(profile));
       localStorage.setItem('nimmapp_moments_v2', '[]');
       localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([
         { id: 'earlier-tired', date: today, time: '07:30', timeOfDay: 'morning',
@@ -220,7 +220,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
         localStorage.setItem('cary_access_mode_v1', 'guest');
         localStorage.setItem('cary_onboarding_v2_complete', 'true');
         localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-        localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
+        localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(profile));
         localStorage.setItem('nimmapp_moments_v2', '[]');
         localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([
           ...(scenario === 'valid-low-before-invalid'
@@ -275,7 +275,7 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
+      localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(profile));
       localStorage.setItem('nimmapp_moments_v2', '[]');
       localStorage.setItem('nimmapp_checkins_v2', JSON.stringify([
         { id: 'backfilled-short-sleep', date: today, time: '07:00', timeOfDay: 'morning',

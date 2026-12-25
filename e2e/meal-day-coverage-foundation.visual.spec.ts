@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('Today home remains usable with the seven-day coverage foundation installed', async ({ page }) => {
   await page.addInitScript(() => {

@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from './support/scopedTest';
 
 const S = 'nimmapp_journal_scope_v1';
 const M = 'cary_access_mode_v1';

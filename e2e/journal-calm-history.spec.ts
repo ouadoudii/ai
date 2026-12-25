@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 
 type Layout = { name: 'desktop' | 'mobile'; width: number; height: number };
 const layouts: Layout[] = [
@@ -15,7 +15,7 @@ async function prepare(page: Page, withMeal: boolean, olderMeal = false) {
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-    localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({
+    localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify({
       summary: 'Journal', priorities: [], preferences: [], rawIntro: 'Journal',
       confirmedAt: Date.now(),
       firstPlan: { title: 'Observe', rationale: 'Notice', focusAreas: [], firstStep: 'Capture', phase: 'midday' },

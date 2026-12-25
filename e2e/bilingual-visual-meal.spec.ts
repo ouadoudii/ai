@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 import type { FoodMoment } from '../src/types';
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -250,7 +250,7 @@ test('the App readers group real visual Shakshuka IDs across languages and ignor
     localStorage.removeItem('rhythm_guest_meal_first_v1');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-    localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({ summary: 'Returning QA guest', confirmedAt: 1 }));
+    localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify({ summary: 'Returning QA guest', confirmedAt: 1 }));
   }, journalKey);
   await page.reload();
   await page.getByRole('navigation').getByRole('button', { name: 'Discoveries', exact: true }).click();

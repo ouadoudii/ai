@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/scopedTest";
 
 const moments = [
   {
@@ -72,7 +72,7 @@ for (const layout of [
         localStorage.setItem("cary_onboarding_v2_complete", "true");
         localStorage.setItem("rhythm_voice_entry_seen_v1", "true");
         localStorage.setItem(
-          "rhythm_intro_profile_v1",
+          "rhythm_e2e_intro_fixture",
           JSON.stringify({
             summary: "Track my rhythm.",
             priorities: [],

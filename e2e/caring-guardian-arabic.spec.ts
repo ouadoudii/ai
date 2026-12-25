@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/scopedTest';
 
 // The live Guardian is on the Coach screen, not the Today screen.
 // Reach the real Coach route before asserting; preserve the Android viewport

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 type LegacyLanguage = 'de' | 'en' | 'fr' | 'ar' | null;
 

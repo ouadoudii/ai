@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('morning check-in saves only explicitly answered sleep fields', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -9,7 +9,7 @@ test('morning check-in saves only explicitly answered sleep fields', async ({ pa
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
     localStorage.setItem('nimmapp_moments_v2', '[]');
     localStorage.setItem('nimmapp_checkins_v2', '[]');
-    localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({
+    localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify({
       summary: 'Profile', priorities: ['sleep'], preferences: ['simple'], rawIntro: 'Morning rhythm', confirmedAt: Date.now(),
       firstPlan: { title: 'Plan', rationale: 'Rationale', focusAreas: ['sleep'], firstStep: 'Check in', phase: 'morning' }
     }));

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 const installClock = async (page:any) => {
   await page.addInitScript(()=>{

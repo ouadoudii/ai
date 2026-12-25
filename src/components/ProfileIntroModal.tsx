@@ -1,7 +1,9 @@
 import React from 'react';
 import { LoaderCircle, PencilLine, Sparkles, X } from 'lucide-react';
 import { AppLanguage, useLanguage } from '../i18n';
-import { createIntroProfileDraft, IntroProfileDraft, localizeIntroPlanForDisplay, saveIntroProfile } from '../utils/introProfile';
+import type { Scope } from '../auth/journalScope';
+import { personalScopeCurrent } from '../auth/personalContext';
+import { createIntroProfileDraft, IntroProfileDraft, type IntroProfile, localizeIntroPlanForDisplay, saveIntroProfile } from '../utils/introProfile';
 
 const copyFor=(language:AppLanguage)=>{
   if(language==='de')return{title:'So habe ich dich verstanden',subtitle:'Das ist nur ein erster Entwurf. Du entscheidest, was davon in deinem Profil bleibt.',typeTitle:'Erzähl mir ein bisschen von dir',typeHelp:'Was führt dich zu uns? Was möchtest du verändern oder besser verstehen?',placeholder:'Zum Beispiel: Ich möchte regelmäßiger essen, besser verstehen, wann ich müde werde und weniger nebenbei snacken …',build:'Profil erstellen',loading:'Ich fasse das für dich zusammen …',summary:'Kurz über dich',priorities:'Was dir wichtig ist',preferences:'Was dir gut passt',plan:'Dein persönlicher Startplan',firstStep:'Dein erster Check-in',confirm:'Profil & Plan übernehmen',edit:'Bearbeiten',cancel:'Zurück'};
@@ -10,9 +12,9 @@ const copyFor=(language:AppLanguage)=>{
   return{title:'Here’s what I understood',subtitle:'This is only a first draft. You decide what stays in your profile.',typeTitle:'Tell me a little about you',typeHelp:'What brings you here? What would you like to change or understand better?',placeholder:'For example: I want to eat more regularly, understand my energy dips and snack less mindlessly …',build:'Create my profile',loading:'I’m turning that into a short profile …',summary:'About you',priorities:'What matters to you',preferences:'What works for you',plan:'Your personal starting plan',firstStep:'Your first check-in',confirm:'Use profile & plan',edit:'Edit',cancel:'Back'};
 };
 
-interface Props{isOpen:boolean;initialTranscript?:string;onClose:()=>void;onSaved:()=>void;}
+interface Props{isOpen:boolean;scope?:Scope;initialTranscript?:string;onClose:()=>void;onSaved:(profile:IntroProfile)=>void;}
 
-export const ProfileIntroModal:React.FC<Props>=({isOpen,initialTranscript='',onClose,onSaved})=>{
+export const ProfileIntroModal:React.FC<Props>=({isOpen,scope,initialTranscript='',onClose,onSaved})=>{
   const {language}=useLanguage();
   const copy=copyFor(language);
   const [intro,setIntro]=React.useState(initialTranscript);
@@ -20,17 +22,21 @@ export const ProfileIntroModal:React.FC<Props>=({isOpen,initialTranscript='',onC
   const [loading,setLoading]=React.useState(false);
   const requestIdRef=React.useRef(0);
   const sessionRef=React.useRef(0);
+  const mounted=React.useRef(false);
+  const [saveError,setSaveError]=React.useState(false);
+  React.useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;++sessionRef.current;++requestIdRef.current}},[]);
 
   async function build(value=intro){
-    const clean=value.trim();if(!clean)return;
+    const clean=value.trim();if(!clean||!isOpen||!personalScopeCurrent(scope))return;
     const requestId=++requestIdRef.current;
     const sessionId=sessionRef.current;
-    setLoading(true);
+    const guard=()=>mounted.current&&requestId===requestIdRef.current&&sessionId===sessionRef.current&&personalScopeCurrent(scope);
+    setLoading(true);setSaveError(false);
     try{
-      const next=await createIntroProfileDraft(clean,language);
-      if(requestId!==requestIdRef.current||sessionId!==sessionRef.current)return;
+      const next=await createIntroProfileDraft(clean,language,scope,guard);
+      if(!guard())return;
       setDraft(next);
-    }finally{
+    }catch{if(guard())setSaveError(true)}finally{
       if(requestId===requestIdRef.current&&sessionId===sessionRef.current)setLoading(false);
     }
   }
@@ -38,13 +44,23 @@ export const ProfileIntroModal:React.FC<Props>=({isOpen,initialTranscript='',onC
   React.useEffect(()=>{
     sessionRef.current+=1;
     requestIdRef.current+=1;
-    setLoading(false);
+    setLoading(false);setSaveError(false);
     if(!isOpen)return;
     setIntro(initialTranscript);setDraft(null);
     if(initialTranscript.trim())void build(initialTranscript);
-  },[isOpen,initialTranscript,language]);
+    return()=>{++sessionRef.current;++requestIdRef.current};
+  },[isOpen,initialTranscript,language,scope]);
 
-  if(!isOpen)return null;
+  const confirm=async()=>{
+    if(!draft||loading||!personalScopeCurrent(scope))return;
+    const sessionId=sessionRef.current,requestId=++requestIdRef.current;
+    const guard=()=>mounted.current&&sessionRef.current===sessionId&&requestIdRef.current===requestId&&personalScopeCurrent(scope);
+    setLoading(true);setSaveError(false);
+    try{const profile=await saveIntroProfile(draft,scope,guard);if(guard())onSaved(profile)}
+    catch{if(guard())setSaveError(true)}
+    finally{if(guard())setLoading(false)}
+  };
+  if(!isOpen||!personalScopeCurrent(scope))return null;
 
   const updateList=(key:'priorities'|'preferences',value:string)=>{
     if(!draft)return;
@@ -58,8 +74,9 @@ export const ProfileIntroModal:React.FC<Props>=({isOpen,initialTranscript='',onC
     <section className="max-h-[92vh] w-full overflow-y-auto rounded-t-[32px] bg-[#FCFAF6] p-5 shadow-2xl sm:max-w-lg sm:rounded-[32px] sm:p-7" dir={language==='ar'?'rtl':'ltr'}>
       <div className="flex items-center justify-between">
         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E9E2D6] text-[#293D34]"><Sparkles className="h-5 w-5"/></div>
-        <button type="button" onClick={onClose} aria-label={copy.cancel} className="grid h-10 w-10 place-items-center rounded-full border border-[#E5DED3] bg-white"><X className="h-4 w-4"/></button>
+        <button type="button" onClick={()=>{++sessionRef.current;++requestIdRef.current;onClose()}} aria-label={copy.cancel} className="grid h-10 w-10 place-items-center rounded-full border border-[#E5DED3] bg-white"><X className="h-4 w-4"/></button>
       </div>
+      {saveError&&<p role="alert">{language==='ar'?'تعذر حفظ الملف بأمان. حاول مجدداً.':'Could not safely save your profile. Please try again.'}</p>}
       {!draft&&!loading&&<>
         <h2 className="mt-6 text-3xl font-display font-black leading-tight text-[#252824]">{copy.typeTitle}</h2>
         <p className="mt-2 text-sm font-medium leading-6 text-[#747067]">{copy.typeHelp}</p>
@@ -80,7 +97,7 @@ export const ProfileIntroModal:React.FC<Props>=({isOpen,initialTranscript='',onC
           <div className="mt-4 rounded-2xl bg-white p-4"><div className="text-xs font-black text-[#7A8177]">{copy.firstStep}</div><p data-testid="personal-first-step" className="mt-1 text-sm font-black leading-6 text-[#343A32]">{visiblePlan.firstStep}</p></div>
         </section>
         <div className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto]">
-          <button data-testid="profile-confirm" type="button" onClick={()=>{saveIntroProfile(draft);onSaved()}} className="min-h-12 rounded-2xl bg-[#293D34] px-5 py-3 font-black text-white">{copy.confirm}</button>
+          <button data-testid="profile-confirm" type="button" onClick={()=>void confirm()} className="min-h-12 rounded-2xl bg-[#293D34] px-5 py-3 font-black text-white">{copy.confirm}</button>
           <button type="button" onClick={()=>setDraft(null)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-[#D8D0C4] px-5 py-3 font-black text-[#464942]"><PencilLine className="h-4 w-4"/>{copy.edit}</button>
         </div>
       </>}

@@ -1,11 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 async function prepare(page: import('@playwright/test').Page) {
   await page.addInitScript(() => {
     localStorage.setItem('rhythm_language_v1','en');
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
-    localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({ displayName: 'Test', completedAt: new Date().toISOString() }));
+    localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify({ displayName: 'Test', completedAt: new Date().toISOString() }));
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
   });
   await page.goto('/');

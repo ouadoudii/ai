@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('Arabic journal celebrates real days without streak pressure on desktop and Android', async ({ page }) => {
   await page.addInitScript(() => {

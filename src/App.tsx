@@ -62,6 +62,8 @@ import { useLanguage } from "./i18n";
 import { repeatMeal } from "./utils/repeatMeal";
 import { buildDiscoveryCoachDraft } from "./utils/discoveryCoachDraft";
 import { assertScope, JournalConflict, readJournal, scopedJournal, type Scope, JOURNAL_SCOPE_KEY } from "./auth/journalScope";
+import { loadIntroProfileLocked, type IntroProfile } from "./utils/introProfile";
+import { personalScopeCurrent } from "./auth/personalContext";
 import type { CaryMemorySnapshot } from "./auth/caryCloudMemory";
 import type { CheckInPersistenceFailure } from "./utils/momentPersistence";
 
@@ -81,6 +83,7 @@ export default function App({
 } = {}) {
   const { language, t } = useLanguage();
   const [moments, setMoments] = React.useState<FoodMoment[]>([]);
+  const [introProfile,setIntroProfile]=React.useState<IntroProfile|null>(null);
   const [journalReady,setJournalReady]=React.useState(!scope);
   const [checkIns, setCheckIns] = React.useState<DailyCheckIn[]>([]);
   const [momentPersistenceError, setMomentPersistenceError] = React.useState<CheckInPersistenceFailure | "conflict" | null>(null);
@@ -93,12 +96,13 @@ export default function App({
     let active = true;
     const sync = () => {
       void scopedJournal(scope, () => {
-        if (active) {updateJournal(readJournal());setJournalReady(true);}
-      }).catch(() => { if (active) {setMomentPersistenceError("conflict");setJournalReady(true);} });
+        if (active) {updateJournal(readJournal());try{setIntroProfile(loadIntroProfileLocked(scope))}catch{setIntroProfile(null)}setJournalReady(true);}
+      }).catch(() => { if (active) {setMomentPersistenceError("conflict");setIntroProfile(null);setJournalReady(true);} });
     };
     sync();
     const storage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY || event.key === STORAGE_KEY_CHECKINS || event.key === JOURNAL_SCOPE_KEY || event.key === null) sync();
+      if(!personalScopeCurrent(scope))setIntroProfile(null);
+      if (event.key === STORAGE_KEY || event.key === STORAGE_KEY_CHECKINS || event.key === JOURNAL_SCOPE_KEY || event.key === "cary_access_mode_v1" || event.key === "cary_auth_session_v1" || event.key?.startsWith("rhythm_intro_profile_v2:") || event.key === null) sync();
     };
     window.addEventListener("storage", storage);
     window.addEventListener("rhythm-journal-updated", sync);
@@ -745,6 +749,7 @@ export default function App({
       />
     ) : activeTab === "coach" ? (
       <FoodCoachView
+        scope={scope}
         moments={localizedMoments}
         checkIns={checkIns}
         onOpenAddModal={openCapture}
@@ -798,6 +803,8 @@ export default function App({
         onSelectMoment={selectMomentDetail} />
     ) : (
       <TodayHomeView
+        introProfile={personalScopeCurrent(scope)?introProfile:null}
+        scope={scope}
         moments={localizedMoments}
         recordedMoments={moments}
         onReviewToday={(date) => {
@@ -837,7 +844,10 @@ export default function App({
   if(!journalReady)return <main role="status" className="p-6">{language==="ar"?"جارٍ فتح السجل…":"Opening your journal…"}</main>;
   return (
     <div className="min-h-screen bg-[#F4EEE4] text-stone-900 pb-28 md:pb-0">
-      {!mealFirst && <VoiceFirstEntryOverlay
+      {!mealFirst && personalScopeCurrent(scope) && <VoiceFirstEntryOverlay
+        scope={scope}
+        hasProfile={Boolean(introProfile)}
+        onProfileSaved={profile=>{if(personalScopeCurrent(scope))setIntroProfile(profile)}}
         onStart={() => {
           invalidateVoiceSubmission();
           trackUx({
@@ -950,6 +960,7 @@ export default function App({
           } else setIsCaptureOpen(true);
         }}
         onTranscript={async (text) => {
+          if(scope&&!personalScopeCurrent(scope))return;
           setIsVoiceCaptureOpen(false);
           if (isProfileOnboardingVoice) {
             invalidateVoiceSubmission();
@@ -966,7 +977,7 @@ export default function App({
             undefined,
             language,
           );
-          if (!voiceSubmissionSession.current.isCurrent(submissionId)) return;
+          if (!voiceSubmissionSession.current.isCurrent(submissionId)|| (scope&&!personalScopeCurrent(scope))) return;
           const data = result.extractedData || {};
           const items = Array.isArray(data.mealItems)
             ? data.mealItems.filter(
@@ -1011,9 +1022,10 @@ export default function App({
             return;
           }
           if (items.length === 0) {
+            if(scope&&!personalScopeCurrent(scope))return;
             const intent = await classifyVoiceIntent(text, language);
             // The second async request is subject to the same submission identity.
-            if (!voiceSubmissionSession.current.isCurrent(submissionId)) return;
+            if (!voiceSubmissionSession.current.isCurrent(submissionId)|| (scope&&!personalScopeCurrent(scope))) return;
             if (intent.intent === "profile_goal" && intent.confidence >= 0.65) {
               if (voiceSubmissionSession.current.finish(submissionId)) {
                 trackUx({
@@ -1041,7 +1053,8 @@ export default function App({
         }}
       />
       <ProfileIntroModal
-        isOpen={isProfileIntroOpen}
+        scope={scope}
+        isOpen={isProfileIntroOpen&&personalScopeCurrent(scope)}
         initialTranscript={profileIntroTranscript}
         onClose={() => {
           trackUx({
@@ -1053,7 +1066,9 @@ export default function App({
           setIsProfileIntroOpen(false);
           setProfileIntroTranscript("");
         }}
-        onSaved={() => {
+        onSaved={profile => {
+          if(!personalScopeCurrent(scope))return;
+          setIntroProfile(profile);
           trackUx({
             eventName: "flow_finished",
             surface: "profile_onboarding",

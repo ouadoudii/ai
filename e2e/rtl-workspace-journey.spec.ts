@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('Arabic workspace keeps capture, check-in, discoveries and saved moments reachable', async ({ page }, info) => {
   const desktop = info.project.name === 'desktop-arabic';

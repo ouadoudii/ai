@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('Arabic seven-day journal shows real dates, not a fake streak, on desktop and Android', async ({ page }) => {
   await page.addInitScript(() => {

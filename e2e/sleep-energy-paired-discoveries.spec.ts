@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 import type { DailyCheckIn } from '../src/types';
 
 const shortNights: DailyCheckIn[] = Array.from({ length: 7 }, (_, i) => ({

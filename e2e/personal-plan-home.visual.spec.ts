@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('confirmed profile makes the personal plan the primary mobile home action',async({page},testInfo)=>{
   await page.setViewportSize({width:390,height:844});
@@ -9,7 +9,7 @@ test('confirmed profile makes the personal plan the primary mobile home action',
     localStorage.setItem('rhythm_voice_entry_seen_v1','true');
     localStorage.setItem('nimmapp_moments_v2','[]');
     localStorage.setItem('nimmapp_checkins_v2','[]');
-    localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify({
+    localStorage.setItem('rhythm_e2e_intro_fixture',JSON.stringify({
       summary:'Du möchtest regelmäßiger essen und deine Energie besser verstehen.',
       priorities:['regelmäßiger essen','Energie verstehen'],
       preferences:['einfache Routinen'],
@@ -34,7 +34,7 @@ test('confirmed profile makes the personal plan the primary mobile home action',
   await expect(plan).not.toContainText('Du möchtest verstehen');
   await expect(plan).not.toContainText('Mittagessen');
   // Presentation-only migration: the user's original plan remains intact.
-  const savedTitle=await page.evaluate(()=>JSON.parse(localStorage.getItem('rhythm_intro_profile_v1')||'{}').firstPlan?.title);
+  const savedTitle=await page.evaluate(()=>JSON.parse(localStorage.getItem('rhythm_intro_profile_v2:guest:'+encodeURIComponent(JSON.parse(localStorage.getItem('nimmapp_journal_scope_v1')||'{}').generation))||'{}').firstPlan?.title);
   expect(savedTitle).toBe('Mittag und Energie beobachten');
   await expect(page.locator('html')).toHaveAttribute('lang','ar');
   await expect(page.locator('html')).toHaveAttribute('dir','rtl');
@@ -50,7 +50,7 @@ test('home stays generic and requires onboarding when no confirmed profile exist
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
     localStorage.setItem('rhythm_voice_entry_seen_v1','true');
-    localStorage.removeItem('rhythm_intro_profile_v1');
+    localStorage.removeItem('rhythm_e2e_intro_fixture');
     sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
   });
   await page.goto('/');
@@ -106,7 +106,7 @@ test('legacy French profile shows Arabic-only generic plan fallback',async({page
     localStorage.setItem('rhythm_voice_entry_seen_v1','true');
     localStorage.setItem('nimmapp_moments_v2','[]');
     localStorage.setItem('nimmapp_checkins_v2','[]');
-    localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify({
+    localStorage.setItem('rhythm_e2e_intro_fixture',JSON.stringify({
       summary:'Je veux mieux comprendre mon énergie.',
       priorities:[],
       preferences:[],
@@ -132,7 +132,7 @@ test('legacy French profile shows Arabic-only generic plan fallback',async({page
   await expect(plan).not.toContainText('Your first step');
   await expect(plan).not.toContainText('At your next check-in');
   await expect(plan).not.toContainText('Je veux mieux comprendre mon énergie.');
-  const savedRationale=await page.evaluate(()=>JSON.parse(localStorage.getItem('rhythm_intro_profile_v1')||'{}').firstPlan?.rationale);
+  const savedRationale=await page.evaluate(()=>JSON.parse(localStorage.getItem('rhythm_intro_profile_v2:guest:'+encodeURIComponent(JSON.parse(localStorage.getItem('nimmapp_journal_scope_v1')||'{}').generation))||'{}').firstPlan?.rationale);
   expect(savedRationale).toBe('Je veux mieux comprendre mon énergie.');
   await page.screenshot({path:testInfo.outputPath('personal-plan-home-legacy-french-arabic-desktop.png'),fullPage:true});
 });

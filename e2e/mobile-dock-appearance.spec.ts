@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 for (const locale of ['ar', 'en'] as const) {
   for (const mealFirst of [false, true]) {

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 import type { DailyCheckIn } from '../src/types';
 
 test.use({ timezoneId: 'UTC' });
@@ -12,9 +12,9 @@ const checks = [
 async function setUpReturningProfile(page: Page, language: string, checkIns: DailyCheckIn[], phase: DailyCheckIn['timeOfDay']) {
   await page.addInitScript(({ language, checkIns, phase }) => {
     if (sessionStorage.getItem('nimmapp_checkin_auto_opened')) return;
-    const profile = JSON.parse(localStorage.getItem('rhythm_intro_profile_v1') || '{}');
+    const profile = JSON.parse(localStorage.getItem('rhythm_e2e_intro_fixture') || '{}');
     profile.firstPlan.phase = phase;
-    localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(profile));
+    localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(profile));
     localStorage.setItem('rhythm_ui_language_v2', language);
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from './support/scopedTest';
 import express from 'express';
 import { once } from 'node:events';
 import { loadFoodDialectDataset } from '../benchmarks/food-dialects/dataset';

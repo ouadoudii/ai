@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 const lunchHistory = [
   { id:'user-lunch-6', title:'Lunch six', label:'Lunch', category:'lunch', date:'2026-09-29', time:'14:05', rating:4, tags:[], createdAt:600 },

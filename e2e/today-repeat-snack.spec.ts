@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('Today saves a second snack without replacing the first in the journal', async ({ page, isMobile }) => {
   await page.addInitScript(() => {

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 import type { FoodMoment } from '../src/types';
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -35,7 +35,7 @@ async function loadLegacyJourney(page: Page, locale: 'ar' | 'en', moments: FoodM
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
     localStorage.setItem('rhythm_ui_language_v2', locale);
-    localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({
+    localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify({
       summary: 'Synthetic legacy case', rawIntro: 'Synthetic QA only', confirmedAt: 1, priorities: [], preferences: [],
       firstPlan: { title: 'One small step', rationale: 'Fixture', focusAreas: [], firstStep: 'A useful moment', phase: 'midday' },
     }));

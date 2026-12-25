@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 const prepare = async (page: any) => page.addInitScript(() => {
   localStorage.setItem('rhythm_language_v1', 'de');

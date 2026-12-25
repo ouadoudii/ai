@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/scopedTest';
 
 test('Arabic guest captures and retains a meal', async ({ page }) => {
   await page.addInitScript(() => {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 for (const savedLocale of ['ar', 'de'] as const) {
   test(`coach discovery invitation is nonjudgmental and keyboard-accessible with saved ${savedLocale}`, async ({ page }, testInfo) => {

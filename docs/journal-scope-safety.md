@@ -13,3 +13,29 @@
 * Identity verification reads and validates the actual session storage bytes; a malformed or inaccessible session is not an unambiguous guest. Scope writes, clearing all journal keys, and quarantine removal require readback confirmation, including silent no-op storage faults. A failed operation must not activate a new identity.
 * Account-only startup validates the owned v2 snapshot without sanitizing or removing rows: corrupt bytes stay in place and prevent journal/sync access. This avoids inferring cloud tombstones from sanitation. Other tabs adopt a refreshed credential only for the same verified owner; cloud sync also re-reads that credential under the journal lock, rather than depending on delivery timing of the storage event.
 * Successful provider responses must have a nonempty string user ID, access token and refresh token before invalidating or clearing a guest. Auth/session writes are read back before publishing a scope. A missing current moments/check-ins key when its cloud baseline has known records is ambiguous storage loss, not an explicit deletion (which writes an array), and aborts sync before any POST/tombstone.
+
+## Local Coach and intro profile ownership
+
+The Coach conversation and confirmed intro profile now use distinct local V2
+namespaces. A verified account uses its exact account ID; a guest uses the
+active journal generation. An account reauthenticated as the same verified
+owner retains its own V2 records, while a later guest session receives a
+different generation. The old device-global `moment.coach.session.v1` and
+`rhythm_intro_profile_v1` bytes have no trustworthy owner. They remain
+untouched and inert: do not display, sync, send, migrate or assign them.
+
+The existing journal lock and generation/identity check guard the read,
+write, and outbound request start. Provider replies are checked again against
+the mounted component/request epoch and current generation; stale replies
+cannot become a new owner's local records. The request lock is released
+before waiting for the network. A request that was already sent cannot be
+recalled, and already-open pre-fix clients must reload the corrected app.
+There is no new cloud schema or provider.
+
+Synthetic browser fixtures use a test-only marker, consumed once into the
+actual active V2 owner after the normal scope initializer/transition runs.
+They do not assign an account or fabricate a journal generation. The dedicated
+privacy tests use the plain Playwright fixture, seed old v1 bytes deliberately,
+exercise real UI transitions using intercepted synthetic HTTP, and assert raw
+v1 preservation and owner-specific V2 isolation. Existing assertions refer to
+the same intended synthetic profile/conversation at its new owner-scoped key.

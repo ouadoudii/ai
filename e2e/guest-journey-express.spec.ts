@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 
 test.use({ storageState:{cookies:[],origins:[]}, timezoneId:'UTC' });
 const day = '2026-01-09';
@@ -129,7 +129,7 @@ test('Express is scoped to the mounted guest, never transferred through a new ac
   // guest first-run coverage, not an unrelated account-intro wizard.
   await page.evaluate(()=>{
     localStorage.setItem('cary_onboarding_v2_complete','true');
-    localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify({
+    localStorage.setItem('rhythm_e2e_intro_fixture',JSON.stringify({
       summary:'Returning Playwright user',priorities:[],preferences:[],rawIntro:'Returning Playwright user',
       firstPlan:{title:'Your first step',rationale:'Returning Playwright user',focusAreas:[],firstStep:'Notice what stands out in your everyday rhythm.',phase:'midday'},confirmedAt:1,
     }));

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 type LegacyLanguage='en'|'ar'|'de'|'fr';
 
@@ -13,7 +13,7 @@ async function seedNewUser(page:any,language:LegacyLanguage){
     localStorage.setItem('nimmapp_moments_v2','[]');
     localStorage.setItem('nimmapp_checkins_v2','[]');
     if(sessionStorage.getItem('required_intro_test_seeded')!=='true'){
-      localStorage.removeItem('rhythm_intro_profile_v1');
+      localStorage.removeItem('rhythm_e2e_intro_fixture');
       sessionStorage.setItem('required_intro_test_seeded','true');
     }
     localStorage.setItem('rhythm_voice_entry_seen_v1','true');
@@ -79,9 +79,9 @@ test('typing path creates a semantic personal plan and unlocks only after confir
   await page.getByTestId('profile-intro-build').click();
   await expect(page.getByRole('heading',{name:'هكذا فهمتك'})).toBeVisible();
   await expect(page.getByTestId('personal-first-plan')).toContainText('مراقبة الغداء والطاقة');
-  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('rhythm_intro_profile_v1'))).toBeNull();
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('rhythm_intro_profile_v2:guest:'+encodeURIComponent(JSON.parse(localStorage.getItem('nimmapp_journal_scope_v1')||'{}').generation)))).toBeNull();
   await page.getByTestId('profile-confirm').click();
-  await expect.poll(()=>page.evaluate(()=>Boolean(localStorage.getItem('rhythm_intro_profile_v1')))).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>Boolean(localStorage.getItem('rhythm_intro_profile_v2:guest:'+encodeURIComponent(JSON.parse(localStorage.getItem('nimmapp_journal_scope_v1')||'{}').generation))))).toBe(true);
   await expect(page.getByTestId('voice-first-entry-overlay')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'سجّل لحظة',exact:true}).filter({visible:true}).first()).toBeVisible();
 });
@@ -118,8 +118,8 @@ test('quick form persists context and unlocks the app',async({page})=>{
   await page.getByTestId('onboarding-energy').fill('2');
   await page.getByTestId('onboarding-rhythm').selectOption('irregular');
   await page.getByTestId('onboarding-form-save').click();
-  await expect.poll(()=>page.evaluate(()=>Boolean(localStorage.getItem('rhythm_intro_profile_v1')))).toBe(true);
-  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('rhythm_intro_profile_v1')||'{}'));
+  await expect.poll(()=>page.evaluate(()=>Boolean(localStorage.getItem('rhythm_intro_profile_v2:guest:'+encodeURIComponent(JSON.parse(localStorage.getItem('nimmapp_journal_scope_v1')||'{}').generation))))).toBe(true);
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('rhythm_intro_profile_v2:guest:'+encodeURIComponent(JSON.parse(localStorage.getItem('nimmapp_journal_scope_v1')||'{}').generation))||'{}'));
   expect(saved.rawIntro).toContain('82 كغ');
   expect(saved.rawIntro).toContain('الجوع الآن: 4/5');
   expect(saved.rawIntro).toContain('الطاقة الآن: 2/5');
@@ -142,7 +142,7 @@ test('quick form same-tick double activation submits profile generation once',as
   await page.getByTestId('onboarding-goal').fill('أريد طاقة أكثر استقراراً.');
   await page.getByTestId('onboarding-form-save').evaluate((button:HTMLButtonElement)=>{button.click();button.click();});
   await expect.poll(()=>calls).toBe(1);
-  await expect.poll(()=>page.evaluate(()=>Boolean(localStorage.getItem('rhythm_intro_profile_v1')))).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>Boolean(localStorage.getItem('rhythm_intro_profile_v2:guest:'+encodeURIComponent(JSON.parse(localStorage.getItem('nimmapp_journal_scope_v1')||'{}').generation))))).toBe(true);
   await expect(page.getByTestId('voice-first-entry-overlay')).toHaveCount(0);
   await page.screenshot({path:testInfo.outputPath('onboarding-double-submit-guard.png'),fullPage:true});
 });
@@ -201,8 +201,8 @@ for (const [script, enteredWeight] of [
     await expect(weight).toHaveValue(enteredWeight);
     await expect(weight).not.toHaveAttribute('aria-invalid', 'true');
     await page.getByTestId('onboarding-form-save').click();
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('rhythm_intro_profile_v1'))).not.toBeNull();
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('rhythm_intro_profile_v1') || '{}'));
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('rhythm_intro_profile_v2:guest:'+encodeURIComponent(JSON.parse(localStorage.getItem('nimmapp_journal_scope_v1')||'{}').generation)))).not.toBeNull();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('rhythm_intro_profile_v2:guest:'+encodeURIComponent(JSON.parse(localStorage.getItem('nimmapp_journal_scope_v1')||'{}').generation)) || '{}'));
     expect(saved.rawIntro).toContain('82.5 كغ');
     await expect(page.getByTestId('voice-first-entry-overlay')).toHaveCount(0);
   });
@@ -232,6 +232,6 @@ for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: '
     await expect(weight).toHaveValue('٨٢٫٥');
     await expect.poll(() => weight.evaluate((input: HTMLInputElement) => input.selectionStart)).toBe(4);
     await expect(weight).not.toHaveAttribute('aria-invalid', 'true');
-    expect(await page.evaluate(() => localStorage.getItem('rhythm_intro_profile_v1'))).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem('rhythm_intro_profile_v2:guest:'+encodeURIComponent(JSON.parse(localStorage.getItem('nimmapp_journal_scope_v1')||'{}').generation)))).toBeNull();
   });
 }

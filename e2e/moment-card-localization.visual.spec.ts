@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 import { momentCardCopy, momentCardDate } from '../src/utils/momentCardCopy';
 
 test('reusable meal card controls remain translated for all supported browser locales', async ({ page }) => {
