@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 591,
-  "head": "cd30357b17f2b6eb10602b9413e126db69ea883f",
-  "base": "ca17bbbf9e254ff6454a7fb60ba6bdc02bbf118b",
-  "tree": "dedb662563b96048915066493e968ffcbb52fa8a",
-  "branch": "feat/549-account-profile-review",
-  "owner": "f7482451-aefe-4cc5-a4e2-3ded56dca42f",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "d03129e7a8277c827e8ab0d0f5471df17cf1c7e7",
+  "tree": null,
+  "branch": "feat/549-account-history-nav",
+  "owner": "01d64985-78a4-4d8e-a13c-0608d7b7dace",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-ACCOUNT-PROFILE-REVIEW-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-591-lossless-profile-cas-independent-20261225T212705Z",
-    "unit": 2063,
-    "browser": 110
-  },
-  "ci": {
-    "run": 51849316791,
-    "conclusion": "success",
-    "jobs": [
-      160298164253,
-      160298164676,
-      160298558537,
-      160310764039
-    ]
-  },
-  "merge": "d03129e7a8277c827e8ab0d0f5471df17cf1c7e7",
-  "deployment": "dpl_AsZchuukt3bDyrDhPp2Cnv8Vs9mw",
-  "smoke": 51854256561,
-  "mainCi": 51854044935
+    "backlog": "RHY-549-ACCOUNT-HISTORY-NAV-01"
+  }
 }
