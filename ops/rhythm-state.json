@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 588,
   "head": "e0ac68d1980fac16451775b04f2e306742b2b84b",
   "base": "1b56edb3ea875de2933d28d476e099eb324b02e5",
   "tree": "49d2f6d22e29e5229feb8a6464499bd192e75fb1",
   "branch": "fix/549-personal-context-scope",
-  "owner": "0faaae2d-8fdc-43ae-aec3-5c4ef150cb28",
+  "owner": "68775682-7787-4e2e-a81d-1b2bd1dca8d7",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-PERSONAL-CONTEXT-SCOPE-01"
@@ -17,5 +17,15 @@
     "run": "qa-588-ci-harness-independent-20261225T051123Z",
     "unit": 2037,
     "browser": 96
+  },
+  "ci": {
+    "run": 51729211666,
+    "conclusion": "success",
+    "jobs": [
+      159914030829,
+      159914031060,
+      159914359310,
+      159923892778
+    ]
   }
 }
