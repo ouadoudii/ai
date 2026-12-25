@@ -39,3 +39,15 @@ privacy tests use the plain Playwright fixture, seed old v1 bytes deliberately,
 exercise real UI transitions using intercepted synthetic HTTP, and assert raw
 v1 preservation and owner-specific V2 isolation. Existing assertions refer to
 the same intended synthetic profile/conversation at its new owner-scoped key.
+
+Owned V2 context is validated before use. A missing key is an empty/new
+record; an existing key with invalid JSON, JSON null, an invalid required
+row/profile shape, or an inaccessible read is **not** empty. The app preserves
+those exact original bytes, blocks writes and the affected provider request,
+and offers localized recovery by reopening/reloading, never by automatic
+reset. Coach optional suggestion metadata remains opaque and is filtered
+only for display; otherwise valid old rows are not sanitized on append.
+Writes compare the actual durable preimage under the same ownership lock.
+Profile draft generation additionally captures the preimage before the
+provider call and verifies it again before displaying or confirming a draft;
+a newer same-owner edit is not overwritten by an older draft.

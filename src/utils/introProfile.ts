@@ -1,7 +1,7 @@
 import { AppLanguage } from '../i18n';
 import type { Scope } from '../auth/journalScope';
 import { JournalConflict } from '../auth/journalScope';
-import { LEGACY_INTRO_PROFILE_KEY, readPersonalContextLocked, requirePersonalScope, withPersonalContext, writePersonalContextLocked } from '../auth/personalContext';
+import { LEGACY_INTRO_PROFILE_KEY, PersonalContextStorageError, readPersonalContextLocked, requirePersonalScope, withPersonalContext, writePersonalContextLocked } from '../auth/personalContext';
 
 export const INTRO_PROFILE_STORAGE_KEY=LEGACY_INTRO_PROFILE_KEY;
 
@@ -109,42 +109,76 @@ export function safeIntroProfileDraft(value:unknown,rawIntro:string,language:App
 
 const languageName:Record<AppLanguage,string>={de:'German',en:'English',fr:'French',ar:'Arabic'};
 
-export async function createIntroProfileDraft(rawIntro:string,language:AppLanguage,scope:Scope|undefined,guard:()=>boolean=()=>true):Promise<IntroProfileDraft>{
+export async function createIntroProfileDraft(rawIntro:string,language:AppLanguage,scope:Scope|undefined,guard:()=>boolean=()=>true,onPreimage?:(raw:string|null)=>void):Promise<IntroProfileDraft>{
   const intro=rawIntro.trim();
   if(!intro)return safeIntroProfileDraft({},'',language);
   const prompt=`Create a provisional onboarding profile AND one small personal first plan from the user's own introduction below. Return ONLY valid JSON with exactly these top-level keys: summary (string), priorities (array of short strings), preferences (array of short strings), firstPlan (object). firstPlan must contain exactly: title (string), rationale (string), focusAreas (array of 1-3 short strings), firstStep (one concrete observation/check-in instruction), phase (one of morning, midday, evening). Write all user-facing text in ${languageName[language]}. Choose the plan semantically from the whole message, not from keyword matching. Use only information the user explicitly stated. Do not infer health conditions, diagnoses, religion, ethnicity, politics, sexuality, or other sensitive attributes. Do not invent facts or promise outcomes. Prefer one focused, low-friction observation for the next few days over generic advice. Keep summary under 70 words, priorities max 5, preferences max 5. User introduction: ${JSON.stringify(intro)}`;
   requirePersonalScope(scope,guard);
+  // Validate and capture the owned preimage before starting the provider.
+  // Never send a new profile prompt when storage already contains an
+  // unreadable/corrupt profile; retain it exactly for recovery.
+  const {pending,preimage}=await withPersonalContext(scope,guard,current=>{
+    const snapshot=readIntroSnapshotLocked(current);
+    onPreimage?.(snapshot.raw);
+    return {preimage:snapshot.raw,pending:fetch('/api/coach-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:prompt,moments:[],checkIns:[]})})};
+  });
+  const finish=(value:unknown)=>withPersonalContext(scope,guard,current=>{
+    if(readIntroSnapshotLocked(current).raw!==preimage)throw new PersonalContextStorageError();
+    return safeIntroProfileDraft(value,intro,language);
+  });
   try{
-    // Begin the outbound request while holding the existing journal lock.
-    // Return a wrapper, so the lock is not held during the provider response.
-    const {pending}=await withPersonalContext(scope,guard,()=>({pending:fetch('/api/coach-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:prompt,moments:[],checkIns:[]})})}));
     const res=await pending;
-    if(!res.ok)throw new Error(`API returned status ${res.status}`);
+    if(!res.ok)throw new Error('Profile request failed');
     const payload=await res.json();
     const reply=typeof payload?.reply==='string'?payload.reply:'';
-    const parsed=JSON.parse(extractJson(reply));
-    return await withPersonalContext(scope,guard,()=>safeIntroProfileDraft(parsed,intro,language));
+    return await finish(JSON.parse(extractJson(reply)));
   }catch(error){
     if(error instanceof JournalConflict)throw error;
-    return withPersonalContext(scope,guard,()=>safeIntroProfileDraft({},intro,language));
+    return finish({});
   }
 }
 
-export function saveIntroProfile(draft:IntroProfileDraft,scope:Scope|undefined,guard:()=>boolean=()=>true):Promise<IntroProfile>{
+function isStringList(value:unknown):value is string[]{
+  return Array.isArray(value)&&value.every(item=>typeof item==='string');
+}
+
+function isConfirmedIntroProfile(value:unknown):value is IntroProfile{
+  if(!value||typeof value!=='object'||Array.isArray(value))return false;
+  const profile=value as Partial<IntroProfile>;
+  const plan=profile.firstPlan;
+  return typeof profile.confirmedAt==='number'&&Number.isFinite(profile.confirmedAt)&&
+    typeof profile.summary==='string'&&typeof profile.rawIntro==='string'&&
+    isStringList(profile.priorities)&&isStringList(profile.preferences)&&
+    Boolean(plan&&typeof plan==='object'&&!Array.isArray(plan)&&
+      typeof plan.title==='string'&&typeof plan.rationale==='string'&&
+      isStringList(plan.focusAreas)&&typeof plan.firstStep==='string'&&
+      ['morning','midday','evening'].includes(plan.phase));
+}
+
+function readIntroSnapshotLocked(scope:Scope):{raw:string|null;profile:IntroProfile|null}{
+  const snapshot=readPersonalContextLocked('intro',scope);
+  if(snapshot.raw===null)return {raw:null,profile:null};
+  if(!isConfirmedIntroProfile(snapshot.value))throw new PersonalContextStorageError();
+  return {raw:snapshot.raw,profile:snapshot.value};
+}
+
+export function saveIntroProfile(draft:IntroProfileDraft,scope:Scope|undefined,guard:()=>boolean=()=>true,expectedRaw?:string|null):Promise<IntroProfile>{
   const profile:IntroProfile={...safeIntroProfileDraft(draft,draft.rawIntro),confirmedAt:Date.now()};
   return withPersonalContext(scope,guard,current=>{
-    writePersonalContextLocked('intro',current,profile);
+    const previous=readIntroSnapshotLocked(current);
+    if(expectedRaw!==undefined&&previous.raw!==expectedRaw)throw new PersonalContextStorageError();
+    writePersonalContextLocked('intro',current,previous.raw,profile);
     return profile;
   });
 }
 
 export function loadIntroProfileLocked(scope:Scope):IntroProfile|null{
-  const parsed=readPersonalContextLocked('intro',scope) as Record<string,unknown>|null;
-  if(!parsed||typeof parsed.confirmedAt!=='number'||typeof parsed.rawIntro!=='string')return null;
-  const safe=safeIntroProfileDraft(parsed,parsed.rawIntro);
-  return{...safe,confirmedAt:parsed.confirmedAt};
+  const {profile}=readIntroSnapshotLocked(scope);
+  if(!profile)return null;
+  const safe=safeIntroProfileDraft(profile,profile.rawIntro);
+  return{...safe,confirmedAt:profile.confirmedAt};
 }
 
 export function loadIntroProfile(scope:Scope|undefined):Promise<IntroProfile|null>{
-  return withPersonalContext(scope,()=>true,loadIntroProfileLocked).catch(()=>null);
+  return withPersonalContext(scope,()=>true,loadIntroProfileLocked);
 }

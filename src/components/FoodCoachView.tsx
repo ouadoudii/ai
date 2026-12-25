@@ -27,7 +27,7 @@ import { evaluateNutritionAlarms, GuardianStatus } from '../utils/interventionEn
 import { appendCoachMessageLocked, restoreCoachSessionOrDefault } from '../utils/coachSession';
 import type { Scope } from '../auth/journalScope';
 import { JOURNAL_SCOPE_KEY, MODE_KEY, SESSION_KEY } from '../auth/journalScope';
-import { personalScopeCurrent, withPersonalContext } from '../auth/personalContext';
+import { personalContextKey, personalScopeCurrent, withPersonalContext } from '../auth/personalContext';
 import { SmartInterventionGuardian } from './SmartInterventionGuardian';
 import { CoachFollowUpPills } from './CoachFollowUpPills';
 import { askGeminiCoach } from '../apiClient';
@@ -226,11 +226,21 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
     };
     const storage=(event:StorageEvent)=>{
       if(event.key===JOURNAL_SCOPE_KEY||event.key===MODE_KEY||event.key===SESSION_KEY||event.key===null)invalidate();
+      if(scope&&personalScopeCurrent(scope)&&event.key===personalContextKey('coach',scope)){
+        const currentEpoch=requestEpoch.current;
+        void restoreCoachSessionOrDefault(defaultMessages,scope).catch(()=>{
+          if(mounted.current&&requestEpoch.current===currentEpoch&&personalScopeCurrent(scope)){
+            ++requestEpoch.current;inFlight.current=false;setChatMessages([]);setChatReady(false);setIsTyping(false);setChatStorageError(true);
+          }
+        });
+      }
     };
     void restoreCoachSessionOrDefault(defaultMessages,scope).then(messages=>{
       if(mounted.current&&requestEpoch.current===epoch&&personalScopeCurrent(scope)){
-        setChatMessages(messages);setChatReady(true);
+        setChatMessages(messages);setChatReady(true);setChatStorageError(false);
       }
+    }).catch(()=>{
+      if(mounted.current&&requestEpoch.current===epoch&&personalScopeCurrent(scope)){setChatMessages([]);setChatReady(false);setChatStorageError(true);}
     });
     window.addEventListener('storage',storage);
     window.addEventListener('focus',invalidate);
@@ -292,7 +302,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
       if(guard())setChatMessages(messages);
     })).catch(()=>{
       // Never publish a stale result or pretend a failed durable write saved.
-      if(guard()){setChatReady(false);setChatStorageError(true);}
+      if(guard()){setChatMessages([]);setChatReady(false);setChatStorageError(true);}
     }).finally(()=>{
       if(guard()){inFlight.current=false;setIsTyping(false);}
     });
@@ -617,7 +627,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
           )}
         </div>
 
-        {chatStorageError&&<p role="alert" className="text-xs text-stone-600">{arabicChat?'تعذر حفظ المحادثة بأمان. أعد فتح المرشد للمحاولة مجدداً.':'Could not safely save this conversation. Reopen the Coach to try again.'}</p>}
+        {chatStorageError&&<p role="alert" className="text-xs text-stone-600">{arabicChat?'تعذر فتح المحادثة أو حفظها بأمان. أعد فتح المرشد أو تحميل الصفحة للمحاولة مجدداً.':'Could not safely open or save this conversation. Reopen the Coach or reload to try again.'}</p>}
         {/* Input Bar */}
         <div className="flex gap-2 pt-1">
           <input

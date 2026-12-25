@@ -22,6 +22,7 @@ export const ProfileIntroModal:React.FC<Props>=({isOpen,scope,initialTranscript=
   const [loading,setLoading]=React.useState(false);
   const requestIdRef=React.useRef(0);
   const sessionRef=React.useRef(0);
+  const preimageRef=React.useRef<string|null|undefined>(undefined);
   const mounted=React.useRef(false);
   const [saveError,setSaveError]=React.useState(false);
   React.useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;++sessionRef.current;++requestIdRef.current}},[]);
@@ -31,9 +32,9 @@ export const ProfileIntroModal:React.FC<Props>=({isOpen,scope,initialTranscript=
     const requestId=++requestIdRef.current;
     const sessionId=sessionRef.current;
     const guard=()=>mounted.current&&requestId===requestIdRef.current&&sessionId===sessionRef.current&&personalScopeCurrent(scope);
-    setLoading(true);setSaveError(false);
+    setLoading(true);setSaveError(false);preimageRef.current=undefined;
     try{
-      const next=await createIntroProfileDraft(clean,language,scope,guard);
+      const next=await createIntroProfileDraft(clean,language,scope,guard,raw=>{preimageRef.current=raw});
       if(!guard())return;
       setDraft(next);
     }catch{if(guard())setSaveError(true)}finally{
@@ -56,7 +57,7 @@ export const ProfileIntroModal:React.FC<Props>=({isOpen,scope,initialTranscript=
     const sessionId=sessionRef.current,requestId=++requestIdRef.current;
     const guard=()=>mounted.current&&sessionRef.current===sessionId&&requestIdRef.current===requestId&&personalScopeCurrent(scope);
     setLoading(true);setSaveError(false);
-    try{const profile=await saveIntroProfile(draft,scope,guard);if(guard())onSaved(profile)}
+    try{const profile=await saveIntroProfile(draft,scope,guard,preimageRef.current);if(guard())onSaved(profile)}
     catch{if(guard())setSaveError(true)}
     finally{if(guard())setLoading(false)}
   };

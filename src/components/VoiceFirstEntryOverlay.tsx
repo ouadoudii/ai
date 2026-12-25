@@ -430,9 +430,10 @@ export const VoiceFirstEntryOverlay: React.FC<Props> = ({
       }
       if (parsedWeight !== undefined)
         parts.push(`${copy.weight}: ${parsedWeight} ${copy.kg}`);
-      const draft = await createIntroProfileDraft(parts.join(". "), language,scope,guard);
+      let preimage:string|null|undefined;
+      const draft = await createIntroProfileDraft(parts.join(". "), language,scope,guard,raw=>{preimage=raw});
       if(!guard())return;
-      const profile=await saveIntroProfile(draft,scope,guard);
+      const profile=await saveIntroProfile(draft,scope,guard,preimage);
       if(!guard())return;
       onProfileSaved(profile);setIsOpen(false);
     } catch {if(guard())setSaveError(true)} finally {

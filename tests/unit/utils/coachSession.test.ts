@@ -39,10 +39,12 @@ describe('coach session continuity', () => {
     expect(await restoreCoachSessionOrDefault(welcome,testGuestScope)).toEqual(welcome);
   });
 
-  it('ignores malformed persisted data instead of breaking the coach', async () => {
+  it('rejects malformed owned data without rewriting it or showing a fresh conversation', async () => {
     values.set(key,'{not-json');
-    expect(await readCoachSession(testGuestScope)).toEqual([]);
-    expect(await restoreCoachSessionOrDefault(welcome,testGuestScope)).toEqual(welcome);
+    await expect(readCoachSession(testGuestScope)).rejects.toThrow();
+    await expect(restoreCoachSessionOrDefault(welcome,testGuestScope)).rejects.toThrow();
+    await expect(writeCoachSession(messages,testGuestScope)).rejects.toThrow();
+    expect(values.get(key)).toBe('{not-json');
   });
 
   it('keeps the session bounded to the latest 40 messages', async () => {

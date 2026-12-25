@@ -51,8 +51,8 @@ describe('owner-scoped personal context',()=>{
     await saveIntroProfile(draft('A retained profile'),a);
     const locked:Scope={...a,generation:'synthetic-locked',mode:'locked-account'};
     values.set('nimmapp_journal_scope_v1',JSON.stringify(locked));
-    expect(await readCoachSession(locked)).toEqual([]);
-    expect(await loadIntroProfile(locked)).toBeNull();
+    await expect(readCoachSession(locked)).rejects.toThrow();
+    await expect(loadIntroProfile(locked)).rejects.toThrow();
     await expect(reauthenticateScope(locked,session('other-account'),()=>true)).rejects.toThrow();
     const restored=await reauthenticateScope(locked,session('synthetic-a'),()=>true);
     expect(await readCoachSession(restored)).toEqual([chat('A retained')]);

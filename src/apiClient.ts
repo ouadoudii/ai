@@ -1,7 +1,7 @@
 import { FoodMoment, DailyCheckIn, NutritionTypeProfile, CoachFeedback, CoachChatMessage } from './types';
 import { analyzeNutritionType as fallbackAnalyze } from './utils/nutritionTypeEngine';
 import { getCoachChatResponse as fallbackChat } from './utils/coachEngine';
-import { appendCoachMessageLocked, readCoachSessionLocked } from './utils/coachSession';
+import { appendCoachTurnLocked, readCoachSessionLocked } from './utils/coachSession';
 import type { Scope } from './auth/journalScope';
 import { requirePersonalScope, withPersonalContext } from './auth/personalContext';
 import { coachTextForLocale, resolveAssistantLocale } from './utils/assistantLocale';
@@ -67,8 +67,9 @@ export async function askGeminiCoach(query: string, moments: FoodMoment[], check
   // Read only the current owner's durable history, append the new question
   // and start the request under the same ownership lock.
   const {pending}=await withPersonalContext(scope,guard,current=>{
-    const contextualQuery = buildContextualCoachQuery(query, readCoachSessionLocked(current), language);
-    if(userMessage)onStarted?.(appendCoachMessageLocked(current,userMessage));
+    const turn=userMessage?appendCoachTurnLocked(current,userMessage):null;
+    const contextualQuery=buildContextualCoachQuery(query,turn?turn.previous:readCoachSessionLocked(current),language);
+    if(turn)onStarted?.(turn.messages);
     requirePersonalScope(current,guard);
     return {pending:fetch('/api/coach-chat', {
       method: 'POST',
@@ -85,7 +86,7 @@ export async function askGeminiCoach(query: string, moments: FoodMoment[], check
   } catch {
     reply=fallbackChat(query,moments,language);
   }
-  return withPersonalContext(scope,guard,()=>reply);
+  return withPersonalContext(scope,guard,current=>{readCoachSessionLocked(current);return reply});
 }
 
 export async function fetchFoodAutocomplete(input:{query:string;category:string;language:'en'|'ar';country?:string|null}):Promise<string[]>{

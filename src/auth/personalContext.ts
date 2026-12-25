@@ -29,21 +29,33 @@ export function requirePersonalScope(scope: Scope | undefined, guard: () => bool
   if (!guard() || !personalScopeCurrent(scope)) throw new JournalConflict();
 }
 
+// Corrupt/unreadable owned storage is not an absent record. This exception
+// deliberately carries no raw bytes, key, owner identity or parser details.
+export class PersonalContextStorageError extends JournalConflict {}
+export type PersonalContextSnapshot={raw:string|null;value:unknown};
+
 // Only call these synchronous operations inside scopedJournal. They also
 // verify scope themselves to reject stale generations, including old event
 // handlers which could otherwise run before the browser storage event.
-export function readPersonalContextLocked(domain: PersonalContextDomain, scope: Scope): unknown {
+export function readPersonalContextLocked(domain: PersonalContextDomain, scope: Scope): PersonalContextSnapshot {
   requirePersonalScope(scope);
-  const bytes = localStorage.getItem(personalContextKey(domain, scope));
-  return bytes === null ? null : JSON.parse(bytes);
+  try{
+    const raw=localStorage.getItem(personalContextKey(domain,scope));
+    return {raw,value:raw===null?null:JSON.parse(raw)};
+  }catch{throw new PersonalContextStorageError()}
 }
 
-export function writePersonalContextLocked(domain: PersonalContextDomain, scope: Scope, value: unknown): void {
+export function writePersonalContextLocked(domain: PersonalContextDomain, scope: Scope, expectedRaw:string|null, value: unknown): void {
   requirePersonalScope(scope);
-  const key = personalContextKey(domain, scope);
-  const raw = JSON.stringify(value);
-  localStorage.setItem(key, raw);
-  if (localStorage.getItem(key) !== raw) throw new JournalConflict();
+  const key=personalContextKey(domain,scope);
+  try{
+    // Do not overwrite an unreadable or changed preimage, even if a stale
+    // external writer did not respect the journal lock.
+    if(localStorage.getItem(key)!==expectedRaw)throw new PersonalContextStorageError();
+    const raw=JSON.stringify(value);
+    localStorage.setItem(key,raw);
+    if(localStorage.getItem(key)!==raw)throw new PersonalContextStorageError();
+  }catch{throw new PersonalContextStorageError()}
   requirePersonalScope(scope);
 }
 

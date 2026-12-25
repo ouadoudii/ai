@@ -65,6 +65,6 @@ describe('intro profile drafting',()=>{
     expect((await loadIntroProfile(testGuestScope))?.firstPlan.title).toBe('Mittag beobachten');
     expect((await loadIntroProfile(testGuestScope))?.confirmedAt).toBe(123);
     localStorage.setItem(personalContextKey('intro',testGuestScope),JSON.stringify({rawIntro:'unconfirmed'}));
-    expect(await loadIntroProfile(testGuestScope)).toBeNull();
+    await expect(loadIntroProfile(testGuestScope)).rejects.toThrow();
   });
 });

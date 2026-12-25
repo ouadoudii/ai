@@ -84,6 +84,7 @@ export default function App({
   const { language, t } = useLanguage();
   const [moments, setMoments] = React.useState<FoodMoment[]>([]);
   const [introProfile,setIntroProfile]=React.useState<IntroProfile|null>(null);
+  const [introStorageError,setIntroStorageError]=React.useState(false);
   const [journalReady,setJournalReady]=React.useState(!scope);
   const [checkIns, setCheckIns] = React.useState<DailyCheckIn[]>([]);
   const [momentPersistenceError, setMomentPersistenceError] = React.useState<CheckInPersistenceFailure | "conflict" | null>(null);
@@ -96,8 +97,8 @@ export default function App({
     let active = true;
     const sync = () => {
       void scopedJournal(scope, () => {
-        if (active) {updateJournal(readJournal());try{setIntroProfile(loadIntroProfileLocked(scope))}catch{setIntroProfile(null)}setJournalReady(true);}
-      }).catch(() => { if (active) {setMomentPersistenceError("conflict");setIntroProfile(null);setJournalReady(true);} });
+        if (active) {updateJournal(readJournal());try{setIntroProfile(loadIntroProfileLocked(scope));setIntroStorageError(false)}catch{setIntroProfile(null);setIntroStorageError(true)}setJournalReady(true);}
+      }).catch(() => { if (active) {setMomentPersistenceError("conflict");setIntroProfile(null);setIntroStorageError(true);setJournalReady(true);} });
     };
     sync();
     const storage = (event: StorageEvent) => {
@@ -844,7 +845,8 @@ export default function App({
   if(!journalReady)return <main role="status" className="p-6">{language==="ar"?"جارٍ فتح السجل…":"Opening your journal…"}</main>;
   return (
     <div className="min-h-screen bg-[#F4EEE4] text-stone-900 pb-28 md:pb-0">
-      {!mealFirst && personalScopeCurrent(scope) && <VoiceFirstEntryOverlay
+      {introStorageError&&personalScopeCurrent(scope)&&<aside role="alert" data-testid="personal-profile-storage-error" className="p-3 text-sm bg-amber-50 text-amber-950">{language==="ar"?"تعذر فتح ملفك المحفوظ بأمان. لم تُحذف بياناتك. أعد تحميل الصفحة للمحاولة مجدداً.":"Your saved profile could not be opened safely. Your data has not been deleted. Reload the page to try again."}<button type="button" className="ms-2 underline" onClick={()=>window.location.reload()}>{language==="ar"?"إعادة التحميل":"Reload page"}</button></aside>}
+      {!mealFirst && !introStorageError && personalScopeCurrent(scope) && <VoiceFirstEntryOverlay
         scope={scope}
         hasProfile={Boolean(introProfile)}
         onProfileSaved={profile=>{if(personalScopeCurrent(scope))setIntroProfile(profile)}}
@@ -1054,7 +1056,7 @@ export default function App({
       />
       <ProfileIntroModal
         scope={scope}
-        isOpen={isProfileIntroOpen&&personalScopeCurrent(scope)}
+        isOpen={isProfileIntroOpen&&!introStorageError&&personalScopeCurrent(scope)}
         initialTranscript={profileIntroTranscript}
         onClose={() => {
           trackUx({
