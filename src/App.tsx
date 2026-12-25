@@ -4,7 +4,7 @@
  */
 import { arabicGeneratedCopy } from "./utils/momentCardCopy";
 import React from "react";
-import { Camera, CalendarDays, Mic2 } from "lucide-react";
+import { Camera, CalendarDays, Mic2, UserRound } from "lucide-react";
 import { PersonalPlanHomeCard } from "./components/PersonalPlanHomeCard";
 import { shouldUseFullDayVoiceRecap, voiceHomePrompt } from "./utils/voiceHomePrompt";
 import { FoodMoment, ActiveTab, DailyCheckIn, TimeOfDayPhase } from "./types";
@@ -39,6 +39,7 @@ import { classifyVoiceIntent, processVoiceCheckIn } from "./apiClient";
 import { getLocalDateKey } from "./utils/dateKey";
 import { getLateNightEveningTarget } from "./utils/lateNightEveningCatchUp";
 import { useLocalNow } from "./utils/useLocalNow";
+import { AccountProfileReviewView } from "./components/AccountProfileReviewView";
 import { AccountDayExtras } from "./components/AccountDayExtras";
 import { getGuestTodayReview } from "./utils/guestDayReview";
 import { countInsightsObservedDays } from "./utils/insightsObservedDays";
@@ -70,7 +71,7 @@ import { useLanguage } from "./i18n";
 import { repeatMeal } from "./utils/repeatMeal";
 import { buildDiscoveryCoachDraft } from "./utils/discoveryCoachDraft";
 import { assertScope, JournalConflict, readJournal, scopedJournal, type Scope, JOURNAL_SCOPE_KEY } from "./auth/journalScope";
-import { loadIntroProfileLocked, type IntroProfile } from "./utils/introProfile";
+import { loadIntroProfile, loadIntroProfileLocked, type IntroProfile } from "./utils/introProfile";
 import { personalScopeCurrent } from "./auth/personalContext";
 import type { CaryMemorySnapshot } from "./auth/caryCloudMemory";
 import type { CheckInPersistenceFailure } from "./utils/momentPersistence";
@@ -180,6 +181,9 @@ export default function App({
   const [journeyMode, setJourneyMode] = React.useState<JourneyMode>("standard");
   const journeyModeRef = React.useRef<JourneyMode>("standard");
   const [activeTab, setActiveTab] = React.useState<ActiveTab>("today");
+  const profileRouteActive = React.useRef(false);
+  const profileReturnTab = React.useRef<ActiveTab>("today");
+  const profileRouteCurrent = React.useCallback(()=>profileRouteActive.current,[]);
   const [initialJournalReviewDate, setInitialJournalReviewDate] = React.useState<string | null>(null);
   const [initialGuestReviewDate, setInitialGuestReviewDate] = React.useState<string | null>(null);
   const [guestReviewFromToday, setGuestReviewFromToday] = React.useState(false);
@@ -214,12 +218,12 @@ export default function App({
     visualBaseline.current = { moments, checkIns };
     setVisualCheckIn({ ...session, epoch, ...(accountJourney?{routeMode:journeyModeRef.current}:{}) });
   };
-  const pendingNavigationFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | "timeline-heading" | "rhythm-main" | "guest-today-review" | "account-today-report" | null>(null);
+  const pendingNavigationFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | "timeline-heading" | "rhythm-main" | "guest-today-review" | "account-today-report" | "account-profile-heading" | "account-profile-entry" | null>(null);
   React.useLayoutEffect(() => {
     const target = pendingNavigationFocus.current;
     if (!target) return;
     pendingNavigationFocus.current = null;
-    const heading = target === "rhythm-main" ? document.getElementById(target) : document.querySelector<HTMLElement>(`[data-testid="${target}"]`);
+    const heading = target === "account-profile-entry" ? Array.from(document.querySelectorAll<HTMLElement>('[data-account-profile-entry]')).find(el=>el.getClientRects().length>0) : target === "rhythm-main" ? document.getElementById(target) : document.querySelector<HTMLElement>(`[data-testid="${target}"]`);
     if (target === "guest-today-review" || target === "account-today-report") {
       const destination = heading ?? document.querySelector<HTMLElement>('[data-testid="'+(target==='account-today-report'?'account-today-heading':'guest-today-heading')+'"]');
       const focus = () => {
@@ -236,7 +240,7 @@ export default function App({
       focus();
       return;
     }
-    if ((target === "timeline-heading" || target === "rhythm-main") && heading) {
+    if ((target === "timeline-heading" || target === "rhythm-main" || target === "account-profile-heading") && heading) {
       heading.focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: "instant" });
     } else {
@@ -718,6 +722,15 @@ export default function App({
   const go = (tab: ActiveTab, reviewDate: string | null = null, fromGuestToday = false) => {
     setInitialJournalReviewDate(!mealFirst && tab === "timeline" ? reviewDate : null);
     invalidateVoiceSubmission();
+    if(tab==="profile"){
+      if(!accountPhotoAccess()||mealFirst||activeTab==="profile")return;
+      profileReturnTab.current=activeTab;
+      profileRouteActive.current=true;
+      pendingNavigationFocus.current="account-profile-heading";
+    }else{
+      profileRouteActive.current=false;
+      if(activeTab==="profile"&&tab===profileReturnTab.current)pendingNavigationFocus.current="account-profile-entry";
+    }
     setInitialGuestReviewDate(mealFirst && tab === "timeline" ? reviewDate : null);
     setGuestReviewFromToday(mealFirst && tab === "timeline" && reviewDate !== null && fromGuestToday);
     // Account day reports are a deliberate, distinct route. The existing
@@ -737,7 +750,7 @@ export default function App({
       setActiveTab(tab === "timeline" || tab === "type_analysis" ? tab : "today");
       return;
     }
-    setActiveTab(tab === "type_analysis" || tab === "timeline" || tab === "coach" ? tab : "today");
+    setActiveTab(tab === "type_analysis" || tab === "timeline" || tab === "coach" || tab === "profile" ? tab : "today");
   };
   const goFromGuestNavigation = (tab: ActiveTab) => {
     // Re-selecting the active tab preserves an open day review. The in-page
@@ -796,7 +809,12 @@ export default function App({
   const visualAccountSaveEpoch = mealSaveEpoch.current;
 
   const content =
-    activeTab === "type_analysis" && mealFirst ? (
+    activeTab === "profile" ? (
+      scope?.mode==="account"&&accountPhotoAccess()?<AccountProfileReviewView scope={scope} isCurrentRoute={profileRouteCurrent}
+        onBack={()=>go(profileReturnTab.current)}
+        onStartIntro={()=>go("today")}
+        onProfileChanged={()=>{void loadIntroProfile(scope).then(profile=>{if(personalScopeCurrent(scope)){setIntroProfile(profile);setIntroStorageError(false)}}).catch(()=>{if(personalScopeCurrent(scope)){setIntroProfile(null);setIntroStorageError(true)}})}}/>:null
+    ) : activeTab === "type_analysis" && mealFirst ? (
       <VisualSleepEnergyDiscoveries moments={moments} checkIns={checkIns} onBack={() => go("today")}
         onReviewDay={(date) => go("timeline", date)}
         onEnergy={() => {
@@ -939,8 +957,8 @@ export default function App({
   if(!journalReady)return <main role="status" className="p-6">{language==="ar"?"جارٍ فتح السجل…":"Opening your journal…"}</main>;
   return (
     <div className="min-h-screen bg-[#F4EEE4] text-stone-900 pb-28 md:pb-0">
-      {introStorageError&&personalScopeCurrent(scope)&&<aside role="alert" data-testid="personal-profile-storage-error" className="p-3 text-sm bg-amber-50 text-amber-950">{language==="ar"?"تعذر فتح ملفك المحفوظ بأمان. لم تُحذف بياناتك. أعد تحميل الصفحة للمحاولة مجدداً.":"Your saved profile could not be opened safely. Your data has not been deleted. Reload the page to try again."}<button type="button" className="ms-2 underline" onClick={()=>window.location.reload()}>{language==="ar"?"إعادة التحميل":"Reload page"}</button></aside>}
-      {!mealFirst && !introStorageError && personalScopeCurrent(scope) && <VoiceFirstEntryOverlay
+      {activeTab!=="profile"&&introStorageError&&personalScopeCurrent(scope)&&<aside role="alert" data-testid="personal-profile-storage-error" className="p-3 text-sm bg-amber-50 text-amber-950">{language==="ar"?"تعذر فتح ملفك المحفوظ بأمان. لم تُحذف بياناتك. أعد تحميل الصفحة للمحاولة مجدداً.":"Your saved profile could not be opened safely. Your data has not been deleted. Reload the page to try again."}<button type="button" className="ms-2 underline" onClick={()=>window.location.reload()}>{language==="ar"?"إعادة التحميل":"Reload page"}</button></aside>}
+      {!mealFirst && activeTab!=="profile" && !introStorageError && personalScopeCurrent(scope) && <VoiceFirstEntryOverlay
         scope={scope}
         hasProfile={Boolean(introProfile)}
         onProfileSaved={profile=>{if(personalScopeCurrent(scope))setIntroProfile(profile)}}
@@ -970,9 +988,13 @@ export default function App({
       <div className={`md:hidden ${photoJourney ? "relative flex items-center px-4 py-3" : "fixed z-40 top-3 start-3"}`}>
         <LanguageChoice />
       </div>
+      {accountPhotoAccess()&&<div className="md:hidden px-4 pb-2">
+        <button type="button" data-testid="mobile-profile-nav" data-account-profile-entry="" aria-current={activeTab==="profile"?"page":undefined} onClick={()=>go("profile")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#D8CFBE] bg-white px-3 py-2 text-sm font-bold text-[#34453C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48] aria-[current=page]:bg-[#34453C] aria-[current=page]:text-white"><UserRound size={17} aria-hidden="true"/>{language==="ar"?"ملفي الشخصي":"My profile"}</button>
+      </div>}
       <div className="rhythm-workspace">
         <Header
           scope={scope}
+          showAccountProfile={accountPhotoAccess()}
           activeTab={activeTab}
           setActiveTab={go}
           onOpenAddModal={openCapture}

@@ -77,7 +77,7 @@ export interface FoodMoment {
   createdAt: number;
 }
 
-export type ActiveTab = 'today' | 'coach' | 'type_analysis' | 'timeline' | 'calendar' | 'stats' | 'favorites';
+export type ActiveTab = 'today' | 'profile' | 'coach' | 'type_analysis' | 'timeline' | 'calendar' | 'stats' | 'favorites';
 export type TimeOfDayPhase = 'morning' | 'midday' | 'evening';
 export type VoiceExplicitField =
   | 'sleep.durationHours' | 'sleep.quality' | 'sleep.wakeFeeling' | 'sleep.wakeCount' | 'sleep.awakeMinutes'

@@ -1,7 +1,7 @@
 import { AppLanguage } from '../i18n';
 import type { Scope } from '../auth/journalScope';
 import { JournalConflict } from '../auth/journalScope';
-import { LEGACY_INTRO_PROFILE_KEY, PersonalContextStorageError, readPersonalContextLocked, requirePersonalScope, withPersonalContext, writePersonalContextLocked } from '../auth/personalContext';
+import { LEGACY_INTRO_PROFILE_KEY, PersonalContextStorageError, personalContextKey, readPersonalContextLocked, requirePersonalScope, withPersonalContext, writePersonalContextLocked } from '../auth/personalContext';
 
 export const INTRO_PROFILE_STORAGE_KEY=LEGACY_INTRO_PROFILE_KEY;
 
@@ -181,4 +181,188 @@ export function loadIntroProfileLocked(scope:Scope):IntroProfile|null{
 
 export function loadIntroProfile(scope:Scope|undefined):Promise<IntroProfile|null>{
   return withPersonalContext(scope,()=>true,loadIntroProfileLocked);
+}
+
+/** Dedicated account review must not use the onboarding normalizer, which
+ * rebuilds the plan, discards unfamiliar fields and replaces confirmedAt. */
+export type AccountProfileFields = Pick<IntroProfile,'summary'|'priorities'|'preferences'>;
+export type AccountProfileReview = { raw:string; fields:AccountProfileFields; plan:PersonalFirstPlan };
+export type AccountProfileSaveResult =
+  | { kind:'saved'|'no-changes'; review:AccountProfileReview }
+  | { kind:'invalid'|'conflict'|'unchanged'|'unknown' };
+
+export const ACCOUNT_PROFILE_TEXT_LIMIT=420;
+export const ACCOUNT_PROFILE_LIST_LIMIT=5;
+
+const editableProfileKeys=['summary','priorities','preferences'] as const;
+type EditableProfileKey=typeof editableProfileKeys[number];
+type JsonValueSpan={start:number;end:number};
+const knownProfileKeys=new Set<string>([...editableProfileKeys,'rawIntro','confirmedAt','firstPlan']);
+const knownPlanKeys=new Set<string>(['title','rationale','focusAreas','firstStep','phase']);
+const jsonWhitespace=(value:string|undefined)=>value===' '||value==='\t'||value==='\r'||value==='\n';
+
+/** The strict existing reader has already parsed/validated this JSON object.
+ * Locate only immediate known fields lexically, without reserializing any
+ * opaque value (which may contain unsafe-integer spellings, overflow exponents,
+ * duplicate unknown keys, escapes or future metadata). */
+function objectValueSpans(raw:string,knownKeys:ReadonlySet<string>):Map<string,JsonValueSpan>|null {
+  const whitespace=(start:number)=>{let i=start;while(jsonWhitespace(raw[i]))i++;return i};
+  const stringEnd=(start:number)=>{
+    if(raw[start]!=='"')return -1;
+    for(let i=start+1;i<raw.length;i++){
+      if(raw[i]==='\\')i++;
+      else if(raw[i]==='"')return i+1;
+    }
+    return -1;
+  };
+  const valueEnd=(start:number)=>{
+    if(raw[start]==='"')return stringEnd(start);
+    if(raw[start]==='{'||raw[start]==='['){
+      let depth=0;
+      for(let i=start;i<raw.length;i++){
+        const token=raw[i];
+        if(token==='"'){const end=stringEnd(i);if(end<0)return -1;i=end-1}
+        else if(token==='{'||token==='[')depth++;
+        else if(token==='}'||token===']'){if(--depth===0)return i+1}
+      }
+      return -1;
+    }
+    let i=start;
+    while(i<raw.length&&!jsonWhitespace(raw[i])&&raw[i]!==','&&raw[i]!=='}'&&raw[i]!==']')i++;
+    return i>start?i:-1;
+  };
+  let i=whitespace(0);
+  if(raw[i]!=='{')return null;
+  i=whitespace(i+1);
+  const spans=new Map<string,JsonValueSpan>();
+  while(i<raw.length&&raw[i]!=='}'){
+    const end=stringEnd(i);
+    if(end<0)return null;
+    const name=JSON.parse(raw.slice(i,end)) as string;
+    i=whitespace(end);
+    if(raw[i]!==':')return null;
+    const start=whitespace(i+1), finish=valueEnd(start);
+    if(finish<0)return null;
+    if(knownKeys.has(name)){
+      // A repeated known field is ambiguous even if the spelling is escaped.
+      // Unknown duplicate keys are left exactly as they were.
+      if(spans.has(name))return null;
+      spans.set(name,{start,end:finish});
+    }
+    i=whitespace(finish);
+    if(raw[i]==='}')break;
+    if(raw[i]!==',')return null;
+    i=whitespace(i+1);
+  }
+  return raw[i]==='}'&&whitespace(i+1)===raw.length&&spans.size===knownKeys.size?spans:null;
+}
+
+function profileValueSpans(raw:string):Map<EditableProfileKey,JsonValueSpan>|null {
+  const top=objectValueSpans(raw,knownProfileKeys);
+  const plan=top?.get('firstPlan');
+  // The confirmed plan is displayed as well. Ambiguous known plan fields
+  // cannot be reviewed truthfully, but unknown nested duplicates stay intact.
+  if(!top||!plan||!objectValueSpans(raw.slice(plan.start,plan.end),knownPlanKeys))return null;
+  return new Map(editableProfileKeys.map(key=>[key,top.get(key)!]));
+}
+
+function patchProfileValueTokens(raw:string,spans:Map<EditableProfileKey,JsonValueSpan>,patch:Partial<AccountProfileFields>):string {
+  const changed=editableProfileKeys.flatMap(key=>{
+    const value=patch[key],span=spans.get(key);
+    return value!==undefined&&span?[{...span,text:JSON.stringify(value)}]:[];
+  }).sort((a,b)=>a.start-b.start);
+  const parts:string[]=[];
+  let cursor=0;
+  for(const entry of changed){parts.push(raw.slice(cursor,entry.start),entry.text);cursor=entry.end}
+  parts.push(raw.slice(cursor));
+  return parts.join('');
+}
+
+function accountReview(raw:string,profile:IntroProfile):AccountProfileReview {
+  return {raw,fields:{summary:profile.summary,priorities:[...profile.priorities],preferences:[...profile.preferences]},plan:{
+    title:profile.firstPlan.title,rationale:profile.firstPlan.rationale,focusAreas:[...profile.firstPlan.focusAreas],firstStep:profile.firstPlan.firstStep,phase:profile.firstPlan.phase,
+  }};
+}
+
+export function readAccountProfileReview(scope:Scope|undefined,guard:()=>boolean=()=>true):Promise<AccountProfileReview|null> {
+  const valid=()=>scope?.mode==='account'&&guard();
+  return withPersonalContext(scope,valid,current=>{
+    const snapshot=readIntroSnapshotLocked(current);
+    requirePersonalScope(current,valid);
+    if(snapshot.raw===null||!snapshot.profile)return null;
+    if(!profileValueSpans(snapshot.raw))throw new PersonalContextStorageError();
+    return accountReview(snapshot.raw,snapshot.profile);
+  });
+}
+
+function sameList(a:readonly string[],b:readonly string[]):boolean {
+  return a.length===b.length&&a.every((item,i)=>item===b[i]);
+}
+function boundedList(value:unknown):value is string[] {
+  return isStringList(value)&&value.length<=ACCOUNT_PROFILE_LIST_LIMIT&&value.every(item=>Boolean(item.trim())&&item.length<=ACCOUNT_PROFILE_TEXT_LIMIT);
+}
+
+/** Only explicitly edited fields are validated/changed. Older valid records
+ * with longer untouched text are never truncated. No retries or auto merge. */
+export function profileReviewPatch(previous:AccountProfileFields,draft:AccountProfileFields):Partial<AccountProfileFields>|null {
+  if(typeof draft.summary!=='string'||!isStringList(draft.priorities)||!isStringList(draft.preferences))return null;
+  const patch:Partial<AccountProfileFields>={};
+  if(draft.summary!==previous.summary) {
+    if(draft.summary.length>ACCOUNT_PROFILE_TEXT_LIMIT)return null;
+    patch.summary=draft.summary;
+  }
+  for(const key of ['priorities','preferences'] as const) {
+    if(!sameList(draft[key],previous[key])){
+      if(!boundedList(draft[key]))return null;
+      patch[key]=[...draft[key]];
+    }
+  }
+  return patch;
+}
+
+export async function patchAccountProfileReview(scope:Scope|undefined,expectedRaw:string,draft:AccountProfileFields,guard:()=>boolean=()=>true):Promise<AccountProfileSaveResult> {
+  const valid=()=>scope?.mode==='account'&&guard();
+  try {
+    return await withPersonalContext(scope,valid,current=>{
+      const previous=readIntroSnapshotLocked(current);
+      requirePersonalScope(current,valid);
+      if(previous.raw!==expectedRaw||!previous.profile)return {kind:'conflict'};
+      const spans=profileValueSpans(previous.raw);
+      if(!spans)return {kind:'conflict'};
+      const patch=profileReviewPatch(previous.profile,draft);
+      if(!patch)return {kind:'invalid'};
+      if(!Object.keys(patch).length)return {kind:'no-changes',review:accountReview(previous.raw,previous.profile)};
+      // Replace only the explicitly changed top-level value tokens. Preserve
+      // all other source bytes, including lexical values JSON.parse cannot
+      // represent losslessly. Re-validate the resulting known fields.
+      const nextRaw=patchProfileValueTokens(previous.raw,spans,patch);
+      const next:unknown=JSON.parse(nextRaw);
+      if(!isConfirmedIntroProfile(next)||next.summary!==draft.summary||!sameList(next.priorities,draft.priorities)||!sameList(next.preferences,draft.preferences))return {kind:'conflict'};
+      requirePersonalScope(current,valid);
+      const key=personalContextKey('intro',current);
+      if(localStorage.getItem(key)!==expectedRaw)return {kind:'conflict'};
+      requirePersonalScope(current,valid);
+      // A storage implementation may commit and then throw. Only exact
+      // readback establishes durable success or known unchanged state.
+      try { localStorage.setItem(key,nextRaw); } catch { /* classify below */ }
+      try {
+        requirePersonalScope(current,valid);
+        const actual=localStorage.getItem(key);
+        requirePersonalScope(current,valid);
+        if(actual===nextRaw)return {kind:'saved',review:accountReview(actual,next)};
+        if(actual===expectedRaw)return {kind:'unchanged'};
+      } catch { /* after an attempted write the result is unknown */ }
+      return {kind:'unknown'};
+    });
+  } catch { return {kind:'conflict'}; }
+}
+
+/** Translate only the known built-in plan labels. An older non-Arabic plan
+ * is not newly generated or silently substituted with generic instructions. */
+export function accountProfilePlanForDisplay(plan:PersonalFirstPlan,language:AppLanguage):{plan:PersonalFirstPlan;omitted:boolean}{
+  const translated=localizeIntroPlanFallback(plan,language);
+  if(language!=='ar')return {plan:translated,omitted:false};
+  const visible=(value:string)=>!value||isArabicPresentation(value);
+  return {plan:{...translated,title:visible(translated.title)?translated.title:'',rationale:visible(translated.rationale)?translated.rationale:'',firstStep:visible(translated.firstStep)?translated.firstStep:'',focusAreas:translated.focusAreas.filter(visible)},
+    omitted:!visible(translated.title)||!visible(translated.rationale)||!visible(translated.firstStep)||translated.focusAreas.some(item=>!visible(item))};
 }
