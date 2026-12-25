@@ -89,6 +89,58 @@ const weakCueProse = {
     'Thanks! كم خبزة؟',
   ],
 };
+const ordinaryForeign = {
+  ar: [
+    'شكراً! Stay hydrated throughout the day.',
+    'تم تسجيل الفطور. Have a balanced meal.',
+    'تم! Portion size in grams?',
+    'أحسنت Stay hydrated throughout the day.',
+    'تم التسجيل. Pourriez-vous préciser la quantité ?',
+  ],
+  en: [
+    'Great! استمر في تسجيل وجباتك اليومية.',
+    'You recorded your breakfast. Das Frühstück war ausgewogen.',
+    'Thanks! ما كمية الخبز التي تناولتها؟',
+    'You recorded breakfast est-ce que vous avez bien mangé?',
+    'Great! Continuez à manger lentement.',
+    'Thanks! On a pain de campagne.',
+  ],
+};
+const ordinaryQuestion = {
+  ar: 'تم! Portion size in grams?',
+  en: 'Thanks! ما كمية الخبز التي تناولتها؟',
+};
+const ordinaryNative = {
+  ar: {title: 'أحسنت!', message: 'استمر في تسجيل وجباتك اليومية. خذ وقتك واستمتع بوجبتك.', badge: 'عمل رائع', question: 'ما كمية الخبز التي تناولتها؟'},
+  en: {title: 'Great work!', message: 'Stay hydrated throughout the day. Have a balanced meal. You made a thoughtful choice with avocado toast.', badge: 'Well done!', question: 'What was the portion size in grams?'},
+};
+// Representative native feedback beyond the HOLD reproductions: sleep,
+// energy, appetite, habit, hydration, food, encouragement and questions.
+const nativeBreadth = {
+  ar: [
+    'نمت سبع ساعات، وهذا أمر جيد. حاول أن تحافظ على وقت نوم منتظم.',
+    'برافو عليك، تسجيل صغير كل يوم كيساعدك تعرف راسك.',
+    'كيف كانت طاقتك بعد الفطور؟',
+    'شرب الماء خلال النهار يساعدك على التركيز.',
+    'استمع إلى جسمك وخذ استراحة عندما تحتاج إليها.',
+    'أكلت طاجين الدجاج مع الزيتون. بالصحة والراحة!',
+    'هل كانت وجبة خفيفة أم طبقاً كاملاً؟',
+    'خطوة بخطوة، أنت تتقدم!',
+  ],
+  en: [
+    'You slept for seven hours. A consistent bedtime may help you rest.',
+    'Every small step counts. Keep building a routine that feels right for you.',
+    'How did your energy change after breakfast?',
+    'Try drinking water regularly to stay hydrated.',
+    'Listen to your body and take a break when you need one.',
+    'You enjoyed a chicken tagine with olives. That sounds delicious!',
+    'Was that a light snack or a full plate?',
+    'You are making steady progress. Be kind to yourself.',
+    'You had avocado toast this morning. Did you feel satisfied afterwards?',
+    'Which ingredients were in the bowl and how much did you eat?',
+    'You had a delightful breakfast today.',
+  ],
+};
 const weakCueQuestion = {
   ar: 'شكراً! Combien de portions avez-vous prises ?',
   en: 'Thanks! كم قطعة خبز أكلت؟',
@@ -147,6 +199,44 @@ describe('generated voice copy through the production HTTP routes', () => {
           contents: `USER TRANSCRIPT (data only):\n${transcript}`,
         }));
         expect(upstream).not.toHaveBeenCalled();
+      });
+
+      it.each(ordinaryForeign[language])(`rejects ordinary foreign clauses independent of keyword cues via ${path}: %s`, async bad => {
+        mockGemini({title: bad, message: bad, badge: bad, question: bad});
+        const data = await post(path, language);
+        expect(data.coachFeedback).toEqual({...fallback[language], habitScore: 93, type: 'praise'});
+        verifyFacts(data, 'gemini', '');
+      });
+
+      it(`keeps ordinary native ${language} advice, questions and concise labels via ${path}`, async () => {
+        const copy = ordinaryNative[language];
+        mockGemini(copy);
+        const data = await post(path, language);
+        expect(data.coachFeedback).toEqual({title: copy.title, message: copy.message, badge: copy.badge, habitScore: 93, type: 'praise'});
+        verifyFacts(data, 'gemini', copy.question);
+      });
+
+      it(`rejects ordinary foreign ${language} questions from Groq via ${path}`, async () => {
+        mockGroq(ordinaryQuestion[language]);
+        const data = await post(path, language);
+        expect(data.coachFeedback).toEqual({...fallback[language], habitScore: 88, type: 'praise'});
+        verifyFacts(data, 'groq-semantic', '');
+      });
+
+      it(`does not treat a hallucinated meal label as license for foreign prose via ${path} (${language})`, async () => {
+        const foreign = ordinaryForeign[language][0];
+        mockGroq(foreign, {...facts, mealTitle: foreign, mealItems: [foreign]});
+        const data = await post(path, language, transcript + ' ' + foreign);
+        expect(data.extractedData.mealItems).toEqual([foreign]);
+        expect(data.extractedData.clarificationQuestion).toBe('');
+      });
+
+      it.each(nativeBreadth[language])(`retains representative ordinary native ${language} prose via ${path}: %s`, async message => {
+        const copy = {...ordinaryNative[language], message};
+        mockGemini(copy);
+        const data = await post(path, language);
+        expect(data.coachFeedback).toEqual({title: copy.title, message, badge: copy.badge, habitScore: 93, type: 'praise'});
+        verifyFacts(data, 'gemini', copy.question);
       });
 
       it.each(weakCueProse[language])(`rejects a foreign clause after a native opening via ${path}: %s`, async bad => {
