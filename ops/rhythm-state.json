@@ -3,19 +3,13 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 590,
-  "head": "ae27294ec4610ea3b3454ded9dcf543e176c08ea",
+  "head": "51e289685f8e43b491c04277cfda9977442b8600",
   "base": "aebecd88ad86bb97e934aab4ea67b51dffb84f7a",
-  "tree": "ceca67d6be8f03d5c2427d6ca485b85fddae984d",
+  "tree": "a95cd8f39403361cacc535bfab74db4cd0510006",
   "branch": "feat/549-account-photo-day",
   "owner": "a7f8e04e-4669-4455-885f-a96bf10bfaeb",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-PHOTO-DAY-01"
-  },
-  "qa": {
-    "verdict": "HOLD",
-    "run": "qa-590-account-day-retained-routes-20261225T193321Z",
-    "unit": 2048,
-    "browser": 4
   }
 }
