@@ -11,5 +11,11 @@
   "source": {
     "issue": 550,
     "backlog": "RHY-550-VOICE-MIXED-PROSE-01"
+  },
+  "qa": {
+    "verdict": "HOLD",
+    "run": "qa-587-mixed-prose-hold-20261225T015600Z",
+    "unit": 12,
+    "browser": 0
   }
 }
