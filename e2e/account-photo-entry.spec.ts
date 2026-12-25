@@ -12,8 +12,8 @@ const old: FoodMoment = { id: 'existing-older', date: oldDate, title: 'Synthetic
 const profile = (id: string) => ({ summary: `Test profile ${id}`, priorities: [], preferences: [], rawIntro: `Test profile ${id}`, confirmedAt: 1, firstPlan: { title: `Test profile ${id}`, rationale: '', firstStep: 'Test plan', focusAreas: [], phase: 'midday' } });
 const session = (id: string) => ({ user: { id, email: `${id}@example.invalid` }, access_token: `synthetic-${id}`, refresh_token: `synthetic-refresh-${id}`, expires_at: 4102444800 });
 const C = {
-  en: { photo: 'Log a meal with a photo', journal: 'Journal', today: 'Today’s meals', own: 'Your own photo', save: 'Save meal', disclosure: 'Your photo is saved in your journal and may sync to your account. It is not automatically analyzed.', local: 'Your photo stays on this device and is not analyzed.', close: 'Close', edit: 'Edit', guest: /Log your first meal/, account: 'Open account', signin: 'Sign in', signout: 'Sign out', email: 'Email address', password: 'Password', quota: /Browser storage is full/, conflict: /The journal changed/ },
-  ar: { photo: 'سجّل وجبة بالصورة', journal: 'اليوميات', today: 'وجبات اليوم', own: 'صورتي الخاصة', save: 'احفظ الوجبة', disclosure: 'تُحفظ صورتك في يومياتك وقد تتم مزامنتها مع حسابك. ولا تُحلَّل تلقائياً.', local: 'تبقى الصورة على هذا الجهاز ولا يتم تحليلها.', close: 'إغلاق', edit: 'تعديل', guest: /سجّل أول وجبة/, account: 'فتح الحساب', signin: 'تسجيل الدخول', signout: 'تسجيل الخروج', email: 'البريد الإلكتروني', password: 'كلمة المرور', quota: /مساحة تخزين المتصفح ممتلئة/, conflict: /تغيّر السجل/ },
+  en: { photo: 'Log a meal with a photo', journal: 'Journal', today: 'Today’s meals', own: 'Your own photo', save: 'Save meal', disclosure: 'Your photo is saved in your journal and may sync to your account. It is not automatically analyzed.', local: 'Your photo stays on this device and is not analyzed.', close: 'Close', edit: 'Edit', guest: /Log your first meal/, device: /Start on this device/, account: 'Open account', signin: 'Sign in', signout: 'Sign out', email: 'Email address', password: 'Password', quota: /Browser storage is full/, conflict: /The journal changed/ },
+  ar: { photo: 'سجّل وجبة بالصورة', journal: 'اليوميات', today: 'وجبات اليوم', own: 'صورتي الخاصة', save: 'احفظ الوجبة', disclosure: 'تُحفظ صورتك في يومياتك وقد تتم مزامنتها مع حسابك. ولا تُحلَّل تلقائياً.', local: 'تبقى الصورة على هذا الجهاز ولا يتم تحليلها.', close: 'إغلاق', edit: 'تعديل', guest: /سجّل أول وجبة/, device: /ابدأ على هذا الجهاز/, account: 'فتح الحساب', signin: 'تسجيل الدخول', signout: 'تسجيل الخروج', email: 'البريد الإلكتروني', password: 'كلمة المرور', quota: /مساحة تخزين المتصفح ممتلئة/, conflict: /تغيّر السجل/ },
 } as const;
 type Locale = keyof typeof C;
 type Cloud = { user_id: string; moments: FoodMoment[]; check_ins: unknown[] };
@@ -273,7 +273,25 @@ for (const locale of ['ar', 'en'] as const) {
     await expect.poll(()=>page.evaluate(()=>(window as unknown as {__pendingPhoto:()=>number}).__pendingPhoto())).toBe(1);
     await expect(dialog(page).getByRole('button',{name:c.save})).toBeDisabled();
     const second=await context.newPage();await start(second,locale);
-    const logout=async()=>{await second.getByRole('button',{name:c.account}).click();await second.getByRole('button',{name:c.signout,exact:true}).click()};
+    const logout=async()=>{
+      // Hold the real logout request until the choice UI has rendered. A visible
+      // but enabled guest action would silently ignore a click while logout is busy.
+      let release!: () => void;
+      let received!: () => void;
+      const held = new Promise<void>(resolve => { release = resolve; });
+      const entered = new Promise<void>(resolve => { received = resolve; });
+      await second.route('**/auth/v1/logout', async route => {
+        received();await held;await route.fulfill({ status: 204 });
+      }, { times: 1 });
+      await second.getByRole('button',{name:c.account}).click();
+      await second.getByRole('button',{name:c.signout,exact:true}).click();
+      try {
+        await entered;
+        await expect(second.getByRole('button',{name:c.guest})).toBeDisabled();
+        await expect(second.getByRole('button',{name:c.device})).toBeDisabled();
+        await expect(dialog(second)).toHaveCount(0);
+      } finally {release();}
+    };
     const guest=async()=>{await second.getByRole('button',{name:c.guest}).click();await expect(dialog(second)).toBeVisible();await expect(dialog(second).getByText(c.local)).toBeVisible();await expect(dialog(second).getByTestId('account-photo-disclosure')).toHaveCount(0)};
     const login=async(id:string)=>{await second.getByRole('button',{name:c.account}).click();await second.getByRole('button',{name:new RegExp(`^${c.signin}`)}).click();await second.getByLabel(c.email).fill(`${id}@example.invalid`);await second.getByLabel(c.password).fill('synthetic-password');await second.getByRole('button',{name:c.signin,exact:true}).click();await sameAccount(second,locale,id)};
     await logout();await guest();await dialog(second).getByTestId('visual-dish-falafel-plate').click();await dialog(second).getByRole('button',{name:c.save}).click();await expect(dialog(second)).toHaveCount(0);
