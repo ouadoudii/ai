@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-PHOTO-DAY-01"
+  },
+  "qa": {
+    "verdict": "HOLD",
+    "run": "qa-590-account-day-retained-routes-20261225T193321Z",
+    "unit": 2048,
+    "browser": 4
   }
 }
