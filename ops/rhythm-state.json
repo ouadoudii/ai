@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 587,
+  "head": "6ded37ef60ce9bc849be6162ae346ed8d76ca214",
   "base": "398543b23af82fc829c806f9794a2799d76729e3",
-  "tree": null,
+  "tree": "f6136434cc8329a5de74ec31f3913c53111bf825",
   "branch": "fix/550-voice-mixed-prose",
   "owner": "8c6388b5-1bc2-45c6-b69e-d0204d5082dd",
   "source": {
