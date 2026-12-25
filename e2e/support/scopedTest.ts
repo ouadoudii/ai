@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, type BrowserContext } from '@playwright/test';
 export * from '@playwright/test';
 
 // These are synthetic browser fixtures, not the old private production keys.
@@ -7,9 +7,8 @@ export * from '@playwright/test';
 // mode, session, or bypass authentication. A marker is consumed immediately,
 // so a later account/guest receives no prior fixture unless a test explicitly
 // seeds a new one. Production never sees or uses these test-only markers.
-export const test = base.extend<{scopedFixture: void}>({
-  scopedFixture:[async({context},use)=>{
-    await context.addInitScript(()=>{
+export async function installScopedFixtures(context: BrowserContext) {
+  await context.addInitScript(()=>{
       const introFixture='rhythm_e2e_intro_fixture';
       const coachFixture='rhythm_e2e_coach_fixture';
       const scopeKey='nimmapp_journal_scope_v1';
@@ -51,7 +50,12 @@ export const test = base.extend<{scopedFixture: void}>({
         }
       };
       attach();
-    });
+  });
+}
+
+export const test = base.extend<{scopedFixture: void}>({
+  scopedFixture:[async({context},use)=>{
+    await installScopedFixtures(context);
     await use();
   },{auto:true}],
 });

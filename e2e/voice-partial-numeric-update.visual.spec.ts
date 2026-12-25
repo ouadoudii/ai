@@ -1,4 +1,4 @@
-import { devices, expect, test, type Browser, type Page } from './support/scopedTest';
+import { devices, expect, installScopedFixtures, test, type Browser, type Page } from './support/scopedTest';
 
 async function installHarness(page: Page, transcript: string) {
   await page.addInitScript((text: string) => {
@@ -30,6 +30,7 @@ async function installHarness(page: Page, transcript: string) {
 
 async function exercise(browser: Browser, mobile: boolean) {
   const context = await browser.newContext(mobile ? devices['Pixel 7'] : {viewport:{width:1280,height:900}});
+  await installScopedFixtures(context);
   const page = await context.newPage();
   const transcript = 'Actually I woke up twice; otherwise keep what I told you.';
   await installHarness(page,transcript);

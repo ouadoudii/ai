@@ -1,4 +1,4 @@
-import { devices, expect, test, type Browser } from './support/scopedTest';
+import { devices, expect, installScopedFixtures, test, type Browser } from './support/scopedTest';
 
 const layouts = ['desktop', 'mobile'] as const;
 
@@ -7,6 +7,7 @@ async function createPage(browser: Browser, layout: typeof layouts[number], with
     ...devices[layout === 'desktop' ? 'Desktop Chrome' : 'Pixel 7'],
     baseURL: 'http://127.0.0.1:4173',
   });
+  await installScopedFixtures(context);
   const page = await context.newPage();
   await page.addInitScript((seedMoment) => {
     localStorage.setItem('rhythm_ui_language_v2', 'ar');

@@ -52,6 +52,13 @@ async function setup(context:BrowserContext,baseURL:string,locale:'ar'|'en',post
 }
 const accountButton=(page:Page)=>page.getByRole('button',{name:/Open account|فتح الحساب/});
 const account=async(page:Page,id:string)=>await expect(accountButton(page)).toContainText(`${id}@example.invalid`);
+// Account navigation is intentionally inert during first-run onboarding.
+// Verify the real active identity independently before opening that gate.
+const accountIdentity=async(page:Page,id:string)=>await expect.poll(()=>page.evaluate(()=>{
+  const scope=JSON.parse(localStorage.getItem('nimmapp_journal_scope_v1')||'null');
+  const auth=JSON.parse(localStorage.getItem('cary_auth_session_v1')||'null');
+  return {mode:localStorage.getItem('cary_access_mode_v1'),scopeMode:scope?.mode,accountId:scope?.accountId,sessionId:auth?.user?.id};
+})).toEqual({mode:'account',scopeMode:'account',accountId:id,sessionId:id});
 const coach=async(page:Page)=>page.getByTestId('desktop-coach-nav').or(page.getByTestId('mobile-coach-nav')).filter({visible:true}).click();
 const send=async(page:Page,text:string)=>{
   await page.getByTestId('cary-chat-composer').fill(text);
@@ -66,7 +73,7 @@ const login=async(page:Page,id:string)=>{
   await page.getByLabel(/Email address|البريد الإلكتروني/).fill(`${id}@example.invalid`);
   await page.getByLabel(/Password|كلمة المرور/).fill('synthetic-password');
   await page.getByRole('button',{name:/^(Sign in|تسجيل الدخول)$/}).click();
-  await account(page,id);
+  await accountIdentity(page,id);
 };
 const buildProfile=async(page:Page,text:string)=>{
   await expect(page.getByTestId('voice-first-entry-overlay')).toBeVisible();
@@ -86,9 +93,9 @@ for(const locale of ['ar','en'] as const){
   const aChat='SYNTHETIC_A_PRIVATE_CHAT',bChat='SYNTHETIC_B_PRIVATE_CHAT',guestChat='SYNTHETIC_GUEST_PRIVATE_CHAT';
   test(`personal context is isolated across A → guest → B → A, with raw legacy inert (${locale})`,async({page,context,baseURL})=>{
     const posts:any[]=[];await setup(context,baseURL!,locale,posts);
-    await page.goto('/');await account(page,a);
+    await page.goto('/');await accountIdentity(page,a);
     await expect(page.getByText(legacyProfile,{exact:true})).toHaveCount(0);
-    await buildProfile(page,aProfile);
+    await buildProfile(page,aProfile);await account(page,a);
     await coach(page);await expect(page.getByText(legacyChat,{exact:true})).toHaveCount(0);
     await send(page,aChat);
     await expect.poll(()=>scopedRaw(page,'coach','account:'+a)).toContain(aChat);
@@ -105,7 +112,7 @@ for(const locale of ['ar','en'] as const){
     await coach(page);await expect(page.getByText(guestChat,{exact:true})).toBeVisible();
     await login(page,b);
     await expect(page.getByText(aProfile,{exact:true})).toHaveCount(0);
-    await buildProfile(page,bProfile);await coach(page);
+    await buildProfile(page,bProfile);await account(page,b);await coach(page);
     await expect(page.getByText(aChat,{exact:true})).toHaveCount(0);
     await expect(page.getByText(guestChat,{exact:true})).toHaveCount(0);
     await send(page,bChat);
@@ -123,7 +130,7 @@ for(const locale of ['ar','en'] as const){
     await expect(page.getByTestId('voice-first-entry-overlay')).toBeVisible();
     // The guest gate is modal; complete a new synthetic profile before login.
     await buildProfile(page,locale==='ar'?'ملف الضيف الجديد':'New guest profile');
-    await login(page,a);
+    await login(page,a);await account(page,a);
     await expect(page.getByTestId('personal-plan-home-card')).toContainText(aProfile);
     await coach(page);await expect(page.getByText(aChat,{exact:true})).toBeVisible();
     await expect(page.getByText(bChat,{exact:true})).toHaveCount(0);
@@ -140,11 +147,11 @@ for(const locale of ['ar','en'] as const){
     const posts:any[]=[];let release!:()=>void;let started=false;
     const pending=new Promise<void>(resolve=>{release=resolve});
     await setup(context,baseURL!,locale,posts,{gate:pending,started:()=>{started=true},match:aChat});
-    await page.goto('/');await account(page,a);await buildProfile(page,aProfile);await coach(page);
+    await page.goto('/');await accountIdentity(page,a);await buildProfile(page,aProfile);await account(page,a);await coach(page);
     await send(page,aChat);await expect.poll(()=>started).toBe(true);
     const second=await context.newPage();await second.goto('/');await account(second,a);
     await logout(second);await guest(second);await buildProfile(second,guestProfile);
-    await login(second,b);await buildProfile(second,bProfile);await coach(second);
+    await login(second,b);await buildProfile(second,bProfile);await account(second,b);await coach(second);
     await expect(page.getByRole('alert')).toContainText(/account or journal storage changed|تغيّر الحساب/);
     await expect(page.getByText(aChat,{exact:true})).toHaveCount(0);
     release();
@@ -162,15 +169,15 @@ for(const locale of ['ar','en'] as const){
     const pending=new Promise<void>(resolve=>{release=resolve});
     const late=locale==='ar'?'ملف قديم معلق':'SYNTHETIC_LATE_PROFILE';
     await setup(context,baseURL!,locale,posts,{gate:pending,started:()=>{started=true},match:late});
-    await page.goto('/');await account(page,a);
+    await page.goto('/');await accountIdentity(page,a);
     await page.getByTestId('voice-first-entry-form').click();
     await page.getByTestId('onboarding-goal').fill(late);
     await page.getByTestId('onboarding-form-save').click();
     await expect.poll(()=>started).toBe(true);
-    const second=await context.newPage();await second.goto('/');await account(second,a);
-    await buildProfile(second,aProfile);
+    const second=await context.newPage();await second.goto('/');await accountIdentity(second,a);
+    await buildProfile(second,aProfile);await account(second,a);
     await logout(second);await guest(second);await buildProfile(second,guestProfile);
-    await login(second,b);await buildProfile(second,bProfile);
+    await login(second,b);await buildProfile(second,bProfile);await account(second,b);
     await expect(page.getByRole('alert')).toContainText(/account or journal storage changed|تغيّر الحساب/);
     release();
     await expect(second.getByTestId('personal-plan-home-card')).toContainText(bProfile);
@@ -185,7 +192,7 @@ for(const locale of ['ar','en'] as const){
     const pending=new Promise<void>(resolve=>{release=resolve});
     const late=locale==='ar'?'ملف ملغى خاص':'SYNTHETIC_CANCELLED_PROFILE';
     await setup(context,baseURL!,locale,posts,{gate:pending,started:()=>{started=true},match:late});
-    await page.goto('/');await account(page,a);
+    await page.goto('/');await accountIdentity(page,a);
     await page.getByTestId('voice-first-entry-form').click();
     await page.getByTestId('onboarding-goal').fill(late);
     await page.getByTestId('onboarding-form-save').click();
@@ -193,7 +200,7 @@ for(const locale of ['ar','en'] as const){
     await page.getByTestId('voice-first-entry-back').click();
     release();
     await expect(page.getByTestId('voice-first-entry-form')).toBeVisible();
-    await buildProfile(page,aProfile);
+    await buildProfile(page,aProfile);await account(page,a);
     expect(await scopedRaw(page,'intro','account:'+a)).toContain(aProfile);
     expect(await scopedRaw(page,'intro','account:'+a)).not.toContain(late);
   });
