@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 586,
-  "head": "d099b4eba44f0558639b521b8e56e74e379e17ff",
-  "base": "2e93a84f0b85ecdb7c2bf00a9598bd5e54dd75bf",
-  "tree": "ffee446a1cb334739ef9ba20379a54ab2ea8e9ec",
-  "branch": "fix/445-ci-node24-actions",
-  "owner": "25661d9e-b092-48d4-a142-ce47d0514c8c",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "398543b23af82fc829c806f9794a2799d76729e3",
+  "tree": null,
+  "branch": "fix/550-voice-mixed-prose",
+  "owner": "8c6388b5-1bc2-45c6-b69e-d0204d5082dd",
   "source": {
-    "issue": 445,
-    "backlog": "RHY-445-CI-NODE24-ACTIONS-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-586-node24-independent-20261225T003700Z",
-    "unit": 19,
-    "browser": 0
-  },
-  "ci": {
-    "run": 51694773427,
-    "conclusion": "success",
-    "jobs": [
-      159801643052,
-      159801643493,
-      159802073327,
-      159810840158
-    ]
-  },
-  "merge": "398543b23af82fc829c806f9794a2799d76729e3",
-  "deployment": "dpl_3Vx1UqmAcgExqgRw7kwpwR96NF43",
-  "smoke": 51698261991,
-  "mainCi": 51698028489
+    "issue": 550,
+    "backlog": "RHY-550-VOICE-MIXED-PROSE-01"
+  }
 }
