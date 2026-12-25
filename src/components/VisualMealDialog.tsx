@@ -12,6 +12,7 @@ type SaveResult = true | 'quota' | 'storage' | 'partial' | 'conflict';
 type Props = {
   initialMoment: FoodMoment | null;
   initialCategory?: MomentCategory | null;
+  accountJournal?: boolean;
   onClose: () => void;
   onSave: (data: Omit<FoodMoment, 'id' | 'createdAt'>) => SaveResult | Promise<SaveResult>;
 };
@@ -21,6 +22,7 @@ const text = {
     add: 'سجّل وجبة', edit: 'عدّل الوجبة', intro: 'اختر صورة الطبق الأقرب إلى وجبتك.',
     meal: 'نوع الوجبة (اختياري)', dishes: 'صور الأطباق', unlisted: 'طبقي ليس هنا',
     ownPhoto: 'صورتي الخاصة', photoLocal: 'تبقى الصورة على هذا الجهاز ولا يتم تحليلها.',
+    photoAccount: 'تُحفظ صورتك في يومياتك وقد تتم مزامنتها مع حسابك. ولا تُحلَّل تلقائياً.',
     replacePhoto: 'استبدل الصورة', removePhoto: 'أزل الصورة', preview: 'معاينة صورتك',
     readingPhoto: 'جارٍ تجهيز الصورة…', photoError: 'تعذر فتح الصورة. جرّب صورة أخرى (مثل JPEG أو PNG) أو تابع بدونها.',
     fullness: 'كيف كان شعورك بالشبع؟ (اختياري)', skip: 'تخطَّ', close: 'إغلاق', cancel: 'إلغاء', save: 'احفظ الوجبة',
@@ -29,6 +31,7 @@ const text = {
     add: 'Log a meal', edit: 'Edit meal', intro: 'Choose the picture that best matches what you ate.',
     meal: 'Meal type (optional)', dishes: 'Dish pictures', unlisted: 'My dish isn’t here',
     ownPhoto: 'Your own photo', photoLocal: 'Your photo stays on this device and is not analyzed.',
+    photoAccount: 'Your photo is saved in your journal and may sync to your account. It is not automatically analyzed.',
     replacePhoto: 'Replace photo', removePhoto: 'Remove photo', preview: 'Preview of your photo',
     readingPhoto: 'Preparing photo…', photoError: 'Could not open this photo. Try a different image (such as JPEG or PNG) or continue without it.',
     fullness: 'How full did you feel? (optional)', skip: 'Skip', close: 'Close', cancel: 'Cancel', save: 'Save meal',
@@ -46,13 +49,14 @@ const isMealChoice = (selection: MealSelection | undefined, photo: unknown) =>
   Boolean(getCatalogDish(selection)) || selection?.kind === 'unlisted' ||
   (selection?.kind === 'own-photo' && isLocalPhoto(photo));
 
-export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMoment, onClose, onSave }) => {
+export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMoment, accountJournal = false, onClose, onSave }) => {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const copy = text[locale];
   const modal = React.useRef<HTMLDialogElement>(null);
   const dismiss = React.useRef<HTMLButtonElement>(null);
   const heading = React.useId();
+  const disclosure = React.useId();
   const filePicker = React.useRef<HTMLInputElement>(null);
   const photoRequest = React.useRef(0);
   const hasImportedPhoto = initialMoment?.mealSelection?.kind === 'own-photo';
@@ -191,6 +195,7 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
         <button ref={dismiss} type="button" aria-label={copy.close} className={choiceStyle} onClick={onClose}><X size={19} aria-hidden="true" /></button>
       </div>
       <div className="space-y-4 px-3 py-3 sm:px-5">
+        {accountJournal && <p id={disclosure} data-testid="account-photo-disclosure" className="rounded-xl bg-[#F5F0E7] px-3 py-2 text-xs leading-relaxed text-stone-700">{copy.photoAccount}</p>}
         <fieldset>
           <legend className="mb-2 px-1 text-sm font-bold text-stone-700">{copy.dishes}</legend>
           <div data-testid="visual-dish-grid" className="grid grid-cols-2 items-stretch gap-2 rounded-2xl border border-stone-200 bg-[#FAF7F2] p-2 min-[360px]:grid-cols-3">
@@ -212,12 +217,12 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
           <input ref={filePicker} type="file" data-testid="visual-meal-file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" hidden onChange={preparePhoto} />
           {selection?.kind === 'own-photo' && photo && <img src={photo} alt={copy.preview} data-testid="visual-meal-photo-preview" className="mb-2 max-h-40 w-full rounded-lg bg-stone-100 object-contain" />}
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={`inline-flex items-center gap-2 ${choiceStyle}`} disabled={readingPhoto} onClick={() => filePicker.current?.click()}>
+            <button type="button" className={`inline-flex items-center gap-2 ${choiceStyle}`} disabled={readingPhoto} aria-describedby={accountJournal ? disclosure : undefined} onClick={() => filePicker.current?.click()}>
               <ImagePlus size={17} aria-hidden="true" />{photo ? copy.replacePhoto : copy.ownPhoto}
             </button>
             {photo && <button type="button" className={choiceStyle} onClick={() => choose(undefined)}>{copy.removePhoto}</button>}
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-stone-600">{copy.photoLocal}</p>
+          {!accountJournal && <p className="mt-2 text-xs leading-relaxed text-stone-600">{copy.photoLocal}</p>}
           {readingPhoto && <p role="status" className="mt-2 text-xs font-bold text-stone-700">{copy.readingPhoto}</p>}
           {photoError && <p role="alert" className="mt-2 text-xs font-bold text-amber-950">{copy.photoError}</p>}
         </div>

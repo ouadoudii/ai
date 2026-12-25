@@ -262,6 +262,13 @@ export default function App({
   };
   const mealStartedAt = React.useRef<number | null>(null);
   const mealSaveEpoch = React.useRef(0);
+  // Closing or unmounting a pending editor invalidates its queued save even
+  // if the account gate changes before the journal lock becomes available.
+  const mealEditorMounted = React.useRef(false);
+  React.useEffect(() => {
+    mealEditorMounted.current = true;
+    return () => { mealEditorMounted.current = false; };
+  }, []);
   const checkInSaveEpoch = React.useRef(0);
   const checkinStartedAt = React.useRef<number | null>(null);
   // Full Voice AI work may outlive its recorder; newer interaction wins.
@@ -401,6 +408,7 @@ export default function App({
 
   const handleSaveMoment = async (
     momentData: Omit<FoodMoment, "id" | "createdAt">,
+    canSave: () => boolean = () => true,
   ) => {
     const saveEpoch = mealSaveEpoch.current;
     const editedMoment: FoodMoment = {
@@ -417,9 +425,11 @@ export default function App({
           ? reconcileCheckInFromMomentEdit(durable.checkIns, editingMoment, editedMoment)
           : durable.checkIns,
       };
-    }, () => mealSaveEpoch.current === saveEpoch);
+    }, () => mealSaveEpoch.current === saveEpoch && canSave());
     if (persistence !== true) {
-      setMomentPersistenceError(persistence);
+      // A rejected save belonging to a closed editor must not paint an error
+      // over a newer draft. An active editor still owns its inline error.
+      if (scope?.mode !== "account" || (mealSaveEpoch.current === saveEpoch && canSave())) setMomentPersistenceError(persistence);
       return persistence;
     }
     setMomentPersistenceError(null);
@@ -714,6 +724,29 @@ export default function App({
     setActiveTab("coach");
   };
 
+  // The account shortcut is an additive entry point, not guest mode or a
+  // new save mechanism. Recheck actual authority at every click.
+  const accountPhotoAccess = () => scope?.mode === "account" && journalReady && personalScopeCurrent(scope);
+  const reviewToday = (date: string) => {
+    // Recheck at click time; a stale Today action must not review yesterday.
+    if (date === getLocalDateKey() && countInsightsObservedDays(moments.filter(m => m.date === date)) > 0) {
+      go("timeline", date);
+    } else {
+      pendingNavigationFocus.current = "timeline-heading";
+      go("timeline");
+    }
+  };
+  const openAccountPhoto = () => {
+    if (!accountPhotoAccess() || activeTab !== "today" || mealFirst) return;
+    invalidateVoiceSubmission();
+    mealSaveEpoch.current++;
+    mealStartedAt.current = null;
+    setEditingMoment(null);
+    setInitialMealCategory(null);
+    setIsVisualMealOpen(true);
+  };
+  const visualAccountSaveEpoch = mealSaveEpoch.current;
+
   const content =
     activeTab === "type_analysis" && mealFirst ? (
       <VisualSleepEnergyDiscoveries moments={moments} checkIns={checkIns} onBack={() => go("today")}
@@ -808,15 +841,11 @@ export default function App({
         scope={scope}
         moments={localizedMoments}
         recordedMoments={moments}
-        onReviewToday={(date) => {
-          // Recheck at click time; a stale Today action must not review yesterday.
-          if (date === getLocalDateKey() && countInsightsObservedDays(moments.filter(m => m.date === date)) > 0) {
-            go("timeline", date);
-          } else {
-            pendingNavigationFocus.current = "timeline-heading";
-            go("timeline");
-          }
-        }}
+        onReviewToday={reviewToday}
+        onOpenAccountPhoto={accountPhotoAccess() ? openAccountPhoto : undefined}
+        onOpenAccountJournal={accountPhotoAccess() ? date => {
+          if (accountPhotoAccess() && activeTab === "today" && !mealFirst) reviewToday(date);
+        } : undefined}
         checkIns={checkIns}
         onSelectMoment={selectMomentDetail}
         onOpenAddModal={openCapture}
@@ -1256,8 +1285,17 @@ export default function App({
       )}
       {isVisualMealOpen && (
         <VisualMealDialog initialCategory={initialMealCategory} initialMoment={editingMoment}
-          onSave={handleSaveMoment}
-          onClose={() => { mealSaveEpoch.current++; setIsVisualMealOpen(false); setEditingMoment(null); mealStartedAt.current = null; }} />
+          accountJournal={scope?.mode === "account"}
+          onSave={data => handleSaveMoment(data, () => scope?.mode !== "account" || (
+            mealEditorMounted.current && mealSaveEpoch.current === visualAccountSaveEpoch && personalScopeCurrent(scope)
+          ))}
+          onClose={() => {
+            if (scope?.mode === "account" && mealSaveEpoch.current !== visualAccountSaveEpoch) return;
+            mealSaveEpoch.current++;
+            setIsVisualMealOpen(false);
+            setEditingMoment(null);
+            mealStartedAt.current = null;
+          }} />
       )}
       <MomentDetailModal
         moment={selectedMomentDetail}
