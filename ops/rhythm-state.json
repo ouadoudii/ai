@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 592,
   "head": "5d2c24109b482436c60062e0c12428a74c1f04b0",
   "base": "d03129e7a8277c827e8ab0d0f5471df17cf1c7e7",
   "tree": "679bb2159be9c46a2611ed80fc9967be92acb44d",
   "branch": "feat/549-account-history-nav",
-  "owner": "01d64985-78a4-4d8e-a13c-0608d7b7dace",
+  "owner": "047493c2-12b0-49e3-9853-f3c73ef7218a",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-HISTORY-NAV-01"
@@ -17,5 +17,15 @@
     "run": "qa-592-account-history-independent-20261225T231708Z",
     "unit": 2065,
     "browser": 140
+  },
+  "ci": {
+    "run": 51861469672,
+    "conclusion": "success",
+    "jobs": [
+      160337220809,
+      160337221116,
+      160337630446,
+      160346494059
+    ]
   }
 }
