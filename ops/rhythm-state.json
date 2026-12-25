@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-PHOTO-DAY-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-590-photo-day-clock-routes-independent-20261225T195307Z",
+    "unit": 2052,
+    "browser": 150
   }
 }
