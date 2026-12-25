@@ -98,6 +98,44 @@ describe('verified personal profile review CAS',()=>{
     await expect(readAccountProfileReview(A)).rejects.toThrow();
     expect(values.get(key)).toBe(raw);
   });
+  it('edits only target value tokens and preserves unsafe numeric lexemes, duplicates, nested opaque bytes and whitespace',async()=>{
+    const opaque=String.raw`,"futureCounter":9007199254740993,"future":{"overflow":1e309,"minusZero":-0,"spelling":1.00e+2,"duplicate":"one","duplicate":"two","nested":[{"summary":"not a target","quoted":"\" } ] , "}]}, "same":1, "same":2,"__proto__":{"opaque":"keep"}`;
+    const retained=raw.replace('"confirmedAt": 123','"confirmedAt": 9007199254740993').replace('"phase": "midday",','"phase": "midday", "futurePlan":{"duplicate":1,"duplicate":2,"overflow":1e309},');
+    const originalRaw=retained.slice(0,-1)+opaque+'}\r\n';
+    values.set(key,originalRaw);
+    const review=(await readAccountProfileReview(A))!;
+    const expected=originalRaw.replace(JSON.stringify(original.summary),JSON.stringify('Updated exact'));
+    expect((await patchAccountProfileReview(A,originalRaw,review.fields)).kind).toBe('no-changes');
+    expect((await patchAccountProfileReview(A,originalRaw,{...review.fields,summary:'Cancelled'},()=>false)).kind).toBe('conflict');expect(values.get(key)).toBe(originalRaw);
+    const result=await patchAccountProfileReview(A,originalRaw,{...review.fields,summary:'Updated exact'});
+    expect(result.kind).toBe('saved');
+    expect(values.get(key)).toBe(expected);
+    expect(values.get(key)).toContain('9007199254740993');
+    expect(values.get(key)).toContain('1e309');
+    expect(values.get(key)).toContain('"same":1, "same":2');
+    expect(values.get(otherKey)).toBe('FOREIGN');
+  });
+  it('recognizes escaped editable property names and replaces only their actual value spans, not similar nested strings',async()=>{
+    const encoded=raw.replace('"summary"',String.raw`"sum\u006dary"`).replace('"preferences"',String.raw`"pref\u0065rences"`);
+    values.set(key,encoded);
+    const expected=encoded.replace(JSON.stringify(original.summary),JSON.stringify(changed.summary))
+      .replace('"priorities": [\n    "First"\n  ]','"priorities": '+JSON.stringify(changed.priorities))
+      .replace(String.raw`"pref\u0065rences"`+': [\n    "Second"\n  ]',String.raw`"pref\u0065rences"`+': '+JSON.stringify(changed.preferences));
+    expect((await patchAccountProfileReview(A,encoded,changed)).kind).toBe('saved');
+    expect(values.get(key)).toBe(expected);
+  });
+  it('refuses ambiguous duplicate known keys including escaped aliases without touching any bytes',async()=>{
+    for(const suffix of [String.raw`,"sum\u006dary":"another summary"`,',"firstPlan":'+JSON.stringify(original.firstPlan),',"confirmedAt":456']){
+      const duplicate=raw.slice(0,-1)+suffix+'}';
+      values.set(key,duplicate);
+      await expect(readAccountProfileReview(A)).rejects.toThrow();
+      expect((await patchAccountProfileReview(A,duplicate,changed)).kind).toBe('conflict');
+      expect(values.get(key)).toBe(duplicate);
+    }
+    const duplicatePlan=raw.replace('"title": "Your first step",','"title": "Your first step", '+String.raw`"t\u0069tle":"ambiguous plan",`);
+    values.set(key,duplicatePlan);await expect(readAccountProfileReview(A)).rejects.toThrow();
+    expect((await patchAccountProfileReview(A,duplicatePlan,changed)).kind).toBe('conflict');expect(values.get(key)).toBe(duplicatePlan);
+  });
   it('translates known built-in plan labels, never invents text for an unavailable Arabic plan',()=>{
     const plan={title:'Your first step',rationale:'Foreign raw rationale',focusAreas:['خبز','Foreign'],firstStep:'Foreign saved step',phase:'midday'} as const;
     const stored={...plan,focusAreas:[...plan.focusAreas]};

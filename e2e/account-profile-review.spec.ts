@@ -117,6 +117,22 @@ for(const locale of ['ar','en'] as const){
     expect(await page.evaluate(k=>localStorage.getItem(k),legacy)).toBe('LEGACY_PRIVATE_UNOWNED');
     noPersonalEgress(traffic);
   });
+  test(`account profile ${locale}: only edited token changes; opaque numeric spellings and duplicate unknown keys survive, ambiguous known keys block`,async({page,context,baseURL})=>{
+    const stored=JSON.stringify(profile(A,locale),null,2);
+    const source=stored.slice(0,-1)+String.raw`,"futureCounter":9007199254740993,"opaqueFuture":{"overflow":1e309,"minusZero":-0,"same":"first","same":"second","nested":[{"summary":"not a target","quoted":"\" } ] , "}]}, "other":1, "other":2`+'}\r\n';
+    const traffic=await setup(context,baseURL!,locale,source);await start(page,locale);await open(page,locale);
+    await expect(value(page)).toHaveText(profile(A,locale).summary);await expect(screen(page)).not.toContainText('9007199254740993');await expect(screen(page)).not.toContainText('opaqueFuture');
+    await begin(page);await input(page).fill('DRAFT_CANARY_lossless_cancel');await cancel(page).click();await expect(value(page)).toHaveText(profile(A,locale).summary);expect(await raw(page)).toBe(source);
+    await begin(page);await input(page).fill('SAVED_CANARY_lossless');await save(page).click();await expect(feedback(page)).toHaveText(c[locale].saved);
+    const expected=source.replace(JSON.stringify(profile(A,locale).summary),JSON.stringify('SAVED_CANARY_lossless'));
+    expect(await raw(page)).toBe(expected);expect(await raw(page,B)).toBe(traffic.rawB);
+    await page.reload();await open(page,locale);await expect(value(page)).toHaveText('SAVED_CANARY_lossless');expect(await raw(page)).toBe(expected);
+    const other=await context.newPage();await start(other,locale);
+    const duplicate=stored.slice(0,-1)+String.raw`,"sum\u006dary":"DRAFT_CANARY_ambiguous"`+'}';
+    await other.evaluate(({key,value})=>localStorage.setItem(key,value),{key:key(A),value:duplicate});
+    await expect(screen(page).getByRole('alert')).toContainText(c[locale].unavailable);await expect(edit(page)).toHaveCount(0);await expect(screen(page)).not.toContainText('DRAFT_CANARY_ambiguous');expect(await raw(page)).toBe(duplicate);
+    noPersonalEgress(traffic);
+  });
   test(`account profile ${locale}: no-op, blocked, commit-then-throw and unreadable writeback are truthful`,async({page,context,baseURL})=>{
     const traffic=await setup(context,baseURL!,locale);await start(page,locale);await open(page,locale);await begin(page);await input(page).fill('SAVED_CANARY_reliable');
     await page.evaluate(k=>{

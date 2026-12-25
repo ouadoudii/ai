@@ -194,6 +194,90 @@ export type AccountProfileSaveResult =
 export const ACCOUNT_PROFILE_TEXT_LIMIT=420;
 export const ACCOUNT_PROFILE_LIST_LIMIT=5;
 
+const editableProfileKeys=['summary','priorities','preferences'] as const;
+type EditableProfileKey=typeof editableProfileKeys[number];
+type JsonValueSpan={start:number;end:number};
+const knownProfileKeys=new Set<string>([...editableProfileKeys,'rawIntro','confirmedAt','firstPlan']);
+const knownPlanKeys=new Set<string>(['title','rationale','focusAreas','firstStep','phase']);
+const jsonWhitespace=(value:string|undefined)=>value===' '||value==='\t'||value==='\r'||value==='\n';
+
+/** The strict existing reader has already parsed/validated this JSON object.
+ * Locate only immediate known fields lexically, without reserializing any
+ * opaque value (which may contain unsafe-integer spellings, overflow exponents,
+ * duplicate unknown keys, escapes or future metadata). */
+function objectValueSpans(raw:string,knownKeys:ReadonlySet<string>):Map<string,JsonValueSpan>|null {
+  const whitespace=(start:number)=>{let i=start;while(jsonWhitespace(raw[i]))i++;return i};
+  const stringEnd=(start:number)=>{
+    if(raw[start]!=='"')return -1;
+    for(let i=start+1;i<raw.length;i++){
+      if(raw[i]==='\\')i++;
+      else if(raw[i]==='"')return i+1;
+    }
+    return -1;
+  };
+  const valueEnd=(start:number)=>{
+    if(raw[start]==='"')return stringEnd(start);
+    if(raw[start]==='{'||raw[start]==='['){
+      let depth=0;
+      for(let i=start;i<raw.length;i++){
+        const token=raw[i];
+        if(token==='"'){const end=stringEnd(i);if(end<0)return -1;i=end-1}
+        else if(token==='{'||token==='[')depth++;
+        else if(token==='}'||token===']'){if(--depth===0)return i+1}
+      }
+      return -1;
+    }
+    let i=start;
+    while(i<raw.length&&!jsonWhitespace(raw[i])&&raw[i]!==','&&raw[i]!=='}'&&raw[i]!==']')i++;
+    return i>start?i:-1;
+  };
+  let i=whitespace(0);
+  if(raw[i]!=='{')return null;
+  i=whitespace(i+1);
+  const spans=new Map<string,JsonValueSpan>();
+  while(i<raw.length&&raw[i]!=='}'){
+    const end=stringEnd(i);
+    if(end<0)return null;
+    const name=JSON.parse(raw.slice(i,end)) as string;
+    i=whitespace(end);
+    if(raw[i]!==':')return null;
+    const start=whitespace(i+1), finish=valueEnd(start);
+    if(finish<0)return null;
+    if(knownKeys.has(name)){
+      // A repeated known field is ambiguous even if the spelling is escaped.
+      // Unknown duplicate keys are left exactly as they were.
+      if(spans.has(name))return null;
+      spans.set(name,{start,end:finish});
+    }
+    i=whitespace(finish);
+    if(raw[i]==='}')break;
+    if(raw[i]!==',')return null;
+    i=whitespace(i+1);
+  }
+  return raw[i]==='}'&&whitespace(i+1)===raw.length&&spans.size===knownKeys.size?spans:null;
+}
+
+function profileValueSpans(raw:string):Map<EditableProfileKey,JsonValueSpan>|null {
+  const top=objectValueSpans(raw,knownProfileKeys);
+  const plan=top?.get('firstPlan');
+  // The confirmed plan is displayed as well. Ambiguous known plan fields
+  // cannot be reviewed truthfully, but unknown nested duplicates stay intact.
+  if(!top||!plan||!objectValueSpans(raw.slice(plan.start,plan.end),knownPlanKeys))return null;
+  return new Map(editableProfileKeys.map(key=>[key,top.get(key)!]));
+}
+
+function patchProfileValueTokens(raw:string,spans:Map<EditableProfileKey,JsonValueSpan>,patch:Partial<AccountProfileFields>):string {
+  const changed=editableProfileKeys.flatMap(key=>{
+    const value=patch[key],span=spans.get(key);
+    return value!==undefined&&span?[{...span,text:JSON.stringify(value)}]:[];
+  }).sort((a,b)=>a.start-b.start);
+  const parts:string[]=[];
+  let cursor=0;
+  for(const entry of changed){parts.push(raw.slice(cursor,entry.start),entry.text);cursor=entry.end}
+  parts.push(raw.slice(cursor));
+  return parts.join('');
+}
+
 function accountReview(raw:string,profile:IntroProfile):AccountProfileReview {
   return {raw,fields:{summary:profile.summary,priorities:[...profile.priorities],preferences:[...profile.preferences]},plan:{
     title:profile.firstPlan.title,rationale:profile.firstPlan.rationale,focusAreas:[...profile.firstPlan.focusAreas],firstStep:profile.firstPlan.firstStep,phase:profile.firstPlan.phase,
@@ -205,7 +289,9 @@ export function readAccountProfileReview(scope:Scope|undefined,guard:()=>boolean
   return withPersonalContext(scope,valid,current=>{
     const snapshot=readIntroSnapshotLocked(current);
     requirePersonalScope(current,valid);
-    return snapshot.raw===null||!snapshot.profile?null:accountReview(snapshot.raw,snapshot.profile);
+    if(snapshot.raw===null||!snapshot.profile)return null;
+    if(!profileValueSpans(snapshot.raw))throw new PersonalContextStorageError();
+    return accountReview(snapshot.raw,snapshot.profile);
   });
 }
 
@@ -241,13 +327,17 @@ export async function patchAccountProfileReview(scope:Scope|undefined,expectedRa
       const previous=readIntroSnapshotLocked(current);
       requirePersonalScope(current,valid);
       if(previous.raw!==expectedRaw||!previous.profile)return {kind:'conflict'};
+      const spans=profileValueSpans(previous.raw);
+      if(!spans)return {kind:'conflict'};
       const patch=profileReviewPatch(previous.profile,draft);
       if(!patch)return {kind:'invalid'};
       if(!Object.keys(patch).length)return {kind:'no-changes',review:accountReview(previous.raw,previous.profile)};
-      // Spread the validated original, never a reconstructed profile. Unknown
-      // top-level and nested properties, plan, transcript and timestamp remain.
-      const next={...previous.profile,...patch};
-      const nextRaw=JSON.stringify(next);
+      // Replace only the explicitly changed top-level value tokens. Preserve
+      // all other source bytes, including lexical values JSON.parse cannot
+      // represent losslessly. Re-validate the resulting known fields.
+      const nextRaw=patchProfileValueTokens(previous.raw,spans,patch);
+      const next:unknown=JSON.parse(nextRaw);
+      if(!isConfirmedIntroProfile(next)||next.summary!==draft.summary||!sameList(next.priorities,draft.priorities)||!sameList(next.preferences,draft.preferences))return {kind:'conflict'};
       requirePersonalScope(current,valid);
       const key=personalContextKey('intro',current);
       if(localStorage.getItem(key)!==expectedRaw)return {kind:'conflict'};
