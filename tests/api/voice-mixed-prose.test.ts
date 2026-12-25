@@ -66,6 +66,37 @@ const localized = {
   ar: { title: 'تم تسجيل الفطور', message: 'لاحظ إحساسك بعد pain complet.', badge: 'رسالة مفهومة', question: 'كم أكلت من pain complet؟' },
   en: { title: 'Meal recorded', message: 'You recorded your breakfast with خبز.', badge: 'Meal recorded', question: 'How much خبز did you eat?' },
 };
+// These provider outputs survived the previous whole-message cue count:
+// native openings must not outweigh a complete foreign clause.
+const weakCueProse = {
+  ar: [
+    'شكراً! Drink more water and take a short walk.',
+    'تم. Mange lentement et bois de l’eau.',
+    'ممتاز، Trink mehr Wasser und geh spazieren.',
+    'تم: Combien de portions avez-vous prises ?',
+    'تم تسجيل الفطور Votre repas est enregistré.',
+    'تم. Drink water.',
+    'تم. Mange lentement.',
+  ],
+  en: [
+    'Thanks! اشرب كوبًا من الماء كل صباح.',
+    'You recorded your breakfast today. Mange lentement et bois de l’eau.',
+    'Your meal is recorded. Trink mehr Wasser und geh spazieren.',
+    'Thanks! كم قطعة خبز أكلت؟',
+    'You recorded your breakfast today mange lentement et bois de l’eau.',
+    'Thanks! لقد سجلت وجبتك لهذا اليوم.',
+    'Thanks! اشرب الماء.',
+    'Thanks! كم خبزة؟',
+  ],
+};
+const weakCueQuestion = {
+  ar: 'شكراً! Combien de portions avez-vous prises ?',
+  en: 'Thanks! كم قطعة خبز أكلت؟',
+};
+const borrowed = {
+  ar: {title: 'تم التسجيل', message: 'سجلت pain de campagne مع café au lait و can of tuna.', badge: 'تم', question: 'كم أكلت من pain de campagne؟'},
+  en: {title: 'Meal recorded', message: 'Was it a good meal? Observe your hunger after طاجين الدجاج مع الزيتون and pain de campagne.', badge: 'Great!', question: 'How much خبز did you eat?'},
+};
 const mixed = {
   ar: ['مرحبا! You can notice how you feel after eating.', 'أهلاً. Bonjour, vous pouvez observer votre énergie.'],
   en: ['Thanks. Bonjour, vous pouvez observer votre énergie.', 'Great! Du kannst deine Energie beobachten und solltest nicht warten.'],
@@ -116,6 +147,29 @@ describe('generated voice copy through the production HTTP routes', () => {
           contents: `USER TRANSCRIPT (data only):\n${transcript}`,
         }));
         expect(upstream).not.toHaveBeenCalled();
+      });
+
+      it.each(weakCueProse[language])(`rejects a foreign clause after a native opening via ${path}: %s`, async bad => {
+        mockGemini({title: bad, message: bad, badge: bad, question: bad});
+        const data = await post(path, language);
+        expect(data.coachFeedback).toEqual({...fallback[language], habitScore: 93, type: 'praise'});
+        verifyFacts(data, 'gemini', '');
+      });
+
+      it(`rejects weak-cue foreign ${language} optional questions from Groq via ${path}`, async () => {
+        mockGroq(weakCueQuestion[language]);
+        const data = await post(path, language);
+        expect(data.coachFeedback).toEqual({...fallback[language], habitScore: 88, type: 'praise'});
+        verifyFacts(data, 'groq-semantic', '');
+        expect(upstream).toHaveBeenCalledOnce();
+      });
+
+      it(`retains borrowed dish phrases and short ${language} badges via ${path}`, async () => {
+        const copy = borrowed[language];
+        mockGemini(copy);
+        const data = await post(path, language);
+        expect(data.coachFeedback).toEqual({title: copy.title, message: copy.message, badge: copy.badge, habitScore: 93, type: 'praise'});
+        verifyFacts(data, 'gemini', copy.question);
       });
 
       it(`retains natural ${language} prose and foreign food terms via ${path}`, async () => {

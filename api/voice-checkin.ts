@@ -90,6 +90,57 @@ function localizeDeterministicMeal(extraction: ReturnType<typeof extractMealItem
   return { ...extraction, mealItems, mealTitle: mealItems.join(' · ') };
 }
 
+// Voice prose is short and may contain a borrowed dish name. Inspect each
+// clause and contiguous script run, so a native greeting or earlier native
+// advice cannot outweigh a foreign instruction/question. These deliberately
+// bounded lexical cues are not a general-purpose language detector.
+const englishVoiceHeads = new Set('drink eat take try walk move rest sleep notice consider remember keep choose focus avoid reduce increase aim how what when why which where could would should do did does you your'.split(' '));
+const englishVoiceGrammar = new Set('water and more less some many much a an the to of for from with after before each every today tomorrow slowly daily regularly'.split(' '));
+const frenchVoiceHeads = new Set('mange mangez bois buvez prenez prends faites fais marche marchez essaie essayez observez pense pensez evite evitez reduisez augmentez combien comment pourquoi quand quelle quelles quel quels vous tu nous je elle votre dois devez devriez pouvez faut'.split(' '));
+const frenchVoiceGrammar = new Set('lentement doucement davantage et de des du la le les un une votre vos chaque avez est ete repas prises pris mange boire eau jour matin apres avant'.split(' '));
+const germanVoiceHeads = new Set('trink trinke trinken iss essen nimm nehmen geh gehe gehen mach mache machen versuch versuche achte achten reduziere erhohe bewege wie wann warum welche welcher welches du sie ihr dein deine deinem ich wir kannst sollten wurde wird ist sind hast'.split(' '));
+const germanVoiceGrammar = new Set('mehr weniger wasser und ein eine einen den dem jeden tag morgen langsam spazieren heute nach vor nicht deine ihr ihre wurde wird ist sind essen mahlzeit gespeichert'.split(' '));
+const arabicVoiceHeads = new Set('اشرب اشربي اشربوا كل كلي تناول تناولي تناولوا امش امشي تحرك تحركي حاول حاولي لاحظ لاحظي انتبه انتبهي خذ خذي قلل قللي زد زيدي نم نام نامي استرح استريحي كم شحال واش كيف لماذا متى شنو شكون ايش هل ممكن يمكنك عليك لازم ينبغي اكلت اكلتي تناولت تناولتي شربت شربتي سجلت نمت شعرت احسست تحتاج تحتاجين يجب يفضل انصح حافظ حافظي جرب جربي زيد زيدي دير ديري خاصك خصك'.split(' '));
+const arabicVoiceGrammar = new Set('خبزة من في على الى مع ماء الماء يوم اليوم صباح مساء اكثر اقل كل كوب كوبا كاس كاسا قطعة قطع وجبة وجبتك بعد قبل هذا هذه ذلك تلك ببطء لهذا للصباح'.split(' '));
+
+function hasForeignVoiceClause(words: string[], heads: Set<string>, grammar: Set<string>): boolean {
+  if (words.length < 2) return false; // single-word borrowed names and badges
+  return words.some((word, index) => {
+    if (!heads.has(word) || words.length - index < 2) return false;
+    const tail = words.slice(index + 1);
+    // Require corroborating structure, not merely a recognized word.
+    // A borrowed food name may contain a word shared with another language.
+    return tail.some(next => grammar.has(next) || (tail.length >= 2 && heads.has(next)));
+  });
+}
+
+function voiceProseForLocale(value: unknown, locale: UiLanguage): string | undefined {
+  const text = coachTextForLocale(value, locale);
+  if (!text) return;
+  const clauses = text.toLowerCase().normalize('NFD').replace(/\p{Mark}/gu, '')
+    .split(/[.!?؟؛;،,:…\n]+/u);
+  for (const clause of clauses) {
+    const words = clause.match(/\p{Letter}+/gu) ?? [];
+    const runs: Array<{arabic: boolean; words: string[]}> = [];
+    for (const word of words) {
+      const arabic = /\p{Script=Arabic}/u.test(word);
+      const previous = runs[runs.length - 1];
+      if (previous?.arabic === arabic) previous.words.push(word);
+      else runs.push({arabic, words: [word]});
+    }
+    for (const run of runs) {
+      if (run.arabic) {
+        if (locale === 'en' && hasForeignVoiceClause(run.words, arabicVoiceHeads, arabicVoiceGrammar)) return;
+      } else {
+        if (hasForeignVoiceClause(run.words, frenchVoiceHeads, frenchVoiceGrammar) ||
+            hasForeignVoiceClause(run.words, germanVoiceHeads, germanVoiceGrammar) ||
+            (locale === 'ar' && hasForeignVoiceClause(run.words, englishVoiceHeads, englishVoiceGrammar))) return;
+      }
+    }
+  }
+  return text;
+}
+
 function fallbackFeedback(language: UiLanguage, captured: boolean) {
   if (language === 'ar') return {
     title: captured ? 'تسجلات رسالتك 💚' : 'مومنت معاك 💚',
@@ -122,7 +173,7 @@ function normalizeSemantic(extracted: any, deterministic: ReturnType<typeof extr
     mealContext: cleanText(extracted?.mealContext, 500) || deterministic.mealContext,
     // Validate generated prose only; an invalid optional question is omitted
     // rather than inventing a question about facts we may already know.
-    clarificationQuestion: coachTextForLocale(cleanText(extracted?.clarificationQuestion, 300), language) ?? '',
+    clarificationQuestion: voiceProseForLocale(cleanText(extracted?.clarificationQuestion, 300), language) ?? '',
     extractionEngine: engine,
   };
 }
@@ -205,9 +256,9 @@ export async function handleVoiceCheckIn(req: Request, res: Response) {
         return res.status(200).json({
           coachFeedback: {
             ...fallback,
-            title: coachTextForLocale(cleanText(gemini.coachTitle, 160), language) ?? fallback.title,
-            message: coachTextForLocale(cleanText(gemini.coachResponse, 1200), language) ?? fallback.message,
-            badge: coachTextForLocale(cleanText(gemini.badge, 80), language) ?? fallback.badge,
+            title: voiceProseForLocale(cleanText(gemini.coachTitle, 160), language) ?? fallback.title,
+            message: voiceProseForLocale(cleanText(gemini.coachResponse, 1200), language) ?? fallback.message,
+            badge: voiceProseForLocale(cleanText(gemini.badge, 80), language) ?? fallback.badge,
             habitScore: Math.min(100, Math.max(0, Number(gemini.habitScore) || 88)),
           },
           extractedData: applyRegionalContext(normalized),
