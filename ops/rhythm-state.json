@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 590,
-  "head": "51e289685f8e43b491c04277cfda9977442b8600",
-  "base": "aebecd88ad86bb97e934aab4ea67b51dffb84f7a",
-  "tree": "a95cd8f39403361cacc535bfab74db4cd0510006",
-  "branch": "feat/549-account-photo-day",
-  "owner": "f97d0b30-a43f-4b68-b11b-b496ab3659b3",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "ca17bbbf9e254ff6454a7fb60ba6bdc02bbf118b",
+  "tree": null,
+  "branch": "feat/549-account-profile-review",
+  "owner": "b279b706-8468-4ab4-94b9-a5d4f2b632da",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-ACCOUNT-PHOTO-DAY-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-590-photo-day-clock-routes-independent-20261225T195307Z",
-    "unit": 2052,
-    "browser": 150
-  },
-  "ci": {
-    "run": 51837834669,
-    "conclusion": "success",
-    "jobs": [
-      160261429256,
-      160261429566,
-      160261746372,
-      160273469793
-    ]
-  },
-  "merge": "ca17bbbf9e254ff6454a7fb60ba6bdc02bbf118b",
-  "deployment": "dpl_8apsDABMHTio4s5KZmeiHLLU8ZkM",
-  "smoke": 51843945122,
-  "mainCi": 51843718316
+    "backlog": "RHY-549-ACCOUNT-PROFILE-REVIEW-01"
+  }
 }
