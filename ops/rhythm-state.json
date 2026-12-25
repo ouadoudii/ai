@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 591,
   "head": "cd30357b17f2b6eb10602b9413e126db69ea883f",
   "base": "ca17bbbf9e254ff6454a7fb60ba6bdc02bbf118b",
   "tree": "dedb662563b96048915066493e968ffcbb52fa8a",
   "branch": "feat/549-account-profile-review",
-  "owner": "b279b706-8468-4ab4-94b9-a5d4f2b632da",
+  "owner": "f7482451-aefe-4cc5-a4e2-3ded56dca42f",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-PROFILE-REVIEW-01"
@@ -17,5 +17,15 @@
     "run": "qa-591-lossless-profile-cas-independent-20261225T212705Z",
     "unit": 2063,
     "browser": 110
+  },
+  "ci": {
+    "run": 51849316791,
+    "conclusion": "success",
+    "jobs": [
+      160298164253,
+      160298164676,
+      160298558537,
+      160310764039
+    ]
   }
 }
