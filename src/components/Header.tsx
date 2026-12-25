@@ -1,5 +1,6 @@
 import React from "react";
 import type { Scope } from "../auth/journalScope";
+import { personalScopeCurrent } from "../auth/personalContext";
 import {
   Activity,
   CalendarDays,
@@ -7,6 +8,7 @@ import {
   MessageSquare,
   Plus,
   Sprout,
+  UserRound,
 } from "lucide-react";
 import { ActiveTab } from "../types";
 import { useLanguage } from "../i18n";
@@ -14,6 +16,7 @@ import { LanguageChoice, PersonalDataExportButton } from "./LanguagePicker";
 interface HeaderProps {
   scope?: Scope;
   selectionOnly?: boolean;
+  showAccountProfile?: boolean;
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
   onOpenAddModal: () => void;
@@ -25,10 +28,12 @@ export const Header: React.FC<HeaderProps> = ({
   setActiveTab,
   onOpenAddModal,
   selectionOnly,
+  showAccountProfile,
   onGuestNavigate,
 }) => {
   const { language, t } = useLanguage();
   const ar = language === "ar";
+  const accountProfile=showAccountProfile&&scope?.mode==="account"&&personalScopeCurrent(scope);
   const navigate = selectionOnly && onGuestNavigate ? onGuestNavigate : setActiveTab;
   const guestDestination = selectionOnly ? "min-h-11 [&[aria-current=page]]:bg-[#1E2433]" : "";
   return (
@@ -36,7 +41,7 @@ export const Header: React.FC<HeaderProps> = ({
       <a className="rhythm-skip-link" href="#rhythm-main">
         {ar ? "انتقل إلى المحتوى الرئيسي" : "Skip to main content"}
       </a>
-      <div className={`rhythm-navigation-body max-w-[1280px] mx-auto px-2 lg:px-6 xl:px-10 min-h-20 py-1 flex items-center justify-between gap-2 xl:gap-6 ${selectionOnly ? "md:max-lg:flex-wrap" : ""}`}>
+      <div className={`rhythm-navigation-body max-w-[1280px] mx-auto px-2 lg:px-6 xl:px-10 min-h-20 py-1 flex items-center justify-between gap-2 xl:gap-6 ${selectionOnly ? "md:max-lg:flex-wrap" : accountProfile ? "max-[1199px]:flex-wrap" : ""}`}>
         <button
           type="button"
           onClick={() => navigate("today")}
@@ -102,6 +107,10 @@ export const Header: React.FC<HeaderProps> = ({
             <Activity className="w-3.5 h-3.5" />
             {t("patterns")}
           </button>
+          {accountProfile&&!selectionOnly&&<button type="button" data-testid="desktop-profile-nav" data-account-profile-entry="" onClick={()=>navigate("profile")} aria-current={activeTab==="profile"?"page":undefined}
+            className={`min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A15E3D] rounded-xl px-2 xl:px-4 py-3 text-sm font-bold flex gap-2 items-center ${activeTab==="profile"?"bg-[#315F4F] text-white shadow-sm":"text-[#706F68]"}`}>
+            <UserRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true"/>{ar?"ملفي الشخصي":"My profile"}
+          </button>}
         </nav>
         <div className="rhythm-navigation-utilities flex shrink-0 flex-wrap items-center gap-2">
           <LanguageChoice />
