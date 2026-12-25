@@ -11,5 +11,11 @@
   "source": {
     "issue": 550,
     "backlog": "RHY-550-VOICE-MIXED-PROSE-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-587-native-proof-independent-20261225T021540Z",
+    "unit": 2014,
+    "browser": 38
   }
 }
