@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-PHOTO-ENTRY-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-589-account-photo-independent-20261225T063954Z",
+    "unit": 2042,
+    "browser": 132
   }
 }
