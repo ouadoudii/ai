@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-PROFILE-REVIEW-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-591-lossless-profile-cas-independent-20261225T212705Z",
+    "unit": 2063,
+    "browser": 110
   }
 }
