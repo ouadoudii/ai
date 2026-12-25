@@ -3,7 +3,8 @@ import { validCheckIn, validMoment } from '../storageMigration';
 import { getLocalDateKey } from './dateKey';
 import { getCurrentPhase, isPhaseAvailable } from './phaseAvailability';
 import { getCatalogDish, mealFullnessLabels } from './visualMealCatalog';
-import { isJourneyObservationRow, isLevelChoice, isSleepDuration, isWakeFeeling, visualCheckInId, type WakeFeeling } from './visualObservation';
+import { accountRevisionId, type JourneyNamespace } from './journeyNamespace';
+import { accountVisualPrefix, visualSlot, isJourneyObservationRow, isLevelChoice, isSleepDuration, isWakeFeeling, visualCheckInId, type WakeFeeling } from './visualObservation';
 
 export const VISUAL_CHECK_INS_STORAGE_KEY = 'nimmapp_checkins_v2';
 export const VISUAL_MEALS_STORAGE_KEY = 'nimmapp_moments_v2';
@@ -37,12 +38,13 @@ const isMealFullness = (value: unknown): value is MealFullness =>
 const recordedClock = (now: Date) => `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
 type Update = { checkIns: DailyCheckIn[]; moments: FoodMoment[] };
-type SaveOptions = { refreshEnergyClock?: boolean };
+type SaveOptions = { refreshEnergyClock?: boolean; namespace?: JourneyNamespace };
 type VisualResult = { ok: true; data: Update } | { ok: false; reason: 'expired' | 'changed' | 'empty' | 'storage' };
 
 export function applyVisualCheckIn(
   source: Update, delta: VisualCheckInDelta, now: Date, options: SaveOptions = {},
 ): VisualResult {
+  const namespace = options.namespace ?? 'guest';
   const session = getVisualCheckInSession(now);
   if (session.date !== delta.date || (delta.energy !== undefined && session.energyPhase !== delta.energyPhase)) return { ok: false, reason: 'expired' };
   if ((delta.sleepDuration !== undefined && (!session.sleepAvailable || (delta.sleepDuration !== null && !isSleepDuration(delta.sleepDuration)))) ||
@@ -59,13 +61,20 @@ export function applyVisualCheckIn(
   if (delta.energy !== undefined && session.energyPhase) touched.add(visualCheckInId(delta.date, session.energyPhase));
   if (source.checkIns.some(row => touched.has(row.id) && isJourneyObservationRow(row))) return { ok: false, reason: 'changed' };
 
+  if (namespace === 'guest' && source.checkIns.some(row=>row.id.startsWith('account-visual-checkin:') && (touched.has(visualCheckInId(row.date,row.timeOfDay)) || [...touched].some(id=>row.id.startsWith(`account-${id}:`))))) return {ok:false,reason:'changed'};
+  if (namespace === 'account' && (['morning','midday','evening'] as const).some(phase=>{
+    if(!touched.has(visualCheckInId(delta.date,phase)))return false;
+    const slot=visualSlot(source.checkIns,delta.date,phase,namespace,now);
+    return slot.ambiguous || Boolean(slot.row && (slot.row.createdAt>now.getTime() || Object.values(slot.row.visualObservedAt??{}).some(stamp=>stamp>now.getTime())));
+  })) return { ok:false, reason:'changed' };
   let { checkIns, moments } = source;
+  let revisionFailed = false;
   const nowMs = now.getTime();
   const updatePhase = (
     phase: TimeOfDayPhase, edit: (row: DailyCheckIn, setStamp: (field: VisualObservationField, present: boolean) => void) => boolean,
   ) => {
     const id = visualCheckInId(delta.date, phase);
-    const old = checkIns.find(item => item.id === id);
+    const old = namespace === 'account' ? visualSlot(checkIns,delta.date,phase,namespace,now).row : checkIns.find(item => item.id === id);
     const row: DailyCheckIn = {
       id, date: delta.date, timeOfDay: phase,
       // The report's creation time is known; waking time is not.
@@ -81,7 +90,11 @@ export function applyVisualCheckIn(
     })) return;
     if (row.sleep && Object.keys(row.sleep).length === 0) delete row.sleep;
     // Erase only our emptied quick row, not prior history or unrelated values.
-    const remaining = checkIns.filter(item => item.id !== id);
+    const remaining = checkIns.filter(item => item.id !== (namespace === 'account' ? old?.id : id));
+    if (namespace === 'account' && (row.sleep || row.food || row.coachSummary || Object.keys(row.wellbeing).length)) {
+      try { row.id = accountRevisionId(accountVisualPrefix(delta.date,phase)); } catch {revisionFailed=true;return;}
+      if(checkIns.some(item=>item.id===row.id)){revisionFailed=true;return;}
+    }
     checkIns = row.sleep || row.food || row.coachSummary || Object.keys(row.wellbeing).length ? [row, ...remaining] : remaining;
   };
 
@@ -112,12 +125,13 @@ export function applyVisualCheckIn(
         row.wellbeing.energyLevel = delta.energy;
         // The Discoveries action records energy now; a malformed/future clock
         // on a stale visual row must not invalidate today's new explicit answer.
-        if (options.refreshEnergyClock) row.time = recordedClock(now);
+        if (options.refreshEnergyClock || namespace==='account') row.time = recordedClock(now);
       }
       stamp('wellbeing.energyLevel', delta.energy !== null);
       return true;
     });
   }
+  if (revisionFailed) return {ok:false,reason:'changed'};
   const meal = delta.meal;
   if (meal && (meal.hunger !== undefined || meal.fullness !== undefined)) {
     const subject = moments.find(item => item.id === meal.id && isPicturedGuestMeal(item, delta.date));

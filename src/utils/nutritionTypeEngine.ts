@@ -1,5 +1,6 @@
 import { FoodMoment, DailyCheckIn, NutritionTypeProfile, NutritionArchetype } from '../types';
-import { checkInsForEvidenceProgress } from './visualObservation';
+import type { JourneyNamespace } from './journeyNamespace';
+import { checkInsForEvidenceProgress, isJourneyObservationRow, isVisualCheckIn, visualSlot, validVisualIdentity } from './visualObservation';
 
 /** Seeded showcase entries must never count as real user evidence. */
 export function isSeedDemoMoment(moment: FoodMoment): boolean {
@@ -17,12 +18,12 @@ export function isSeedDemoCheckIn(checkIn: DailyCheckIn): boolean {
  */
 export function analyzeNutritionType(
   moments: FoodMoment[],
-  checkIns: DailyCheckIn[] = []
+  checkIns: DailyCheckIn[] = [], namespace: JourneyNamespace = 'guest'
 ): NutritionTypeProfile {
   const realMoments = moments.filter((m) => !isSeedDemoMoment(m));
-  const realCheckIns = checkIns.filter((c) => !isSeedDemoCheckIn(c));
+  const realCheckIns = checkIns.filter((c) => !isSeedDemoCheckIn(c) && !isJourneyObservationRow(c) && (!isVisualCheckIn(c) || (validVisualIdentity(c,namespace) && (namespace==='guest'||!visualSlot(checkIns,c.date,c.timeOfDay,namespace).ambiguous))));
 
-  const progressCheckIns = checkInsForEvidenceProgress(realCheckIns);
+  const progressCheckIns = checkInsForEvidenceProgress(realCheckIns,namespace);
   const totalDataPoints = realMoments.length + progressCheckIns.length;
   const uniqueDays = new Set([
     ...realMoments.map((m) => m.date).filter(Boolean),

@@ -1,3 +1,4 @@
+import type { JourneyNamespace } from '../utils/journeyNamespace';
 import React from 'react';
 import { ArrowRight, Check, Circle, Clock3, Minus, MoonStar, Route } from 'lucide-react';
 import type { VisualCheckInSession } from '../utils/visualCheckIn';
@@ -20,7 +21,7 @@ const copy = {
     logMeal: 'سجّل وجبة', anotherMeal: 'أضف وجبة أخرى', openAnswers: 'افتح الإجابات',
     sleepUnavailable: 'من ٥ صباحاً', middayUnavailable: '١١:٠٠–١٧:٥٩', eveningUnavailable: '١٨:٠٠–٢٣:٥٩',
     unavailableHint: 'يمكنك مراجعة الإجابات المسجّلة في يومياتك.',
-    recorded: 'تم التسجيل', partial: 'تسجيل جزئي', 'not-recorded': 'لا تسجيل بعد', later: 'لاحقاً',
+    recorded: 'تم التسجيل', partial: 'تسجيل جزئي', 'not-recorded': 'لا تسجيل بعد', later: 'لاحقاً', conflict:'يحتاج إلى مراجعة', conflictHint:'توجد إجابات متعارضة. افتح للمراجعة دون تعديل.',
   },
   en: {
     heading: 'Your day journey', description: 'Optional steps for your time of day. Record only what you know.',
@@ -34,7 +35,7 @@ const copy = {
     logMeal: 'Log meal', anotherMeal: 'Add another', openAnswers: 'Open answers',
     sleepUnavailable: 'From 05:00', middayUnavailable: '11:00–17:59', eveningUnavailable: '18:00–23:59',
     unavailableHint: 'Review recorded answers in your journal.',
-    recorded: 'Recorded', partial: 'Partly recorded', 'not-recorded': 'Not recorded', later: 'Later',
+    recorded: 'Recorded', partial: 'Partly recorded', 'not-recorded': 'Not recorded', later: 'Later', conflict:'Needs review', conflictHint:'Conflicting answers. Open to review without editing.',
   },
 } as const;
 
@@ -42,6 +43,7 @@ type Props = {
   moments: FoodMoment[];
   checkIns: DailyCheckIn[];
   locale: 'ar' | 'en';
+  namespace?: JourneyNamespace;
   journey: ReturnType<typeof getGuestDayJourney>;
   isCurrentMode: (mode: JourneyMode) => boolean;
   onModeChange: (mode: JourneyMode, renderedMode: JourneyMode) => void;
@@ -53,19 +55,19 @@ type Props = {
   onJournal: () => void;
 };
 
-export function GuestDayJourney({ moments, checkIns, locale, journey, isCurrentMode, onModeChange, onRefresh, onCapture, onCheckIn, onJourneyCheckIn, onJourneyObservation, onJournal }: Props) {
+export function GuestDayJourney({ moments, checkIns, locale, namespace = 'guest', journey, isCurrentMode, onModeChange, onRefresh, onCapture, onCheckIn, onJourneyCheckIn, onJourneyObservation, onJournal }: Props) {
   const c = copy[locale];
   const heading = React.useId();
   const stepName = (id: JourneyStepId) => isJourneyObservationMoment(id) ? journeyObservationLabels[locale][id] : id === 'midday' ? c.energyMidday : id === 'evening' ? c.energyEvening : c[id];
   const open = () => {
     const freshNow = new Date();
-    const actual = getGuestDayJourney(moments, checkIns, freshNow, journey.mode);
+    const actual = getGuestDayJourney(moments, checkIns, freshNow, journey.mode, namespace);
     // Do not silently launch another step if a boundary was crossed since
     // render; show the new suggestion and wait for affirmative user action.
     if (!isCurrentMode(journey.mode) || actual.date !== journey.date || actual.phase !== journey.phase || actual.next !== journey.next) { onRefresh(); return; }
     if (!actual.next) onJournal();
     else if (isJourneyObservationMoment(actual.next)) onJourneyObservation(actual.next, actual.session);
-    else if (actual.next === 'sleep' && journey.mode === 'express') onJourneyCheckIn('sleep', actual.session);
+    else if (actual.next === 'sleep' && (journey.mode === 'express' || namespace === 'account')) onJourneyCheckIn('sleep', actual.session);
     else if (isJourneyCheckInTarget(actual.next)) onCheckIn();
     else onCapture(actual.next);
   };
@@ -83,7 +85,7 @@ export function GuestDayJourney({ moments, checkIns, locale, journey, isCurrentM
     const Icon = step.status === 'recorded' ? Check : step.status === 'partial' ? Minus : step.status === 'later' ? Clock3 : Circle;
     const observation = isJourneyObservationMoment(step.id);
     const availablePhase = observation ? journeyMomentPhase[step.id] : undefined;
-    const hint = !step.selectable
+    const hint = step.status==='conflict' ? c.conflictHint : !step.selectable
       ? step.id === 'sleep' || availablePhase === 'morning' ? c.sleepUnavailable : step.id === 'midday' || availablePhase === 'midday' ? c.middayUnavailable : c.eveningUnavailable
       : observation ? step.status === 'recorded' ? c.openAnswers : c.optionalAnswer : isJourneyCheckInTarget(step.id) ? c.openAnswers : step.status === 'recorded' ? c.anotherMeal : c.logMeal;
     return <li key={step.id} data-testid={`journey-step-${step.id}`} data-state={step.status} className="min-w-0 text-xs leading-tight">
@@ -96,7 +98,7 @@ export function GuestDayJourney({ moments, checkIns, locale, journey, isCurrentM
       </button></li>;
   };
   return (
-    <section aria-labelledby={heading} data-testid="guest-day-journey" data-journey-date={journey.date}
+    <section aria-labelledby={heading} data-testid={namespace==='account'?'account-day-journey':'guest-day-journey'} data-journey-date={journey.date}
       data-journey-mode={journey.mode} data-journey-phase={journey.phase} data-journey-next={journey.next ?? 'journal'}
       className="@container min-w-0 rounded-[24px] border border-[#E5DAC6] bg-[#FFFCF7] p-4 text-[#1E2433] shadow-[0_8px_26px_rgba(51,40,27,.06)]">
       <div className="flex items-center gap-2">

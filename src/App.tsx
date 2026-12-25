@@ -4,6 +4,9 @@
  */
 import { arabicGeneratedCopy } from "./utils/momentCardCopy";
 import React from "react";
+import { Camera, CalendarDays, Mic2 } from "lucide-react";
+import { PersonalPlanHomeCard } from "./components/PersonalPlanHomeCard";
+import { shouldUseFullDayVoiceRecap, voiceHomePrompt } from "./utils/voiceHomePrompt";
 import { FoodMoment, ActiveTab, DailyCheckIn, TimeOfDayPhase } from "./types";
 import { Header } from "./components/Header";
 import { LanguageChoice } from "./components/LanguagePicker";
@@ -11,6 +14,8 @@ import { VisualMealDialog } from "./components/VisualMealDialog";
 import { VisualSleepEnergyDiscoveries } from "./components/VisualSleepEnergyDiscoveries";
 import { eligibleGuestSleepEnergyCheckIns, getGuestSleepEnergy } from "./utils/guestSleepEnergy";
 import { JourneyObservationDialog } from "./components/JourneyObservationDialog";
+import { isJourneyObservationRow, isVisualCheckIn, visualSlot } from './utils/visualObservation';
+import type { JourneyNamespace } from './utils/journeyNamespace';
 import { journeyMomentAvailable, readJourneyObservation, saveJourneyObservation, type JourneyObservationSession } from "./utils/journeyObservation";
 import { VisualCheckInDialog } from "./components/VisualCheckInDialog";
 import { canSelectJourneyStep, type JourneyCheckInTarget, type JourneyMode } from "./utils/guestDayJourney";
@@ -69,6 +74,7 @@ import type { CheckInPersistenceFailure } from "./utils/momentPersistence";
 
 const STORAGE_KEY = "nimmapp_moments_v2";
 const SEEDED_CHECKIN_IDS = new Set(["checkin-1", "checkin-2", "checkin-3"]);
+const regularCheckIn = (row: DailyCheckIn) => !SEEDED_CHECKIN_IDS.has(row.id) && !isJourneyObservationRow(row) && !isVisualCheckIn(row);
 
 export default function App({
   scope,
@@ -86,6 +92,10 @@ export default function App({
   const [introProfile,setIntroProfile]=React.useState<IntroProfile|null>(null);
   const [introStorageError,setIntroStorageError]=React.useState(false);
   const [journalReady,setJournalReady]=React.useState(!scope);
+  const [journalReadable,setJournalReadable]=React.useState(!scope);
+  const accountJourney = scope?.mode === "account";
+  const photoJourney = mealFirst || accountJourney;
+  const journeyNamespace: JourneyNamespace = accountJourney ? "account" : "guest";
   const [checkIns, setCheckIns] = React.useState<DailyCheckIn[]>([]);
   const [momentPersistenceError, setMomentPersistenceError] = React.useState<CheckInPersistenceFailure | "conflict" | null>(null);
   const updateJournal = React.useCallback((next: CaryMemorySnapshot) => {
@@ -97,8 +107,8 @@ export default function App({
     let active = true;
     const sync = () => {
       void scopedJournal(scope, () => {
-        if (active) {updateJournal(readJournal());try{setIntroProfile(loadIntroProfileLocked(scope));setIntroStorageError(false)}catch{setIntroProfile(null);setIntroStorageError(true)}setJournalReady(true);}
-      }).catch(() => { if (active) {setMomentPersistenceError("conflict");setIntroProfile(null);setIntroStorageError(true);setJournalReady(true);} });
+        if (active) {updateJournal(readJournal());setJournalReadable(true);try{setIntroProfile(loadIntroProfileLocked(scope));setIntroStorageError(false)}catch{setIntroProfile(null);setIntroStorageError(true)}setJournalReady(true);}
+      }).catch(() => { if (active) {setMomentPersistenceError("conflict");setJournalReadable(false);setIntroProfile(null);setIntroStorageError(true);setJournalReady(true);} });
     };
     sync();
     const storage = (event: StorageEvent) => {
@@ -178,9 +188,9 @@ export default function App({
   React.useEffect(() => {
     if (openFirstMeal) consumeFirstMeal?.();
   }, [openFirstMeal, consumeFirstMeal]);
-  type VisualSession = VisualCheckInSession & { energyOnlyAt?: Date; journeyTarget?: JourneyCheckInTarget };
+  type VisualSession = VisualCheckInSession & { energyOnlyAt?: Date; journeyTarget?: JourneyCheckInTarget; routeMode?:JourneyMode; initialConflict?:boolean };
   const [visualCheckIn, setVisualCheckIn] = React.useState<(VisualSession & { epoch: number }) | null>(null);
-  const [journeyDraft, setJourneyDraft] = React.useState<(JourneyObservationSession & { epoch: number }) | null>(null);
+  const [journeyDraft, setJourneyDraft] = React.useState<(JourneyObservationSession & { epoch: number; routeMode?: JourneyMode }) | null>(null);
   const journeyEpoch = React.useRef(0);
   const closeJourneyDraft = (epoch: number) => {
     if (journeyEpoch.current !== epoch) return;
@@ -194,16 +204,16 @@ export default function App({
     visualRetry.current = null;
     const epoch = ++visualEpoch.current;
     visualBaseline.current = { moments, checkIns };
-    setVisualCheckIn({ ...session, epoch });
+    setVisualCheckIn({ ...session, epoch, ...(accountJourney?{routeMode:journeyModeRef.current}:{}) });
   };
-  const pendingNavigationFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | "timeline-heading" | "rhythm-main" | "guest-today-review" | null>(null);
+  const pendingNavigationFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | "timeline-heading" | "rhythm-main" | "guest-today-review" | "account-today-report" | null>(null);
   React.useLayoutEffect(() => {
     const target = pendingNavigationFocus.current;
     if (!target) return;
     pendingNavigationFocus.current = null;
     const heading = target === "rhythm-main" ? document.getElementById(target) : document.querySelector<HTMLElement>(`[data-testid="${target}"]`);
-    if (target === "guest-today-review") {
-      const destination = heading ?? document.querySelector<HTMLElement>('[data-testid="guest-today-heading"]');
+    if (target === "guest-today-review" || target === "account-today-report") {
+      const destination = heading ?? document.querySelector<HTMLElement>('[data-testid="'+(target==='account-today-report'?'account-today-heading':'guest-today-heading')+'"]');
       const focus = () => {
         if (!destination?.isConnected) return;
         destination.focus({ preventScroll: true });
@@ -262,6 +272,7 @@ export default function App({
   };
   const mealStartedAt = React.useRef<number | null>(null);
   const mealSaveEpoch = React.useRef(0);
+  const accountMealDraft = React.useRef<{ epoch:number; date:string; mode:JourneyMode; phase?:TimeOfDayPhase } | null>(null);
   // Closing or unmounting a pending editor invalidates its queued save even
   // if the account gate changes before the journal lock becomes available.
   const mealEditorMounted = React.useRef(false);
@@ -289,7 +300,7 @@ export default function App({
     const today = getLocalDateKey();
     return new Set(
       checkIns
-        .filter((c) => c.date === today && !SEEDED_CHECKIN_IDS.has(c.id))
+        .filter((c) => c.date === today && regularCheckIn(c))
         .map((c) => c.timeOfDay),
     );
   }, [checkIns]);
@@ -313,7 +324,7 @@ export default function App({
               (c) =>
                 c.date === date &&
                 c.timeOfDay === phase &&
-                !SEEDED_CHECKIN_IDS.has(c.id),
+                regularCheckIn(c),
             ) ?? null)
           : null,
       );
@@ -457,7 +468,7 @@ export default function App({
     const saveEpoch = checkInSaveEpoch.current;
     const now = Date.now();
     const partial = partialCheckInRetry.current?.epoch===saveEpoch ? partialCheckInRetry.current : null;
-    const partialRow=partial?.attempted.checkIns.find(c=>c.date===checkInData.date&&c.timeOfDay===checkInData.timeOfDay);
+    const partialRow=partial?.attempted.checkIns.find(c=>c.date===checkInData.date&&c.timeOfDay===checkInData.timeOfDay&&regularCheckIn(c));
     const newCheckIn: DailyCheckIn = {
       ...editingCheckIn,
       ...checkInData,
@@ -468,13 +479,13 @@ export default function App({
       (c) =>
         c.date === checkInData.date &&
         c.timeOfDay === checkInData.timeOfDay &&
-        !SEEDED_CHECKIN_IDS.has(c.id),
+        regularCheckIn(c),
     );
     const persistence = await mutateJournal(durable => {
-    const currentPhase = durable.checkIns.filter(c => c.date === checkInData.date && c.timeOfDay === checkInData.timeOfDay && !SEEDED_CHECKIN_IDS.has(c.id));
+    const currentPhase = durable.checkIns.filter(c => c.date === checkInData.date && c.timeOfDay === checkInData.timeOfDay && regularCheckIn(c));
     // A verified partial result belongs only to this still-open save epoch.
     // Retry it without accepting any intervening changes from another tab.
-    const expectedPartial=partial?.attempted.checkIns.filter(c=>c.date===checkInData.date&&c.timeOfDay===checkInData.timeOfDay&&!SEEDED_CHECKIN_IDS.has(c.id));
+    const expectedPartial=partial?.attempted.checkIns.filter(c=>c.date===checkInData.date&&c.timeOfDay===checkInData.timeOfDay&&regularCheckIn(c));
     const retryOwnPartial=Boolean(partial&&expectedPartial&&JSON.stringify(currentPhase)===JSON.stringify(expectedPartial)&&
       JSON.stringify(durable.moments)===JSON.stringify(partial.before.moments));
     if (!retryOwnPartial && JSON.stringify(currentPhase) !== JSON.stringify(previousCheckIns)) throw new JournalConflict();
@@ -486,7 +497,7 @@ export default function App({
           !(
             c.date === checkInData.date &&
             c.timeOfDay === checkInData.timeOfDay &&
-            !SEEDED_CHECKIN_IDS.has(c.id)
+            regularCheckIn(c)
           ),
       ),
     ];
@@ -653,6 +664,7 @@ export default function App({
     const persistence = await mutateJournal(durable => {
       const current = requireCurrent(durable.moments, moment);
       const sourceCheckInId = current.tags?.find(tag => tag.startsWith(CHECKIN_SOURCE_TAG))?.slice(CHECKIN_SOURCE_TAG.length);
+      if(sourceCheckInId && durable.checkIns.some(row=>row.id===sourceCheckInId&&(isJourneyObservationRow(row)||isVisualCheckIn(row))))throw new JournalConflict();
       return {
         moments: durable.moments.filter(row => row.id !== id),
         checkIns: sourceCheckInId ? durable.checkIns.map(row => row.id === sourceCheckInId ? { ...row, food: undefined } : row) : durable.checkIns,
@@ -683,11 +695,13 @@ export default function App({
     repeatPending.current=true;
     try{
     invalidateVoiceSubmission();
+    const preimage=moments.find(row=>row.id===moment.id);
     const persistence = await mutateJournal(durable => {
       const current = durable.moments.find(row => row.id === moment.id);
-      if (!current) throw new JournalConflict();
+      if (!current || (accountJourney && !preimage)) throw new JournalConflict();
+      if(accountJourney && preimage)requireCurrent(durable.moments,preimage);
       return { ...durable, moments: [repeatMeal(current), ...durable.moments] };
-    });
+    },()=>!accountJourney||personalScopeCurrent(scope));
     if (persistence !== true) { setMomentPersistenceError(persistence); return false; }
     setMomentPersistenceError(null);
     return true;
@@ -698,7 +712,17 @@ export default function App({
     invalidateVoiceSubmission();
     setInitialGuestReviewDate(mealFirst && tab === "timeline" ? reviewDate : null);
     setGuestReviewFromToday(mealFirst && tab === "timeline" && reviewDate !== null && fromGuestToday);
+    // Account day reports are a deliberate, distinct route. The existing
+    // account meal-only journal/date shortcut and guest routes stay intact.
+    if(accountJourney && tab==="timeline" && reviewDate!==null && fromGuestToday){
+      setInitialJournalReviewDate(null);setInitialGuestReviewDate(reviewDate);setGuestReviewFromToday(true);
+    }
     setCoachDraft("");
+    if (accountJourney && tab!==activeTab) {
+      journeyEpoch.current++;setJourneyDraft(null);
+      visualEpoch.current++;visualBaseline.current=null;visualRetry.current=null;setVisualCheckIn(null);
+      if(accountMealDraft.current){mealSaveEpoch.current++;accountMealDraft.current=null;setIsVisualMealOpen(false);setEditingMoment(null);}
+    }
     if (mealFirst) {
       if (tab === "type_analysis" && activeTab !== "type_analysis") pendingNavigationFocus.current = "guest-sleep-energy-heading";
       if (tab === "today" && activeTab === "type_analysis") pendingNavigationFocus.current = "today-visual-discoveries";
@@ -726,7 +750,7 @@ export default function App({
 
   // The account shortcut is an additive entry point, not guest mode or a
   // new save mechanism. Recheck actual authority at every click.
-  const accountPhotoAccess = () => scope?.mode === "account" && journalReady && personalScopeCurrent(scope);
+  const accountPhotoAccess = () => scope?.mode === "account" && journalReady && journalReadable && personalScopeCurrent(scope);
   const reviewToday = (date: string) => {
     // Recheck at click time; a stale Today action must not review yesterday.
     if (date === getLocalDateKey() && countInsightsObservedDays(moments.filter(m => m.date === date)) > 0) {
@@ -736,13 +760,18 @@ export default function App({
       go("timeline");
     }
   };
-  const openAccountPhoto = () => {
-    if (!accountPhotoAccess() || activeTab !== "today" || mealFirst) return;
+  const accountRenderDate = getLocalDateKey();
+  const accountRenderMode = journeyMode;
+  const journeyAccess = () => journalReady && activeTab === "today" && (accountJourney ? accountPhotoAccess() : scope?.mode === "guest" && mealFirst);
+  const accountJourneyCurrent = () => accountPhotoAccess() && journeyModeRef.current===accountRenderMode && getLocalDateKey()===accountRenderDate;
+  const openAccountPhoto = (category?: import("./types").MomentCategory) => {
+    if (!accountPhotoAccess() || activeTab !== "today" || mealFirst || !accountJourneyCurrent() || isVisualMealOpen || visualCheckIn || journeyDraft) return;
     invalidateVoiceSubmission();
     mealSaveEpoch.current++;
+    accountMealDraft.current={epoch:mealSaveEpoch.current,date:accountRenderDate,mode:accountRenderMode,...(category?{phase:getCurrentPhase(new Date().getHours())}:{})};
     mealStartedAt.current = null;
     setEditingMoment(null);
-    setInitialMealCategory(null);
+    setInitialMealCategory(category??null);
     setIsVisualMealOpen(true);
   };
   const visualAccountSaveEpoch = mealSaveEpoch.current;
@@ -758,7 +787,7 @@ export default function App({
         }}
       />
     ) : activeTab === "type_analysis" ? (
-      <NutritionTypeAnalysisView
+      <NutritionTypeAnalysisView namespace={journeyNamespace}
         moments={localizedMoments}
         recordedMoments={moments}
         checkIns={checkIns}
@@ -774,10 +803,11 @@ export default function App({
         onSelectMoment={selectMomentDetail}
         onOpenAddModal={openCapture}
         selectionOnly={mealFirst}
+        accountDayReports={accountJourney}
         initialReviewDate={initialJournalReviewDate}
         initialGuestReviewDate={initialGuestReviewDate}
-        onReturnToToday={mealFirst && guestReviewFromToday ? () => {
-          pendingNavigationFocus.current = "guest-today-review";
+        onReturnToToday={photoJourney && guestReviewFromToday ? () => {
+          pendingNavigationFocus.current = accountJourney ? "account-today-report" : "guest-today-review";
           go("today");
         } : undefined}
       />
@@ -785,7 +815,7 @@ export default function App({
       <FoodCoachView
         scope={scope}
         moments={localizedMoments}
-        checkIns={checkIns}
+        checkIns={accountJourney ? checkIns.filter(regularCheckIn) : checkIns}
         onOpenAddModal={openCapture}
         onOpenCheckInModal={() => beginCheckIn("coach")}
         onSelectMoment={selectMomentDetail}
@@ -793,48 +823,62 @@ export default function App({
         onNavigateToTypeAnalysis={() => go("type_analysis")}
         prefillQuestion={coachDraft}
       />
-    ) : mealFirst ? (
-      <VisualMealToday moments={localizedMoments} recordedMoments={moments} checkIns={checkIns} journeyMode={journeyMode}
-        isCurrentJourneyMode={mode => journeyModeRef.current === mode}
+    ) : photoJourney ? (
+      <VisualMealToday namespace={journeyNamespace} moments={accountJourney&&!accountPhotoAccess()?[]:localizedMoments} recordedMoments={accountJourney&&!accountPhotoAccess()?[]:moments} checkIns={accountJourney&&!accountPhotoAccess()?[]:checkIns} journeyMode={journeyMode}
+        isCurrentJourneyMode={mode => journeyModeRef.current === mode && (!accountJourney || journeyAccess())}
         onJourneyMode={(mode, renderedMode) => {
-          if (journeyModeRef.current !== renderedMode || scope?.mode !== "guest" || !journalReady ||
-            activeTab !== "today" || visualCheckIn || journeyDraft || isVisualMealOpen) return;
+          if (journeyModeRef.current !== renderedMode || !journeyAccess() || (accountJourney && !accountJourneyCurrent()) || visualCheckIn || journeyDraft || isVisualMealOpen) return;
           journeyModeRef.current = mode;
           setJourneyMode(mode);
         }}
-        onRepeatMeal={handleRepeatMeal} onCapture={(category) => {
+        accountControls={accountJourney && accountPhotoAccess() ? (()=>{
+          const ar=language==="ar", fullDay=shouldUseFullDayVoiceRecap(new Date().getHours(),completedToday), prompt=voiceHomePrompt(language,fullDay);
+          const hasMeal=countInsightsObservedDays(moments.filter(m=>m.date===accountRenderDate))>0;
+          return <div className="mt-3 space-y-3">
+            <button type="button" data-testid="voice-home-mic" data-full-day-recap={String(fullDay)} onClick={()=>{if(accountJourneyCurrent())openVoiceJournal("today_home");}} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-[#E5DAC6] bg-white px-3 py-2 text-start text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]"><Mic2 aria-hidden="true" className="h-5 w-5 shrink-0 text-[#45613E]"/><span>{prompt.title}</span></button>
+            <div data-testid="account-today-photo-actions" className="grid min-w-0 grid-cols-2 gap-2">
+              <button type="button" data-testid="today-account-photo" onClick={()=>openAccountPhoto()} className="flex min-h-14 min-w-0 items-center gap-2 rounded-xl bg-[#293D34] px-3 py-2 text-start text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]"><Camera aria-hidden="true" className="h-5 w-5 shrink-0"/><span className="min-w-0 [overflow-wrap:anywhere]">{ar?"سجّل وجبة بالصورة":"Log a meal with a photo"}</span></button>
+              <button type="button" data-testid="today-account-journal" onClick={()=>{if(accountPhotoAccess())reviewToday(accountRenderDate);}} className="flex min-h-14 min-w-0 items-center gap-2 rounded-xl border border-[#D7E0D1] bg-[#F5F8F2] px-3 py-2 text-start text-sm font-bold text-[#3F5739] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]"><CalendarDays aria-hidden="true" className="h-5 w-5 shrink-0"/><span className="min-w-0 [overflow-wrap:anywhere]">{hasMeal?(ar?"وجبات اليوم":"Today’s meals"):(ar?"اليوميات":"Journal")}</span></button>
+            </div>
+          </div>;
+        })() : undefined}
+        accountPlan={accountJourney ? <PersonalPlanHomeCard namespace="account" scope={scope} profile={personalScopeCurrent(scope)?introProfile:null} moments={moments} checkIns={accountPhotoAccess()?checkIns:[]} completedPhases={completedToday} hour={new Date().getHours()} onStart={phase=>{if(accountPhotoAccess())beginCheckIn("personal_plan_or_phase_card",phase,completedToday.has(phase)?accountRenderDate:null);}}/> : undefined}
+        onRepeatMeal={moment=>accountJourney&&!accountPhotoAccess()?Promise.resolve(false):handleRepeatMeal(moment)} onCapture={(category) => {
+        if (accountJourney) { openAccountPhoto(category); return; }
         if (!category) { openCapture(); return; }
         invalidateVoiceSubmission();
         setEditingMoment(null);
         setInitialMealCategory(category);
         setIsVisualMealOpen(true);
       }}
-        onJournal={() => go("timeline")} onJourneyJournal={() => { pendingNavigationFocus.current = "timeline-heading"; go("timeline"); }} onDiscoveries={() => go("type_analysis")}
+        onJournal={() => {if(!accountJourney||accountPhotoAccess())go("timeline");}} onJourneyJournal={() => {if(accountJourney&&!accountPhotoAccess())return;pendingNavigationFocus.current = "timeline-heading"; go("timeline"); }} onDiscoveries={() => {if(!accountJourney||accountPhotoAccess())go("type_analysis");}}
         onReviewToday={(date) => {
           // Defense at the route boundary: never redirect a stale Today
           // shortcut to yesterday, a newer day or the generic archive.
-          const review = getGuestTodayReview(moments, checkIns, new Date());
-          if (!mealFirst || activeTab !== "today" || review?.date !== date) return false;
+          const review = getGuestTodayReview(moments, checkIns, new Date(), journeyNamespace);
+          if (!journeyAccess() || (accountJourney && !accountJourneyCurrent()) || review?.date !== date) return false;
           go("timeline", date, true);
           return true;
         }}
-        onCheckIn={() => openVisualCheckIn(getVisualCheckInSession(new Date()))}
+        onCheckIn={() => {if(!accountJourney || (journeyAccess() && accountJourneyCurrent())){if(accountJourney)invalidateVoiceSubmission();openVisualCheckIn(getVisualCheckInSession(new Date()));}}}
         onJourneyCheckIn={(target, rendered) => {
           const now = new Date();
           const session = getVisualCheckInSession(now);
-          if (session.date !== rendered.date || session.sleepAvailable !== rendered.sleepAvailable ||
+          if ((accountJourney && (!journeyAccess() || !accountJourneyCurrent())) || session.date !== rendered.date || session.sleepAvailable !== rendered.sleepAvailable ||
               session.energyPhase !== rendered.energyPhase || !canSelectJourneyStep(target, session)) return;
-          openVisualCheckIn({ ...session, journeyTarget: target, ...(target !== "sleep" ? { energyOnlyAt: now } : {}) });
+          if(accountJourney)invalidateVoiceSubmission();
+          openVisualCheckIn({ ...session, journeyTarget: target, initialConflict:accountJourney&&visualSlot(checkIns,session.date,target==="sleep"?"morning":target,journeyNamespace).ambiguous, ...(target !== "sleep" ? { energyOnlyAt: now } : {}) });
         }}
         onJourneyObservation={(moment, rendered) => {
           const now = new Date(), actual = getVisualCheckInSession(now);
-          if (scope?.mode !== "guest" || !journalReady || !mealFirst || activeTab !== "today" || actual.date !== rendered.date ||
+          if (!journeyAccess() || (accountJourney && !accountJourneyCurrent()) || actual.date !== rendered.date ||
             actual.sleepAvailable !== rendered.sleepAvailable || actual.energyPhase !== rendered.energyPhase || !journeyMomentAvailable(moment, now)) return;
-          const baseline = readJourneyObservation(checkIns, actual.date, moment, now);
+          const baseline = readJourneyObservation(checkIns, actual.date, moment, now, journeyNamespace);
+          if(accountJourney)invalidateVoiceSubmission();
           // An ambiguous stored row is not a blank answer. Opening it does not overwrite it; the save preflight rejects the conflict.
-          setJourneyDraft({ date: actual.date, moment, phase: getCurrentPhase(now.getHours()), baseline: baseline.row, epoch: ++journeyEpoch.current });
+          setJourneyDraft({ date: actual.date, moment, phase: getCurrentPhase(now.getHours()), baseline: baseline.row, ambiguous:accountJourney&&baseline.ambiguous, namespace:journeyNamespace, routeMode:accountJourney?journeyModeRef.current:undefined, epoch: ++journeyEpoch.current });
         }}
-        onSelectMoment={selectMomentDetail} />
+        onSelectMoment={moment=>{if(!accountJourney||accountPhotoAccess())selectMomentDetail(moment);}} />
     ) : (
       <TodayHomeView
         introProfile={personalScopeCurrent(scope)?introProfile:null}
@@ -902,7 +946,7 @@ export default function App({
           setIsProfileIntroOpen(true);
         }}
       />}
-      <div className={`md:hidden ${mealFirst ? "relative flex items-center px-4 py-3" : "fixed z-40 top-3 start-3"}`}>
+      <div className={`md:hidden ${photoJourney ? "relative flex items-center px-4 py-3" : "fixed z-40 top-3 start-3"}`}>
         <LanguageChoice />
       </div>
       <div className="rhythm-workspace">
@@ -1151,13 +1195,13 @@ export default function App({
         phase={requestedPhase}
         targetDate={requestedCheckInDate}
       />
-      {mealFirst && journeyDraft && <JourneyObservationDialog key={journeyDraft.epoch} session={journeyDraft} locale={language === "ar" ? "ar" : "en"}
+      {photoJourney && journeyDraft && <JourneyObservationDialog key={journeyDraft.epoch} session={journeyDraft} locale={language === "ar" ? "ar" : "en"}
         onClose={() => closeJourneyDraft(journeyDraft.epoch)} onSave={async answer => {
           const epoch = journeyDraft.epoch;
-          if (scope?.mode !== "guest") return "conflict";
+          if (!scope || (scope.mode !== "guest" && scope.mode !== "account") || (accountJourney && !accountPhotoAccess())) return "conflict";
           try {
             return await scopedJournal(scope, () => {
-              const assertCurrent = () => { if (journeyEpoch.current !== epoch) throw new JournalConflict(); assertScope(scope); };
+              const assertCurrent = () => { if (journeyEpoch.current !== epoch || (accountJourney && (!accountPhotoAccess()||journeyDraft.routeMode!==journeyModeRef.current))) throw new JournalConflict(); assertScope(scope); };
               assertCurrent();
               const durable = readJournal();
               const result = saveJourneyObservation(localStorage, durable.checkIns, journeyDraft, answer, new Date(), assertCurrent);
@@ -1169,9 +1213,9 @@ export default function App({
             });
           } catch (error) { return error instanceof JournalConflict ? "conflict" : "unknown"; }
         }} />}
-      {mealFirst && visualCheckIn && (
-        <VisualCheckInDialog key={visualCheckIn.epoch} session={visualCheckIn} energyOnly={Boolean(visualCheckIn.energyOnlyAt)} journeyTarget={visualCheckIn.journeyTarget}
-          checkIns={visualCheckIn.energyOnlyAt ? eligibleGuestSleepEnergyCheckIns(checkIns, visualCheckIn.energyOnlyAt) : checkIns}
+      {photoJourney && visualCheckIn && (
+        <VisualCheckInDialog namespace={journeyNamespace} initialConflict={visualCheckIn.initialConflict} key={visualCheckIn.epoch} session={visualCheckIn} energyOnly={Boolean(visualCheckIn.energyOnlyAt)} journeyTarget={visualCheckIn.journeyTarget}
+          checkIns={visualCheckIn.energyOnlyAt ? eligibleGuestSleepEnergyCheckIns(checkIns, visualCheckIn.energyOnlyAt, journeyNamespace) : checkIns}
           moments={localizedMoments}
           onCancel={() => { if(visualEpoch.current!==visualCheckIn.epoch)return; visualEpoch.current++; visualBaseline.current = null; visualRetry.current = null; setVisualCheckIn(null); }}
           onSave={async delta => {
@@ -1182,6 +1226,9 @@ export default function App({
               // Do not let a stale phase/date silently publish another observation.
               const target = visualCheckIn.journeyTarget;
               const now = new Date();
+              const actual = getVisualCheckInSession(now);
+              if(visualCheckIn.initialConflict)return "conflict";
+              if(accountJourney && (visualCheckIn.routeMode!==journeyModeRef.current || actual.date!==visualCheckIn.date || actual.energyPhase!==visualCheckIn.energyPhase || actual.sleepAvailable!==visualCheckIn.sleepAvailable))return "expired";
               if (target) {
                 const session = getVisualCheckInSession(now);
                 if (session.date !== visualCheckIn.date || !canSelectJourneyStep(target, session)) return "expired";
@@ -1191,9 +1238,10 @@ export default function App({
                   return "changed";
               }
               return await scopedJournal(scope, () => {
-                if (!baseline || !scope || visualEpoch.current !== epoch) return "conflict";
+                if (!baseline || !scope || visualEpoch.current !== epoch || (accountJourney && !accountPhotoAccess())) return "conflict";
                 const assertCurrent = () => {
-                  if (visualEpoch.current !== epoch) throw new JournalConflict();
+                  const currentSession=getVisualCheckInSession(new Date());
+                  if (visualEpoch.current !== epoch || (accountJourney && (!accountPhotoAccess()||visualCheckIn.routeMode!==journeyModeRef.current||currentSession.date!==visualCheckIn.date||currentSession.energyPhase!==visualCheckIn.energyPhase||currentSession.sleepAvailable!==visualCheckIn.sleepAvailable))) throw new JournalConflict();
                   assertScope(scope);
                 };
                 const retry = visualRetry.current;
@@ -1229,7 +1277,7 @@ export default function App({
                     (delta.energy !== undefined && getVisualCheckInSession(new Date()).energyPhase !== delta.energyPhase) ||
                     ((delta.sleepDuration !== undefined || delta.wakeFeeling !== undefined) && !getVisualCheckInSession(new Date()).sleepAvailable))) { visualRetry.current = "unknown"; return "unknown"; }
                 const result = saveVisualCheckIn(localStorage, durable, retry ? retry.remaining : delta, new Date(),
-                  { refreshEnergyClock: Boolean(visualCheckIn.energyOnlyAt) }, assertCurrent, rawBefore);
+                  { refreshEnergyClock: Boolean(visualCheckIn.energyOnlyAt), namespace:journeyNamespace }, assertCurrent, rawBefore);
                 try { assertCurrent(); } catch { visualRetry.current = "unknown"; return "unknown"; }
                 if (result.ok === false && result.reason !== "partial" && result.reason !== "unknown") {
                   // A retry which rolls back to its own partial preimage is still partial.
@@ -1287,11 +1335,13 @@ export default function App({
         <VisualMealDialog initialCategory={initialMealCategory} initialMoment={editingMoment}
           accountJournal={scope?.mode === "account"}
           onSave={data => handleSaveMoment(data, () => scope?.mode !== "account" || (
-            mealEditorMounted.current && mealSaveEpoch.current === visualAccountSaveEpoch && personalScopeCurrent(scope)
+            mealEditorMounted.current && mealSaveEpoch.current === visualAccountSaveEpoch && personalScopeCurrent(scope) &&
+            (!accountMealDraft.current || (accountMealDraft.current.epoch===visualAccountSaveEpoch && accountMealDraft.current.date===getLocalDateKey() && accountMealDraft.current.mode===journeyModeRef.current && (!accountMealDraft.current.phase || accountMealDraft.current.phase===getCurrentPhase(new Date().getHours()))))
           ))}
           onClose={() => {
             if (scope?.mode === "account" && mealSaveEpoch.current !== visualAccountSaveEpoch) return;
             mealSaveEpoch.current++;
+            accountMealDraft.current=null;
             setIsVisualMealOpen(false);
             setEditingMoment(null);
             mealStartedAt.current = null;

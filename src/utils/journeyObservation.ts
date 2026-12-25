@@ -1,6 +1,7 @@
 import type { DailyCheckIn, JourneyObservation, TimeOfDayPhase } from '../types';
 import { getLocalDateKey } from './dateKey';
 import { getCurrentPhase, isPhaseAvailable } from './phaseAvailability';
+import { accountRevisionId, isAccountRevisionId, type JourneyNamespace } from './journeyNamespace';
 import { isObservationDateKey } from './visualObservation';
 
 export const journeyMomentChoices = {
@@ -25,10 +26,11 @@ const clock = (now: Date) => `${String(now.getHours()).padStart(2, '0')}:${Strin
 const validStamp = (stamp: unknown, now: Date): stamp is number => typeof stamp === 'number' && Number.isSafeInteger(stamp) && stamp > 0 && stamp <= now.getTime();
 const rowKeys = ['id','date','time','timeOfDay','wellbeing','createdAt','journeyObservation'];
 
-function validRow(row: DailyCheckIn, date: string, moment: JourneyObservationMoment, now: Date): boolean {
+const accountPrefix = (date: string, moment: JourneyObservationMoment) => `account-journey:${date}:${moment}`;
+function validRow(row: DailyCheckIn, date: string, moment: JourneyObservationMoment, now: Date, namespace: JourneyNamespace): boolean {
   const observation = row.journeyObservation;
   if (!observation || typeof observation !== 'object' || Object.keys(observation).length !== 3 ||
-    row.id !== journeyObservationId(date, moment) || row.date !== date || row.timeOfDay !== journeyMomentPhase[moment] ||
+    (namespace === 'account' ? !isAccountRevisionId(row.id, accountPrefix(date, moment)) : row.id !== journeyObservationId(date, moment)) || row.date !== date || row.timeOfDay !== journeyMomentPhase[moment] ||
     Object.keys(row).some(key => !rowKeys.includes(key)) || !row.wellbeing || typeof row.wellbeing !== 'object' ||
     Array.isArray(row.wellbeing) || Object.keys(row.wellbeing).length !== 0 || observation.moment !== moment || !isJourneyAnswer(moment, observation.answer) ||
     !isObservationDateKey(date) || date > getLocalDateKey(now) || !validStamp(observation.recordedAt, now) || row.createdAt !== observation.recordedAt ||
@@ -43,29 +45,33 @@ function validRow(row: DailyCheckIn, date: string, moment: JourneyObservationMom
 }
 
 /** An ambiguous or malformed identity is not evidence and cannot be overwritten. */
-export function readJourneyObservation(rows: readonly DailyCheckIn[], date: string, moment: JourneyObservationMoment, now: Date): { row?: DailyCheckIn; ambiguous: boolean } {
-  const matches = rows.filter(row => row?.id === journeyObservationId(date, moment) ||
+export function readJourneyObservation(rows: readonly DailyCheckIn[], date: string, moment: JourneyObservationMoment, now: Date, namespace: JourneyNamespace = 'guest'): { row?: DailyCheckIn; ambiguous: boolean } {
+  const matches = rows.filter(row => row?.id === journeyObservationId(date, moment) || row?.id?.startsWith(`${accountPrefix(date, moment)}:`) || row?.id === accountPrefix(date, moment) ||
     (row?.date === date && row.journeyObservation?.moment === moment));
   if (!matches.length) return { ambiguous: false };
-  if (matches.length !== 1 || !validRow(matches[0], date, moment, now)) return { ambiguous: true };
+  if (matches.length !== 1 || !validRow(matches[0], date, moment, now, namespace)) return { ambiguous: true };
   return { row: matches[0], ambiguous: false };
 }
 
-export type JourneyObservationSession = { date: string; moment: JourneyObservationMoment; phase: TimeOfDayPhase; baseline?: DailyCheckIn };
+export type JourneyObservationSession = { date: string; moment: JourneyObservationMoment; phase: TimeOfDayPhase; baseline?: DailyCheckIn; ambiguous?: boolean; namespace?: JourneyNamespace };
 export type JourneyObservationError = 'expired' | 'conflict' | 'invalid' | 'storage' | 'unknown';
 type Result = { ok: true; rows: DailyCheckIn[] } | { ok: false; reason: JourneyObservationError };
 export const JOURNEY_CHECK_INS_KEY = 'nimmapp_checkins_v2';
 export function saveJourneyObservation(storage: Pick<Storage, 'getItem' | 'setItem'>, rows: DailyCheckIn[], session: JourneyObservationSession, answer: JourneyObservationAnswer | null, now: Date, assertCurrent: () => void): Result {
-  const {date, moment, phase, baseline} = session;
+  const {date, moment, phase, baseline, ambiguous, namespace = 'guest'} = session;
+  if(ambiguous)return {ok:false,reason:'conflict'};
   if (!isJourneyObservationMoment(moment) || date !== getLocalDateKey(now) || phase !== getCurrentPhase(now.getHours()) || !journeyMomentAvailable(moment, now)) return { ok:false, reason:'expired' };
   if (answer !== null && !isJourneyAnswer(moment, answer)) return { ok:false, reason:'invalid' };
-  const current = readJourneyObservation(rows, date, moment, now);
+  const current = readJourneyObservation(rows, date, moment, now, namespace);
   if (current.ambiguous || JSON.stringify(current.row) !== JSON.stringify(baseline)) return { ok:false, reason:'conflict' };
   if (answer === (current.row?.journeyObservation?.answer ?? null)) return { ok:true, rows };
   const stamp = now.getTime();
   if (!validStamp(stamp, now)) return { ok:false, reason:'invalid' };
-  const id = journeyObservationId(date, moment);
-  const remaining = rows.filter(row => row.id !== id);
+  let id: string;
+  try { id = namespace === 'account' && answer !== null ? accountRevisionId(accountPrefix(date, moment)) : journeyObservationId(date, moment); }
+  catch { return { ok:false, reason:'invalid' }; }
+  if (namespace === 'account' && answer !== null && rows.some(row => row.id === id)) return { ok:false, reason:'conflict' };
+  const remaining = rows.filter(row => row.id !== (namespace === 'account' ? current.row?.id : id));
   const next = answer === null ? remaining : [...remaining, {
     id, date, time: clock(now), timeOfDay: journeyMomentPhase[moment], wellbeing: {}, createdAt: stamp,
     journeyObservation: { moment, answer, recordedAt: stamp } as JourneyObservation,

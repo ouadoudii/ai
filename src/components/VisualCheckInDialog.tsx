@@ -1,4 +1,5 @@
 import React from 'react';
+import type { JourneyNamespace } from '../utils/journeyNamespace';
 import { BatteryMedium, MoonStar, Utensils, X } from 'lucide-react';
 import type { DailyCheckIn, FoodMoment, MealFullness } from '../types';
 import { useLanguage } from '../i18n';
@@ -88,6 +89,8 @@ function Answer<T extends string | number>({ caption, choices, previous, own, va
 type SaveError = 'expired' | 'changed' | 'empty' | 'storage' | 'conflict' | 'partial' | 'unknown';
 type Props = {
   session: VisualCheckInSession;
+  namespace?: JourneyNamespace;
+  initialConflict?: boolean;
   energyOnly?: boolean;
   journeyTarget?: JourneyCheckInTarget;
   checkIns: DailyCheckIn[];
@@ -96,7 +99,7 @@ type Props = {
   onSave: (delta: VisualCheckInDelta) => true | SaveError | Promise<true | SaveError>;
 };
 
-export const VisualCheckInDialog: React.FC<Props> = ({ session, energyOnly = false, journeyTarget, checkIns, moments, onCancel, onSave }) => {
+export const VisualCheckInDialog: React.FC<Props> = ({ session, namespace = 'guest', initialConflict=false, energyOnly = false, journeyTarget, checkIns, moments, onCancel, onSave }: Props) => {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const copy = labels[locale];
@@ -112,7 +115,7 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, energyOnly = fal
   const [wakeFeeling, setWakeFeeling] = React.useState<WakeFeeling | null>();
   const [energy, setEnergy] = React.useState<number | null>();
   const [meal, setMeal] = React.useState<VisualCheckInDelta['meal']>();
-  const [error, setError] = React.useState<SaveError | null>(null);
+  const [error, setError] = React.useState<SaveError | null>(initialConflict?"conflict":null);
 
   React.useEffect(() => {
     const previous = document.activeElement;
@@ -132,10 +135,10 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, energyOnly = fal
     };
   }, [energyOnly, journeyTarget]);
 
-  const previousSleep = readVisualObservation(checkIns, session.date, 'morning', 'sleep.durationHours');
-  const previousWake = readVisualObservation(checkIns, session.date, 'morning', 'sleep.wakeFeeling');
-  const previousEnergy = session.energyPhase ? readVisualObservation(checkIns, session.date, session.energyPhase, 'wellbeing.energyLevel') : undefined;
-  const afternoonEnergy = session.energyPhase === 'evening' ? readVisualObservation(checkIns, session.date, 'midday', 'wellbeing.energyLevel') : undefined;
+  const previousSleep = readVisualObservation(checkIns, session.date, 'morning', 'sleep.durationHours', namespace);
+  const previousWake = readVisualObservation(checkIns, session.date, 'morning', 'sleep.wakeFeeling', namespace);
+  const previousEnergy = session.energyPhase ? readVisualObservation(checkIns, session.date, session.energyPhase, 'wellbeing.energyLevel', namespace) : undefined;
+  const afternoonEnergy = session.energyPhase === 'evening' ? readVisualObservation(checkIns, session.date, 'midday', 'wellbeing.energyLevel', namespace) : undefined;
   const eligibleMeals = moments.filter(moment => isPicturedGuestMeal(moment, session.date));
   const pickedMeal = eligibleMeals.find(moment => moment.id === meal?.id);
   const durations = Array.from({ length: 48 }, (_value, index) => (index + 1) / 2);
@@ -145,7 +148,7 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, energyOnly = fal
   const changed = sleepDuration !== undefined || wakeFeeling !== undefined || energy !== undefined || meal?.hunger !== undefined || meal?.fullness !== undefined;
   const saving = React.useRef(false);
   const save = async () => {
-    if (!changed || saving.current || error === "unknown") return;
+    if (!changed || saving.current || error === "unknown" || initialConflict) return;
     saving.current=true;
     try {
     const result = await onSave({ date: session.date, energyPhase: session.energyPhase, sleepDuration, wakeFeeling, energy, meal });
@@ -161,7 +164,7 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, energyOnly = fal
         <button ref={close} type="button" aria-label={copy.close} className={choiceClass} onClick={onCancel}><X size={19} aria-hidden="true" /></button>
       </div>
       <div className="space-y-5 px-4 py-4 sm:px-6">
-        <fieldset disabled={error === "partial" || error === "unknown"} className="space-y-5">
+        <fieldset disabled={error === "partial" || error === "unknown" || initialConflict} className="space-y-5">
         {!showEnergyOnly && session.sleepAvailable && <section className="space-y-3 rounded-2xl bg-[#F1ECE5] p-3" data-testid="visual-sleep-check-in">
           <h3 className="flex items-center gap-2 font-black"><MoonStar aria-hidden="true" size={19} />{copy.sleep}</h3>
           <p className="text-sm text-stone-600">{copy.exact}</p>
@@ -203,7 +206,7 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, energyOnly = fal
       </div>
       <div className="sticky bottom-0 flex justify-end gap-2 border-t border-stone-200 bg-[#FFFDF8] p-3 sm:px-6">
         <button type="button" className={choiceClass} onClick={onCancel}>{copy.cancel}</button>
-        <button type="button" onClick={save} disabled={!changed || error === "unknown"} className="min-h-11 rounded-xl bg-[#395332] px-5 text-sm font-bold text-white disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]">{copy.save}</button>
+        <button type="button" onClick={save} disabled={!changed || error === "unknown" || initialConflict} className="min-h-11 rounded-xl bg-[#395332] px-5 text-sm font-bold text-white disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]">{copy.save}</button>
       </div>
     </dialog>
   );

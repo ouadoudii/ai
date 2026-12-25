@@ -1,3 +1,4 @@
+import type { JourneyNamespace } from './journeyNamespace';
 import { DailyCheckIn, FoodMoment } from '../types';
 import { mealPairedAnswerBadge } from './mealOutcomeEvidence';
 import { buildPatternInsights, CaryPatternInsight } from './patternInsights';
@@ -42,9 +43,9 @@ const confidenceLabel=(confidence:CaryPatternInsight['confidence'],language:Toda
   return labels[language][confidence];
 };
 
-export function buildTodayPriorities(moments:FoodMoment[],checkIns:DailyCheckIn[],language:TodayPriorityLanguage):TodayPriority[]{
+export function buildTodayPriorities(moments:FoodMoment[],checkIns:DailyCheckIn[],language:TodayPriorityLanguage,namespace:JourneyNamespace='guest'):TodayPriority[]{
   const copy=COPY[language];
-  return buildPatternInsights(moments,checkIns)
+  return buildPatternInsights(moments,checkIns,namespace)
     .filter(insight=>insight.id!=='learning'&&insight.id in copy)
     .slice(0,2)
     .map(insight=>{

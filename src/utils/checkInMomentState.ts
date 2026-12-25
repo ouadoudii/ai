@@ -1,3 +1,4 @@
+import { isJourneyObservationRow, isVisualCheckIn } from './visualObservation';
 import { DailyCheckIn, FoodMoment, TimeOfDayPhase } from '../types';
 
 const CHECKIN_SOURCE_TAG = 'source-checkin:';
@@ -36,7 +37,7 @@ export function reconcileCheckInFromMomentEdit(
   if (!sourceId) return checkIns;
 
   return checkIns.map(checkIn => {
-    if (checkIn.id !== sourceId) return checkIn;
+    if (checkIn.id !== sourceId || isJourneyObservationRow(checkIn) || isVisualCheckIn(checkIn)) return checkIn;
     return {
       ...checkIn,
       date: editedMoment.date,

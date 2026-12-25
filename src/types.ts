@@ -125,9 +125,9 @@ export interface DailyCheckIn {
   coachSummary?: string;
   /** Fields the latest voice transcript explicitly stated; never inferred defaults. */
   voiceExplicitFields?: VoiceExplicitField[];
-  /** Per-answer timestamps on visual guest check-ins, so a changed answer never retimes another. */
+  /** Per-answer timestamps on scoped visual check-ins, so a changed answer never retimes another. */
   visualObservedAt?: Partial<Record<VisualObservationField, number>>;
-  /** Explicit optional guest journey answer; distinct from wellbeing and meals. */
+  /** Explicit optional scoped journey answer; distinct from wellbeing and meals. */
   journeyObservation?: JourneyObservation;
   createdAt: number;
 }

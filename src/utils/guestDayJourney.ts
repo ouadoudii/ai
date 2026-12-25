@@ -1,7 +1,9 @@
+import type { JourneyNamespace } from './journeyNamespace';
 import type { DailyCheckIn, FoodMoment, TimeOfDayPhase } from '../types';
 import { getGuestDayReviews, guestReviewTime } from './guestDayReview';
 import { getCurrentPhase, isPhaseAvailable } from './phaseAvailability';
-import { isJourneyObservationMoment, journeyMomentPhase, type JourneyObservationMoment } from './journeyObservation';
+import { isJourneyObservationMoment, journeyMomentPhase, readJourneyObservation, type JourneyObservationMoment } from './journeyObservation';
+import { visualSlot } from './visualObservation';
 import { getVisualCheckInSession, type VisualCheckInSession } from './visualCheckIn';
 
 export type JourneyMode = 'standard' | 'express';
@@ -13,7 +15,7 @@ export const canSelectJourneyStep = (id: JourneyStepId, session: VisualCheckInSe
   isJourneyObservationMoment(id) ? session.sleepAvailable && (journeyMomentPhase[id] === 'morning' || (journeyMomentPhase[id] === 'midday' ? session.energyPhase !== null : session.energyPhase === 'evening')) :
   !isJourneyCheckInTarget(id) || (id === 'sleep' ? session.sleepAvailable : session.energyPhase === id);
 
-type JourneyStatus = 'recorded' | 'partial' | 'not-recorded' | 'later';
+type JourneyStatus = 'recorded' | 'partial' | 'not-recorded' | 'later' | 'conflict';
 const phases: ReadonlyArray<{ phase: TimeOfDayPhase; ids: readonly JourneyStepId[] }> = [
   { phase: 'morning', ids: ['sleep', 'breakfast', 'morning-focus'] },
   { phase: 'midday', ids: ['lunch', 'afternoon'] },
@@ -22,26 +24,27 @@ const phases: ReadonlyArray<{ phase: TimeOfDayPhase; ids: readonly JourneyStepId
 
 const expressSteps: readonly JourneyStepId[] = ['sleep', 'afternoon', 'day-end'];
 
-export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: readonly DailyCheckIn[], now: Date, mode: JourneyMode = 'standard') {
+export function getGuestDayJourney(moments: readonly FoodMoment[], checkIns: readonly DailyCheckIn[], now: Date, mode: JourneyMode = 'standard', namespace: JourneyNamespace = 'guest') {
   const session = getVisualCheckInSession(now);
   const hour = now.getHours();
   const phase = getCurrentPhase(hour);
   // Use raw, deduplicated evidence, never localized fallback titles or demo rows.
-  const review = getGuestDayReviews(moments, checkIns, now).find(day => day.date === session.date);
+  const review = getGuestDayReviews(moments, checkIns, now, namespace).find(day => day.date === session.date);
   const clock = `${String(hour).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const meals = (review?.meals ?? []).filter(meal =>
     Number.isSafeInteger(meal.createdAt) && meal.createdAt >= 0 && meal.createdAt <= now.getTime() &&
     (meal.time === '' || (guestReviewTime(meal.time) !== undefined && meal.time <= clock)));
   const mealCategories = new Set(meals.map(meal => meal.category));
   const sleepPartial = review?.duration !== undefined || review?.wake !== undefined;
-  const hasObservation = (id: JourneyObservationMoment) => review?.journey?.some(row => row.moment === id) ? 'recorded' as const : 'not-recorded' as const;
+  const hasObservation = (id: JourneyObservationMoment):JourneyStatus => namespace==='account'&&readJourneyObservation(checkIns,session.date,id,now,namespace).ambiguous?'conflict':review?.journey?.some(row => row.moment === id) ? 'recorded' : 'not-recorded';
+  const visualConflict=(phase:TimeOfDayPhase)=>namespace==='account'&&visualSlot(checkIns,session.date,phase,namespace,now).ambiguous;
   const statuses: Record<JourneyStepId, JourneyStatus> = {
-    sleep: review?.duration !== undefined && review.wake !== undefined ? 'recorded' : sleepPartial ? 'partial' : 'not-recorded',
+    sleep: visualConflict('morning') ? 'conflict' : review?.duration !== undefined && review.wake !== undefined ? 'recorded' : sleepPartial ? 'partial' : 'not-recorded',
     breakfast: mealCategories.has('breakfast') ? 'recorded' : 'not-recorded',
     lunch: mealCategories.has('lunch') ? 'recorded' : 'not-recorded',
-    midday: review?.midday !== undefined ? 'recorded' : 'not-recorded',
+    midday: visualConflict('midday') ? 'conflict' : review?.midday !== undefined ? 'recorded' : 'not-recorded',
     dinner: mealCategories.has('dinner') ? 'recorded' : 'not-recorded',
-    evening: review?.evening !== undefined ? 'recorded' : 'not-recorded',
+    evening: visualConflict('evening') ? 'conflict' : review?.evening !== undefined ? 'recorded' : 'not-recorded',
     'morning-focus': hasObservation('morning-focus'), afternoon: hasObservation('afternoon'),
     homecoming: hasObservation('homecoming'), 'evening-routine': hasObservation('evening-routine'), 'day-end': hasObservation('day-end'),
   };

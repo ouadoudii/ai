@@ -1,4 +1,5 @@
 import React from 'react';
+import type { JourneyNamespace } from '../utils/journeyNamespace';
 import { ArrowUpRight, BookOpen, CalendarDays, ChartNoAxesCombined, Coffee, Moon, MoonStar, Sun, Utensils } from 'lucide-react';
 import { useLanguage } from '../i18n';
 import type { DailyCheckIn, FoodMoment, MomentCategory } from '../types';
@@ -6,7 +7,7 @@ import { dishPhotos } from '../utils/visualMealCatalog';
 import { getGuestSleepEnergy } from '../utils/guestSleepEnergy';
 import { useLocalNow } from '../utils/useLocalNow';
 import { getLocalDateKey } from '../utils/dateKey';
-import { getGuestTodayReview } from '../utils/guestDayReview';
+import { getGuestDayReviews, getGuestTodayReview } from '../utils/guestDayReview';
 import { getGuestDayJourney, type JourneyCheckInTarget, type JourneyMode } from '../utils/guestDayJourney';
 import { getMomentCategoryLabel } from '../utils/momentCardCopy';
 import type { VisualCheckInSession } from '../utils/visualCheckIn';
@@ -25,6 +26,9 @@ type Props = {
   recordedMoments?: FoodMoment[];
   checkIns: DailyCheckIn[];
   journeyMode: JourneyMode;
+  namespace?: JourneyNamespace;
+  accountControls?: React.ReactNode;
+  accountPlan?: React.ReactNode;
   isCurrentJourneyMode: (mode: JourneyMode) => boolean;
   onJourneyMode: (mode: JourneyMode, renderedMode: JourneyMode) => void;
   onRepeatMeal: (moment: FoodMoment) => void;
@@ -39,7 +43,7 @@ type Props = {
   onSelectMoment: (moment: FoodMoment) => void;
 };
 
-export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, journeyMode, isCurrentJourneyMode, onJourneyMode, onRepeatMeal, onCapture, onJournal, onJourneyJournal = onJournal, onReviewToday, onCheckIn, onJourneyCheckIn, onJourneyObservation, onDiscoveries, onSelectMoment }) => {
+export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, journeyMode, namespace = 'guest', accountControls, accountPlan, isCurrentJourneyMode, onJourneyMode, onRepeatMeal, onCapture, onJournal, onJourneyJournal = onJournal, onReviewToday, onCheckIn, onJourneyCheckIn, onJourneyObservation, onDiscoveries, onSelectMoment }: Props) => {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const copy = text[locale];
@@ -49,9 +53,9 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
   const [, refreshJourney] = React.useReducer((n: number) => n + 1, 0);
   const now = new Date();
   const today = new Intl.DateTimeFormat(copy.dateLocale, { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
-  const journey = getGuestDayJourney(recordedMoments, checkIns, now, journeyMode);
+  const journey = getGuestDayJourney(recordedMoments, checkIns, now, journeyMode, namespace);
   const recorded = journey.recordedCategories;
-  const todayReview = getGuestTodayReview(recordedMoments, checkIns, now);
+  const todayReview = getGuestTodayReview(recordedMoments, checkIns, now, namespace);
   const mealTiles = [
     { category: 'breakfast', Icon: Coffee },
     { category: 'lunch', Icon: Sun },
@@ -59,25 +63,26 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
     { category: 'snack', Icon: Utensils },
   ] as const;
   const shownTiles = mealTiles.filter(({ category }) => category !== 'snack' || recorded.has(category));
-  const realMeals = moments.filter(moment => !/^moment-\d{1,2}$/.test(moment.id));
+  const actualMealIds=namespace==='account'?new Set(getGuestDayReviews(recordedMoments,checkIns,now,namespace).flatMap(day=>day.meals.map(meal=>meal.id))):null;
+  const realMeals = moments.filter(moment => !/^moment-\d{1,2}$/.test(moment.id) && (!actualMealIds||actualMealIds.has(moment.id)));
   const recent = [...realMeals].sort((a, b) => b.createdAt - a.createdAt).slice(0, 3);
-  const evidence = getGuestSleepEnergy(checkIns.filter(row => !/^checkin-\d{1,2}$/.test(row.id)), now);
+  const evidence = getGuestSleepEnergy(checkIns.filter(row => !/^checkin-\d{1,2}$/.test(row.id)), now, namespace);
   const insightsHeading = React.useId();
   return (
-    <div data-testid="guest-day-hub" className="mx-auto max-w-[32rem] px-3 pb-10 sm:px-4">
+    <div data-testid={namespace==='account'?'account-day-hub':'guest-day-hub'} className="mx-auto max-w-[32rem] px-3 pb-10 sm:px-4">
       <div data-testid="today-primary-areas" className="grid min-w-0 gap-3">
         <section className="min-w-0 rounded-[24px] border border-[#E5DAC6] bg-[#FFFCF7] p-4 text-[#1E2433] shadow-[0_8px_30px_rgba(51,40,27,.07)] sm:p-5">
           <p className="text-xs font-bold text-[#87550F]">{today}</p>
-          <h1 data-testid="guest-today-heading" tabIndex={-1} className="mt-1 text-2xl font-black leading-tight sm:text-3xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">{copy.heading}</h1>
-          <p className="mt-2 text-sm leading-relaxed text-[#5E5A52]">{copy.intro}</p>
-          <button type="button" onClick={() => onCapture()} data-testid="today-visual-meal"
+          <h1 data-testid={namespace==='account'?'account-today-heading':'guest-today-heading'} tabIndex={-1} className="mt-1 text-2xl font-black leading-tight sm:text-3xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">{namespace==='account' ? (locale==='ar'?'يومك بالصور':'Your day, in pictures') : copy.heading}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#5E5A52]">{namespace==='account' ? (locale==='ar'?'لحظات اختيارية وصور وذكريات يومية. سجّل ما يناسبك.':'Optional moments, photos and everyday memories. Record what works for you.') : copy.intro}</p>
+          {namespace==='account' ? accountControls : <button type="button" onClick={() => onCapture()} data-testid="today-visual-meal"
             className="mt-4 flex min-h-14 w-full items-center gap-3 rounded-2xl bg-[#1E2433] p-2 text-start text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">
             <div className="flex shrink-0 overflow-hidden rounded-xl">
               {dishPhotos.slice(0, 2).map(dish => <img key={dish.id} src={dish.imageUrl} alt="" width={384} height={384} className="h-12 w-10 object-cover sm:w-14" />)}
             </div>
             <span className="min-w-0 flex-1">{copy.capture}</span><ArrowUpRight aria-hidden="true" className="h-5 w-5 shrink-0 rtl:-scale-x-100" />
-          </button>
-          <h2 className="mt-5 mb-2 text-sm font-black">{copy.meals}</h2>
+          </button>}
+          {(namespace==='guest'||journeyMode==='express')&&<><h2 className="mt-5 mb-2 text-sm font-black">{copy.meals}</h2>
           <div className="grid grid-cols-3 gap-2">
             {shownTiles.map(({ category, Icon }) => {
               const logged = recorded.has(category);
@@ -89,17 +94,17 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
                 <span className="w-full break-words text-[11px] leading-tight text-[#5E5A52]">{logged ? copy.recorded : copy.unrecorded}</span>
               </button>;
             })}
-          </div>
-          {todayReview && <button type="button" data-testid="guest-today-review" onClick={() => {
+          </div></>}
+          {todayReview && <button type="button" data-testid={namespace==='account'?'account-today-report':'guest-today-review'} onClick={() => {
             // Validate again against the actual local clock and raw evidence;
             // the minute tick may not have fired yet after midnight.
-            const fresh = getGuestTodayReview(recordedMoments, checkIns, new Date());
+            const fresh = getGuestTodayReview(recordedMoments, checkIns, new Date(), namespace);
             if (!fresh || fresh.date !== todayReview.date || !onReviewToday(todayReview.date)) refreshJourney();
           }} className="mt-3 flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl border border-[#D8BA7D] bg-[#FAEFD8] px-3 py-2 text-start text-sm font-bold text-[#1E2433] hover:bg-[#F6E5C3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">
             <CalendarDays aria-hidden="true" size={18} className="shrink-0 text-[#87550F]" /><span className="min-w-0 break-words">{copy.review}</span>
           </button>}
         </section>
-        <GuestDayJourney moments={recordedMoments} checkIns={checkIns} locale={locale} journey={journey} isCurrentMode={isCurrentJourneyMode} onModeChange={onJourneyMode} onRefresh={refreshJourney} onCapture={onCapture} onCheckIn={onCheckIn} onJourneyCheckIn={onJourneyCheckIn} onJourneyObservation={onJourneyObservation} onJournal={onJourneyJournal} />
+        <GuestDayJourney namespace={namespace} moments={recordedMoments} checkIns={checkIns} locale={locale} journey={journey} isCurrentMode={isCurrentJourneyMode} onModeChange={onJourneyMode} onRefresh={refreshJourney} onCapture={onCapture} onCheckIn={onCheckIn} onJourneyCheckIn={onJourneyCheckIn} onJourneyObservation={onJourneyObservation} onJournal={onJourneyJournal} />
         <button type="button" data-testid="today-visual-check-in" onClick={onCheckIn}
           data-energy-state={evidence.energyAction}
           className="flex min-h-16 w-full items-center gap-3 rounded-[24px] border border-[#D9E2D3] bg-[#E9F0E3] p-4 text-start text-[#273C31] hover:bg-[#DFE9D8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#344F40]">
@@ -115,6 +120,7 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
           </button>
         </section>
       </div>
+      {accountPlan && <div className="mt-4">{accountPlan}</div>}
       <PinnedMealsShortcutCard moments={realMeals} onRepeatMeal={onRepeatMeal} />
       <MealDayCoverageCard moments={realMeals} referenceDate={getLocalDateKey(now)} />
       <section className="mt-5 rounded-[26px] border border-[#E5DAC6] bg-[#FFFDF8] p-4 sm:p-6">

@@ -62,7 +62,28 @@ export function withLocalDeletions(local: CaryMemorySnapshot, baseline: CaryMemo
   };
 }
 
+// New account quick rows are immutable revisions. Duplicate identities in a
+// single snapshot, or differing contents under a shared revision ID, must not
+// be silently collapsed by the general legacy merge-by-ID rule. Distinct live
+// revisions of the same slot remain intact; the scoped readers refuse to pick.
+const isAccountRevision = (row: DailyCheckIn) => /^account-(?:journey|visual-checkin):/.test(row.id);
+function canonicalRevision(row:DailyCheckIn):string {
+  return JSON.stringify(row,(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
+}
+function verifyAccountRevisions(local:DailyCheckIn[],remote:DailyCheckIn[]) {
+  const collect=(rows:DailyCheckIn[])=>{
+    const versions=new Map<string,string>();
+    for(const row of rows.filter(isAccountRevision)){
+      if(versions.has(row.id))throw Error('Ambiguous account observation revision');
+      versions.set(row.id,canonicalRevision(row));
+    }
+    return versions;
+  };
+  const left=collect(local),right=collect(remote);
+  for(const [id,value] of left)if(right.has(id)&&right.get(id)!==value)throw Error('Conflicting account observation revision');
+}
 export function mergeMemory(local: CaryMemorySnapshot, remote: CaryMemorySnapshot): CaryMemorySnapshot {
+  verifyAccountRevisions(local.checkIns,remote.checkIns);
   const deletedMomentIds = Array.from(new Set([...(local.deletedMomentIds || []), ...(remote.deletedMomentIds || [])]));
   const deletedCheckInIds = Array.from(new Set([...(local.deletedCheckInIds || []), ...(remote.deletedCheckInIds || [])]));
   return {
