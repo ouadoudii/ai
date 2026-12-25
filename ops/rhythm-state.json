@@ -11,5 +11,11 @@
   "source": {
     "issue": 445,
     "backlog": "RHY-445-CI-NODE24-ACTIONS-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-586-node24-independent-20261225T003700Z",
+    "unit": 19,
+    "browser": 0
   }
 }
