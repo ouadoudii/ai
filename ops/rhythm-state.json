@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 585,
-  "head": "4678a2250fcd8e916c71113bc12e6d59590f62d1",
-  "base": "171ab8c95c16a0abd6a1791b6b20112b446529b8",
-  "tree": "d97df4fde30993f59b9db6bc7fd0e3136b5ac407",
-  "branch": "feat/549-guest-journey-express",
-  "owner": "de579671-7142-484f-8111-a0473bd7af90",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "2e93a84f0b85ecdb7c2bf00a9598bd5e54dd75bf",
+  "tree": null,
+  "branch": "fix/445-ci-node24-actions",
+  "owner": "9b7def52-dfe4-4ec9-b5fc-ec9f18a7d38e",
   "source": {
-    "issue": 549,
-    "backlog": "RHY-549-GUEST-JOURNEY-EXPRESS-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-585-hierarchy-independent-20261224T232342Z",
-    "unit": 1877,
-    "browser": 82
-  },
-  "ci": {
-    "run": 51684513979,
-    "conclusion": "success",
-    "jobs": [
-      159767692832,
-      159767693233,
-      159768089582,
-      159779776957
-    ]
-  },
-  "merge": "2e93a84f0b85ecdb7c2bf00a9598bd5e54dd75bf",
-  "deployment": "dpl_6nH9HT8HMspoeFiYfr5pxMAZbgC9",
-  "smoke": 51690323907,
-  "mainCi": 51690082448
+    "issue": 445,
+    "backlog": "RHY-445-CI-NODE24-ACTIONS-01"
+  }
 }
