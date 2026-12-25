@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-PROFILE-REVIEW-01"
+  },
+  "qa": {
+    "verdict": "HOLD",
+    "run": "qa-591-profile-opaque-integrity-20261225T211305Z",
+    "unit": 0,
+    "browser": 0
   }
 }
