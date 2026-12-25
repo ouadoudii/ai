@@ -82,7 +82,8 @@ const AccountButton: React.FC<{
     <button
       type="button"
       onClick={openAccount}
-      className="fixed z-40 top-3 end-3 md:top-auto md:end-5 md:bottom-5 rounded-full border border-[#E5D6CB] bg-white/95 backdrop-blur-xl px-3.5 py-2 shadow-[0_8px_24px_rgba(72,49,38,.14)] text-[11px] font-bold text-[#5F4538]"
+      className={`fixed z-40 top-3 end-3 md:top-auto md:end-5 md:bottom-5 rounded-full border border-[#E5D6CB] bg-white/95 backdrop-blur-xl px-3.5 py-2 shadow-[0_8px_24px_rgba(72,49,38,.14)] text-[11px] font-bold text-[#5F4538] ${accessMode === "account" ? "max-md:max-w-[calc(100vw_-_12rem)] max-md:truncate" : ""}`}
+      title={accessMode === "account" ? session?.user.email : undefined}
       aria-label={language === "ar" ? "فتح الحساب" : "Open account"}
     >
       {accessMode === "account"

@@ -9,8 +9,8 @@ import { journeyObservationLabels, journeyAnswerLabels } from '../utils/journeyO
 import { visualMealTitle } from '../utils/visualMealCatalog';
 
 const labels = {
-  en: { recent: 'Recent recorded days', title: 'Day review', intro: 'Look back at what you recorded on one day.', date: 'Recorded day', open: 'Review day', back: 'Back to journal', backToday: 'Back to Today', meals: 'Recorded meals', facts: 'Recorded sleep & energy', unknownCategory: 'Category unknown', unknownTime: 'Time unknown', noMeals: 'No recorded meals for this day.', noFacts: 'No explicit sleep or energy entries for this day.', sleep: 'Sleep duration', hours: 'hours', wake: 'Feeling on waking', midday: 'Midday energy', evening: 'Evening energy', refreshed: 'Refreshed', normal: 'Normal', tired: 'Tired', exhausted: 'Exhausted' },
-  ar: { recent: 'الأيام المسجّلة الأخيرة', title: 'مراجعة اليوم', intro: 'راجع ما سجّلته في يوم واحد.', date: 'اليوم المسجّل', open: 'راجع اليوم', back: 'العودة إلى اليوميات', backToday: 'العودة إلى اليوم', meals: 'الوجبات المسجّلة', facts: 'النوم والطاقة المسجّلان', unknownCategory: 'الفئة غير معروفة', unknownTime: 'الوقت غير معروف', noMeals: 'لا توجد وجبات مسجّلة لهذا اليوم.', noFacts: 'لا توجد تدوينات صريحة للنوم أو الطاقة لهذا اليوم.', sleep: 'مدة النوم', hours: 'ساعات', wake: 'الشعور عند الاستيقاظ', midday: 'طاقة منتصف اليوم', evening: 'طاقة المساء', refreshed: 'منتعش', normal: 'عادي', tired: 'متعب', exhausted: 'مرهق' },
+  en: { recent: 'Recent recorded days', title: 'Day review', intro: 'Look back at what you recorded on one day.', date: 'Recorded day', open: 'Review day', back: 'Back to journal', backToday: 'Back to Today', backHistory: 'Back to history', choose: 'Choose a recorded day', meals: 'Recorded meals', facts: 'Recorded sleep & energy', unknownCategory: 'Category unknown', unknownTime: 'Time unknown', noMeals: 'No recorded meals for this day.', noFacts: 'No explicit sleep or energy entries for this day.', sleep: 'Sleep duration', hours: 'hours', wake: 'Feeling on waking', midday: 'Midday energy', evening: 'Evening energy', refreshed: 'Refreshed', normal: 'Normal', tired: 'Tired', exhausted: 'Exhausted' },
+  ar: { recent: 'الأيام المسجّلة الأخيرة', title: 'مراجعة اليوم', intro: 'راجع ما سجّلته في يوم واحد.', date: 'اليوم المسجّل', open: 'راجع اليوم', back: 'العودة إلى اليوميات', backToday: 'العودة إلى اليوم', backHistory: 'العودة إلى السجل', choose: 'اختر يوماً مسجّلاً', meals: 'الوجبات المسجّلة', facts: 'النوم والطاقة المسجّلان', unknownCategory: 'الفئة غير معروفة', unknownTime: 'الوقت غير معروف', noMeals: 'لا توجد وجبات مسجّلة لهذا اليوم.', noFacts: 'لا توجد تدوينات صريحة للنوم أو الطاقة لهذا اليوم.', sleep: 'مدة النوم', hours: 'ساعات', wake: 'الشعور عند الاستيقاظ', midday: 'طاقة منتصف اليوم', evening: 'طاقة المساء', refreshed: 'منتعش', normal: 'عادي', tired: 'متعب', exhausted: 'مرهق' },
 } as const;
 const focusStyle = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E2433]';
 const formatDate = (date: string, language: 'ar' | 'en') => new Intl.DateTimeFormat(language === 'ar' ? 'ar' : 'en-US', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
@@ -57,32 +57,34 @@ export function GuestReviewCards({ days, onReview, cardRef }: { days: RecordedDa
   </section>;
 }
 
-export function GuestReviewPicker({ days, initialChoice, onReview, triggerRef }: { days: RecordedDay[]; initialChoice: string|null; onReview: (date: string) => void; triggerRef: React.Ref<HTMLButtonElement> }) {
+export function GuestReviewPicker({ days, initialChoice, onReview, triggerRef, selectRef, explicitChoice=false }: { days: RecordedDay[]; initialChoice: string|null; onReview: (date: string) => void; triggerRef: React.Ref<HTMLButtonElement>; selectRef?: React.Ref<HTMLSelectElement>; explicitChoice?:boolean }) {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const c = labels[locale];
   const [choice, setChoice] = React.useState(initialChoice ?? '');
-  const date = days.some(day => day.date === choice) ? choice : days[0]?.date;
-  if (!date) return null;
+  const validChoice=days.some(day=>day.date===choice);
+  if(explicitChoice&&choice&&!validChoice)setChoice('');
+  const date = validChoice ? choice : explicitChoice ? '' : days[0]?.date;
+  if (!days.length || (!date&&!explicitChoice)) return null;
   return <section data-testid="guest-review-picker" className="mx-auto w-full max-w-2xl rounded-3xl border border-[#E5DCCF] bg-[#FAF7F2] p-4 text-[#1E2433] sm:p-5">
     <h3 className="flex items-center gap-2 font-display text-lg font-bold"><CalendarDays aria-hidden="true" className="h-5 w-5 shrink-0 text-amber-800" />{c.title}</h3>
     <p className="mt-1 text-sm text-stone-700">{c.intro}</p>
     <div className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
-      <label className="min-w-0 flex-1 text-sm font-semibold"><span className="block pb-1">{c.date}</span><select data-testid="guest-review-date" value={date} onChange={event => setChoice(event.target.value)} className={`block min-h-11 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm ${focusStyle}`}>{days.map(day => <option key={day.date} value={day.date}>{formatDate(day.date, locale)}</option>)}</select></label>
-      <button ref={triggerRef} type="button" data-testid="guest-review-open" onClick={() => onReview(date)} className={`min-h-11 rounded-xl bg-[#1E2433] px-4 py-2 text-sm font-bold text-white ${focusStyle}`}>{c.open}</button>
+      <label className="min-w-0 flex-1 text-sm font-semibold"><span className="block pb-1">{c.date}</span><select ref={selectRef} data-testid="guest-review-date" value={date} onChange={event => setChoice(event.target.value)} className={`block min-h-11 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm ${focusStyle}`}>{explicitChoice&&<option value="" disabled>{c.choose}</option>}{days.map(day => <option key={day.date} value={day.date}>{formatDate(day.date, locale)}</option>)}</select></label>
+      <button ref={triggerRef} type="button" data-testid="guest-review-open" disabled={!date} onClick={() => {if(date)onReview(date)}} className={`min-h-11 rounded-xl bg-[#1E2433] px-4 py-2 text-sm font-bold text-white ${focusStyle}`}>{c.open}</button>
     </div>
   </section>;
 }
 
-export function GuestDayReview({ day, onBack, account = false, backToToday = false, headingRef, onSelectMeal }: { day: RecordedDay; account?: boolean; onBack: () => void; backToToday?: boolean; headingRef: React.Ref<HTMLHeadingElement>; onSelectMeal: (meal: FoodMoment) => void }) {
+export function GuestDayReview({ day, onBack, account = false, backToToday = false, backToHistory = false, headingRef, onSelectMeal }: { day: RecordedDay; account?: boolean; onBack: () => void; backToToday?: boolean; backToHistory?:boolean; headingRef: React.Ref<HTMLHeadingElement>; onSelectMeal: (meal: FoodMoment) => void }) {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const c = labels[locale];
   const facts = recordedFacts(day, locale);
-  return <section data-testid={account?'account-day-report':'guest-day-review'} dir={locale === 'ar' ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-2xl space-y-4 rounded-3xl border border-[#E5DCCF] bg-[#FAF7F2] p-3 text-[#1E2433] sm:p-5">
+  return <section data-testid={account?'account-day-report':'guest-day-review'} data-history-date={backToHistory?day.date:undefined} dir={locale === 'ar' ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-2xl space-y-4 rounded-3xl border border-[#E5DCCF] bg-[#FAF7F2] p-3 text-[#1E2433] sm:p-5">
     <header className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0"><p className="text-sm font-semibold text-amber-800">{c.title}</p><h2 ref={headingRef} tabIndex={-1} data-testid="guest-review-heading" className={`mt-1 break-words font-display text-xl font-bold ${focusStyle}`}>{formatDate(day.date, locale)}</h2></div>
-      <button data-testid="guest-review-back" type="button" onClick={onBack} className={`min-h-11 max-w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-semibold ${focusStyle}`}>{backToToday ? c.backToday : c.back}</button>
+      <button data-testid="guest-review-back" type="button" onClick={onBack} className={`min-h-11 max-w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-semibold ${focusStyle}`}>{backToHistory ? c.backHistory : backToToday ? c.backToday : c.back}</button>
     </header>
     <section aria-label={c.meals} className="rounded-2xl border border-[#E5DCCF] bg-white p-3 sm:p-4">
       <h3 className="mb-2 font-display text-base font-bold">{c.meals}</h3>
