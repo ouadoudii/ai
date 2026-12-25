@@ -3,19 +3,13 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 587,
-  "head": "6ded37ef60ce9bc849be6162ae346ed8d76ca214",
+  "head": "b2bffba055adc3ec848860b76e12a67bd2190351",
   "base": "398543b23af82fc829c806f9794a2799d76729e3",
-  "tree": "f6136434cc8329a5de74ec31f3913c53111bf825",
+  "tree": "9c0259fdb31860a97efbc2c4e6a60e0ab448fd23",
   "branch": "fix/550-voice-mixed-prose",
   "owner": "8c6388b5-1bc2-45c6-b69e-d0204d5082dd",
   "source": {
     "issue": 550,
     "backlog": "RHY-550-VOICE-MIXED-PROSE-01"
-  },
-  "qa": {
-    "verdict": "HOLD",
-    "run": "qa-587-mixed-prose-hold-20261225T015600Z",
-    "unit": 12,
-    "browser": 0
   }
 }
