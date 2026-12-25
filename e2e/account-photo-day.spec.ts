@@ -21,12 +21,12 @@ const rows=(page:Page)=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)?
 const meals=(page:Page)=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)??'[]') as FoodMoment[],mealsKey);
 const snapshot=(page:Page)=>page.evaluate(keys=>keys.map(key=>localStorage.getItem(key)),[checkKey,mealsKey]);
 const clock=async(page:Page,hour:number,day=date)=>{await page.clock.setFixedTime(new Date(`${day}T${String(hour).padStart(2,'0')}:00:00Z`));await page.evaluate(()=>window.dispatchEvent(new Event('focus')));};
-async function setup(context:BrowserContext,baseURL:string,locale:Locale,initial:DailyCheckIn[]=[]){
-  const uploads:Upload[]=[], api:unknown[]=[];
-  const remote=new Map<string,{moments:FoodMoment[];check_ins:Stored[]}>([[A,{moments:[],check_ins:initial}]]);
+async function setup(context:BrowserContext,baseURL:string,locale:Locale,initial:DailyCheckIn[]=[],initialMeals:FoodMoment[]=[]){
+  const uploads:Upload[]=[], api:unknown[]=[], apiRequests:{method:string;path:string;body:string|null}[]=[];
+  const remote=new Map<string,{moments:FoodMoment[];check_ins:Stored[]}>([[A,{moments:initialMeals,check_ins:initial}]]);
   await context.route('**/*',async route=>{
     const req=route.request(),url=req.url();
-    if(url.startsWith(`${baseURL}/api/`)){api.push(req.postData());return route.fulfill({status:200,json:{}});}
+    if(url.startsWith(`${baseURL}/api/`)){api.push(req.postData());apiRequests.push({method:req.method(),path:new URL(url).pathname,body:req.postData()});return route.fulfill({status:200,json:{}});}
     if(url.startsWith(baseURL))return route.continue();
     if(url.includes('/auth/v1/token?grant_type=password'))return route.fulfill({status:200,json:session(req.postDataJSON().email.startsWith(A)?A:B)});
     if(url.includes('/auth/v1/logout'))return route.fulfill({status:204});
@@ -37,14 +37,14 @@ async function setup(context:BrowserContext,baseURL:string,locale:Locale,initial
     if(url.includes('/rest/v1/ux_events'))return route.fulfill({status:201,body:''});
     return route.abort();
   });
-  await context.addInitScript(({a,b,s,pa,pb,locale,initial,scopeKey,checkKey,mealsKey})=>{
+  await context.addInitScript(({a,b,s,pa,pb,locale,initial,initialMeals,scopeKey,checkKey,mealsKey})=>{
     if(localStorage.getItem(scopeKey))return;
     localStorage.setItem('rhythm_ui_language_v2',locale);localStorage.setItem('cary_onboarding_v2_complete','true');localStorage.setItem('rhythm_voice_entry_seen_v1','true');
     localStorage.setItem('cary_access_mode_v1','account');localStorage.setItem('cary_auth_session_v1',JSON.stringify(s));localStorage.setItem(scopeKey,JSON.stringify({generation:'synthetic-day-a',mode:'account',accountId:a}));
     localStorage.setItem(`rhythm_intro_profile_v2:account:${a}`,JSON.stringify(pa));localStorage.setItem(`rhythm_intro_profile_v2:account:${b}`,JSON.stringify(pb));
-    localStorage.setItem(checkKey,JSON.stringify(initial));localStorage.setItem(mealsKey,'[]');sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
-  },{a:A,b:B,s:session(A),pa:intro(A),pb:intro(B),locale,initial,scopeKey,checkKey,mealsKey});
-  return {uploads,remote,api};
+    localStorage.setItem(checkKey,JSON.stringify(initial));localStorage.setItem(mealsKey,JSON.stringify(initialMeals));sessionStorage.setItem('nimmapp_checkin_auto_opened','true');
+  },{a:A,b:B,s:session(A),pa:intro(A),pb:intro(B),locale,initial,initialMeals,scopeKey,checkKey,mealsKey});
+  return {uploads,remote,api,apiRequests};
 }
 async function start(page:Page,locale:Locale,hour=9){await page.clock.setFixedTime(new Date(`${date}T${String(hour).padStart(2,'0')}:00:00Z`));await page.goto('/');await expect(page.locator('html')).toHaveAttribute('dir',locale==='ar'?'rtl':'ltr');await expect(page.getByRole('button',{name:c[locale].account})).toContainText(`${A}@example.invalid`);await expect(hub(page)).toBeVisible();}
 async function expectMode(page:Page,mode:'standard'|'express'){
@@ -173,5 +173,90 @@ for(const locale of ['ar','en'] as const){
     await observe(other,'afternoon','want-coffee');const [bRow]=await rows(other);expect(bRow.id).not.toBe(aRow.id);await expect.poll(()=>traffic.remote.get(B)?.check_ins.some(row=>row.id===bRow.id)).toBe(true);
     await logout();await login(A);await expectMode(other,'standard');await expect.poll(()=>rows(other)).toEqual([aRow]);await expect(state(other,'day-end')).toHaveAttribute('data-state','not-recorded');
     expect(traffic.uploads.filter(u=>u.user_id===B).every(u=>u.check_ins.every(row=>row.id===bRow.id))).toBe(true);expect(traffic.uploads.filter(u=>u.user_id===A).every(u=>u.check_ins.every(row=>row.id===aRow.id))).toBe(true);expect(traffic.api).toEqual([]);
+  });
+}
+
+for(const locale of ['ar','en'] as const){
+  test(`account ${locale}: uninterrupted midnight clock enables fresh day actions`,async({page,context,baseURL})=>{
+    const prior:DailyCheckIn[]=(['morning','midday','evening'] as const).map((phase,i)=>({id:`prior-${phase}`,date,time:['08:00','12:00','20:00'][i],timeOfDay:phase,wellbeing:{energyLevel:3},createdAt:new Date(`${date}T${['08:00','12:00','20:00'][i]}:00Z`).valueOf()}));
+    const traffic=await setup(context,baseURL!,locale,prior);
+    await page.clock.install({time:new Date(`${date}T23:59:00Z`)});
+    await page.goto('/');await expect(journey(page)).toHaveAttribute('data-journey-date',date);
+    // Let the initial account read finish, then advance only the page clock.
+    await expect(page.getByTestId('today-account-photo')).toBeVisible();
+    await page.clock.fastForward(120_000);
+    await expect(journey(page)).toHaveAttribute('data-journey-date','2026-01-10');
+    await page.getByTestId('journey-mode-express').click();await expectMode(page,'express');
+    await page.getByTestId('voice-home-mic').click();await expect(page.locator('[aria-labelledby="voice-capture-title"]')).toBeVisible();await page.keyboard.press('Escape');
+    await page.getByTestId('today-account-photo').click();await expect(meal(page)).toBeVisible();await page.keyboard.press('Escape');
+    await page.getByTestId('journey-mode-standard').click();await expectMode(page,'standard');
+    await page.clock.fastForward(18*60*60*1000);
+    await expect(page.getByTestId('voice-home-mic')).toHaveAttribute('data-full-day-recap','true');
+    await expect(select(page,'morning-focus')).toBeEnabled();
+    await observe(page,'morning-focus','focused');
+    await select(page,'sleep').click();await check(page).getByRole('combobox').selectOption('7');await check(page).getByRole('button',{name:c[locale].wake,exact:true}).click();await saveCheck(page,locale);
+    await photo(page,locale,'breakfast','shakshuka');
+    await page.getByTestId('account-today-report').click();await expect(page.getByTestId('account-day-report')).toBeVisible();
+    expect((await rows(page)).filter(row=>row.id.startsWith('account-')).every(row=>row.date==='2026-01-10')).toBe(true);
+    expect((await meals(page)).every(row=>row.date==='2026-01-10')).toBe(true);
+    expect(traffic.api).toEqual([]);
+  });
+}
+
+for(const locale of ['ar','en'] as const){
+  test(`account ${locale}: photo stays primary, old midnight draft refuses, detailed phases and previous-day catch-up remain reachable`,async({page,context,baseURL})=>{
+    test.setTimeout(90_000);
+    const prior:DailyCheckIn={id:'prior-morning',date,time:'08:00',timeOfDay:'morning',wellbeing:{energyLevel:3},createdAt:new Date(`${date}T08:00:00Z`).valueOf()};
+    const previousMeals:FoodMoment[]=['2026-01-07','2026-01-08',date].map((day,i)=>({id:`prior-meal-${i}`,title:'Synthetic repeated meal',category:'lunch',date:day,time:'12:00',label:'',location:'',imageUrl:'',tags:[],createdAt:new Date(`${day}T12:00:00Z`).valueOf()}));
+    const traffic=await setup(context,baseURL!,locale,[prior],previousMeals);
+    await page.clock.install({time:new Date(`${date}T23:59:00Z`)});
+    await page.goto('/');await expect(journey(page)).toHaveAttribute('data-journey-date',date);
+    await expect(page.getByTestId('today-phase-morning')).toHaveAttribute('data-completed','true');
+    await expect(page.getByTestId('daily-heart-note')).toBeVisible();
+    await expect(page.getByTestId('today-insights-grid').getByTestId('journal-days-card')).toBeVisible();
+    await expect(page.getByTestId('today-insights-grid').getByTestId('meal-frequency-insight')).toBeVisible();
+    await expect(page.getByTestId('today-insights-grid').getByTestId('meal-day-coverage')).toBeVisible();
+    expect(await journey(page).evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('[data-testid="account-day-extras"]')!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    const before=await snapshot(page);
+    await select(page,'dinner').click();await meal(page).getByTestId('visual-dish-shakshuka').click();
+    await page.clock.fastForward(120_000);
+    await expect(journey(page)).toHaveAttribute('data-journey-date','2026-01-10');
+    await meal(page).getByRole('button',{name:c[locale].saveMeal,exact:true}).click();
+    await expect(meal(page).getByRole('alert')).toBeVisible();expect(await snapshot(page)).toEqual(before);await page.keyboard.press('Escape');
+    const catchUp=page.getByTestId('late-night-evening-catch-up');
+    await expect(catchUp).toHaveAttribute('data-target-date',date);await expect(page.getByTestId('today-phase-morning')).toHaveCount(0);
+    const ordinary=page.locator('[aria-labelledby="daily-checkin-title"]');
+    const answer=async(edit=false)=>{
+      await expect(ordinary).toBeVisible();
+      await ordinary.getByRole('button',{name:locale==='ar'?'خطوة أخيرة':'One more step',exact:true}).click();
+      await ordinary.getByRole('slider',{name:locale==='ar'?'كيف طاقتك الآن؟':'How is your energy right now?'}).fill(edit?'4':'5');
+      await ordinary.getByRole('button',{name:edit?(locale==='ar'?'حفظ التعديلات':'Save changes'):(locale==='ar'?'تم':'Done'),exact:true}).click();
+      await expect(ordinary).toHaveCount(0);
+    };
+    await catchUp.click();await answer();await expect(catchUp).toHaveCount(0);
+    expect((await rows(page)).find(row=>row.date===date&&row.timeOfDay==='evening')?.wellbeing.energyLevel).toBe(5);
+    await page.clock.fastForward(9*60*60*1000);
+    await expect(page.getByTestId('today-phase-morning')).toHaveAttribute('data-completed','false');
+    await page.getByTestId('today-phase-morning').click();await answer();
+    await expect(page.getByTestId('today-phase-morning')).toHaveAttribute('data-completed','true');
+    await page.getByTestId('today-phase-morning').click();await answer(true);
+    await page.clock.fastForward(3*60*60*1000);
+    await page.getByTestId('today-phase-midday').click();await answer();
+    await page.clock.fastForward(6*60*60*1000);
+    await page.getByTestId('today-phase-evening').click();await answer();
+    await expect(page.getByTestId('today-phase-evening')).toHaveAttribute('data-completed','true');
+    const newDay=(await rows(page)).filter(row=>row.date==='2026-01-10');
+    expect(newDay.map(row=>row.timeOfDay).sort()).toEqual(['evening','midday','morning']);
+    expect(newDay.find(row=>row.timeOfDay==='morning')?.wellbeing.energyLevel).toBe(4);
+    await page.getByTestId('today-add-moment').click();await expect(page.locator('[aria-labelledby="capture-choice-title"]')).toBeVisible();await page.keyboard.press('Escape');
+    await page.getByTestId('today-snack').click();await expect(page.getByTestId('meal-photo-input')).toHaveCount(1);await page.keyboard.press('Escape');
+    await page.getByTestId('repeat-latest-meal').click();
+    await expect.poll(()=>meals(page)).toHaveLength(4);
+    expect((await meals(page)).find(row=>row.date==='2026-01-10')?.title).toBe('Synthetic repeated meal');
+    await waitCloud(traffic,items=>newDay.every(row=>items.some(item=>item.id===row.id&&!('__momentDeletedAt' in item))));
+    // Existing manual food picker requests only its locale hint on mount.
+    // No provider body or journal upload is sent merely by opening it.
+    expect(traffic.apiRequests.length).toBeGreaterThan(0);
+    expect(traffic.apiRequests.every(req=>req.method==='GET'&&req.path==='/api/locale'&&req.body===null)).toBe(true);
   });
 }

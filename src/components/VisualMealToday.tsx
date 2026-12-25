@@ -15,6 +15,10 @@ import type { JourneyObservationMoment } from '../utils/journeyObservation';
 import { GuestDayJourney } from './GuestDayJourney';
 import { MealDayCoverageCard } from './MealDayCoverageCard';
 import { PinnedMealsShortcutCard } from './PinnedMealsShortcutCard';
+import { LoggingStreakCard } from './LoggingStreakCard';
+import { MealFrequencyInsightCard } from './MealFrequencyInsightCard';
+import { DailyHeartNote } from './DailyHeartNote';
+import { getLatestRepeatMeal } from '../utils/latestRepeatMeal';
 
 const text = {
   ar: { dateLocale: 'ar-MA', heading: 'مساحة لوجباتك', intro: 'اختر صورة للطبق وسجّل وجبتك دون كتابة.', capture: 'سجّل وجبة بالصور', journal: 'يومياتي', recent: 'آخر وجباتك', empty: 'ابدأ بوجبة واحدة. ستجدها هنا بعد حفظها.', check: 'اطمئنان سريع', savedEnergy: 'تم تسجيل طاقتك لهذه الفترة. يمكنك مراجعتها.', insights: 'ملاحظات مفيدة', learning: 'تظهر الملاحظات هنا مع تسجيلاتك الفعلية.', observed: 'توجد ملاحظات مبنية على تسجيلات نومك وطاقتك.', checkHint: 'النوم، الطاقة، أو شعورك بعد وجبة (اختياري)', discoveries: 'اكتشف ملاحظات عن النوم والطاقة', meals: 'وجبات اليوم', recorded: 'تم التسجيل', unrecorded: 'لا تسجيل بعد', review: 'راجع تسجيلات اليوم' },
@@ -29,6 +33,8 @@ type Props = {
   namespace?: JourneyNamespace;
   accountControls?: React.ReactNode;
   accountPlan?: React.ReactNode;
+  accountExtras?: React.ReactNode;
+  accountNow?: Date;
   isCurrentJourneyMode: (mode: JourneyMode) => boolean;
   onJourneyMode: (mode: JourneyMode, renderedMode: JourneyMode) => void;
   onRepeatMeal: (moment: FoodMoment) => void;
@@ -43,15 +49,15 @@ type Props = {
   onSelectMoment: (moment: FoodMoment) => void;
 };
 
-export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, journeyMode, namespace = 'guest', accountControls, accountPlan, isCurrentJourneyMode, onJourneyMode, onRepeatMeal, onCapture, onJournal, onJourneyJournal = onJournal, onReviewToday, onCheckIn, onJourneyCheckIn, onJourneyObservation, onDiscoveries, onSelectMoment }: Props) => {
+export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, journeyMode, namespace = 'guest', accountControls, accountPlan, accountExtras, accountNow, isCurrentJourneyMode, onJourneyMode, onRepeatMeal, onCapture, onJournal, onJourneyJournal = onJournal, onReviewToday, onCheckIn, onJourneyCheckIn, onJourneyObservation, onDiscoveries, onSelectMoment }: Props) => {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const copy = text[locale];
   // Tick on minute/focus boundaries, but read the actual time on data
   // renders: just-saved evidence may be newer than the previous tick.
-  useLocalNow();
+  useLocalNow(!accountNow);
   const [, refreshJourney] = React.useReducer((n: number) => n + 1, 0);
-  const now = new Date();
+  const now = accountNow ?? new Date();
   const today = new Intl.DateTimeFormat(copy.dateLocale, { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
   const journey = getGuestDayJourney(recordedMoments, checkIns, now, journeyMode, namespace);
   const recorded = journey.recordedCategories;
@@ -65,6 +71,7 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
   const shownTiles = mealTiles.filter(({ category }) => category !== 'snack' || recorded.has(category));
   const actualMealIds=namespace==='account'?new Set(getGuestDayReviews(recordedMoments,checkIns,now,namespace).flatMap(day=>day.meals.map(meal=>meal.id))):null;
   const realMeals = moments.filter(moment => !/^moment-\d{1,2}$/.test(moment.id) && (!actualMealIds||actualMealIds.has(moment.id)));
+  const latestRepeatMeal = namespace==='account' ? getLatestRepeatMeal(realMeals) : undefined;
   const recent = [...realMeals].sort((a, b) => b.createdAt - a.createdAt).slice(0, 3);
   const evidence = getGuestSleepEnergy(checkIns.filter(row => !/^checkin-\d{1,2}$/.test(row.id)), now, namespace);
   const insightsHeading = React.useId();
@@ -121,11 +128,23 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
         </section>
       </div>
       {accountPlan && <div className="mt-4">{accountPlan}</div>}
-      <PinnedMealsShortcutCard moments={realMeals} onRepeatMeal={onRepeatMeal} />
-      <MealDayCoverageCard moments={realMeals} referenceDate={getLocalDateKey(now)} />
+      {accountExtras}
+      {namespace==='account'?<>
+        <DailyHeartNote dateKey={getLocalDateKey(now)}/>
+        <div data-testid="today-insights-grid" className="grid min-w-0 grid-cols-1 gap-3">
+          <LoggingStreakCard moments={realMeals}/>
+          <MealFrequencyInsightCard moments={realMeals}/>
+          <MealDayCoverageCard moments={realMeals} referenceDate={getLocalDateKey(now)} />
+          <PinnedMealsShortcutCard moments={realMeals} onRepeatMeal={onRepeatMeal} />
+        </div>
+      </>:<>
+        <PinnedMealsShortcutCard moments={realMeals} onRepeatMeal={onRepeatMeal} />
+        <MealDayCoverageCard moments={realMeals} referenceDate={getLocalDateKey(now)} />
+      </>}
       <section className="mt-5 rounded-[26px] border border-[#E5DAC6] bg-[#FFFDF8] p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-black text-[#273C31]">{copy.recent}</h2>
+          {latestRepeatMeal&&<button type="button" data-testid="repeat-latest-meal" onClick={()=>onRepeatMeal(latestRepeatMeal)} className="min-h-11 max-w-full truncate rounded-full bg-[#E9F0E3] px-3 text-start text-sm font-bold text-[#344F40] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]">{locale==='ar'?'كرر آخر وجبة':'Repeat latest'} · <bdi>{latestRepeatMeal.title}</bdi></button>}
           <button type="button" onClick={onJournal} data-testid="today-visual-journal" className="flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-bold text-[#344F40] hover:bg-[#E6EFE0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#344F40]"><BookOpen aria-hidden="true" size={17} />{copy.journal}</button>
         </div>
         {recent.length === 0 ? <p className="mt-2 text-sm text-stone-600">{copy.empty}</p> : (

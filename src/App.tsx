@@ -37,6 +37,9 @@ import { VoiceFirstEntryOverlay } from "./components/VoiceFirstEntryOverlay";
 import { ProfileIntroModal } from "./components/ProfileIntroModal";
 import { classifyVoiceIntent, processVoiceCheckIn } from "./apiClient";
 import { getLocalDateKey } from "./utils/dateKey";
+import { getLateNightEveningTarget } from "./utils/lateNightEveningCatchUp";
+import { useLocalNow } from "./utils/useLocalNow";
+import { AccountDayExtras } from "./components/AccountDayExtras";
 import { getGuestTodayReview } from "./utils/guestDayReview";
 import { countInsightsObservedDays } from "./utils/insightsObservedDays";
 import { getDishPhoto } from "./utils/dishPhoto";
@@ -48,7 +51,7 @@ import {
 } from "./utils/checkInMomentState";
 import { createEntityId } from "./utils/entityId";
 import { localizeCheckInMoment } from "./utils/localizeCheckInMoment";
-import { getCurrentPhase } from "./utils/phaseAvailability";
+import { getCurrentPhase, isPhaseAvailable } from "./utils/phaseAvailability";
 import {
   CHECK_INS_STORAGE_KEY as STORAGE_KEY_CHECKINS,
   getMomentPersistenceMessage,
@@ -94,6 +97,11 @@ export default function App({
   const [journalReady,setJournalReady]=React.useState(!scope);
   const [journalReadable,setJournalReadable]=React.useState(!scope);
   const accountJourney = scope?.mode === "account";
+  // The account view and its callbacks must share one render clock. Read the
+  // actual clock on every render, including data saves between minute ticks.
+  useLocalNow(accountJourney);
+  const accountRenderNow = new Date();
+  const accountRenderDate = getLocalDateKey(accountRenderNow);
   const photoJourney = mealFirst || accountJourney;
   const journeyNamespace: JourneyNamespace = accountJourney ? "account" : "guest";
   const [checkIns, setCheckIns] = React.useState<DailyCheckIn[]>([]);
@@ -297,13 +305,13 @@ export default function App({
     });
   }, []);
   const completedToday = React.useMemo(() => {
-    const today = getLocalDateKey();
+    const today = accountRenderDate;
     return new Set(
       checkIns
         .filter((c) => c.date === today && regularCheckIn(c))
         .map((c) => c.timeOfDay),
     );
-  }, [checkIns]);
+  }, [checkIns, accountRenderDate]);
 
   const beginCheckIn = React.useCallback(
     (
@@ -760,10 +768,21 @@ export default function App({
       go("timeline");
     }
   };
-  const accountRenderDate = getLocalDateKey();
   const accountRenderMode = journeyMode;
   const journeyAccess = () => journalReady && activeTab === "today" && (accountJourney ? accountPhotoAccess() : scope?.mode === "guest" && mealFirst);
-  const accountJourneyCurrent = () => accountPhotoAccess() && journeyModeRef.current===accountRenderMode && getLocalDateKey()===accountRenderDate;
+  const accountJourneyCurrent = () => accountPhotoAccess() && activeTab === "today" && journeyModeRef.current===accountRenderMode && getLocalDateKey()===accountRenderDate;
+  const openAccountPhase = (phase: TimeOfDayPhase, previousDate?: string) => {
+    if (!accountJourneyCurrent() || isVisualMealOpen || visualCheckIn || journeyDraft) return;
+    const now = new Date();
+    if (previousDate) {
+      if (phase !== "evening" || getLateNightEveningTarget(now, checkIns.filter(regularCheckIn)) !== previousDate) return;
+      beginCheckIn("late_night_previous_day", phase, previousDate);
+    } else {
+      if (!isPhaseAvailable(phase, now.getHours())) return;
+      const targetDate = completedToday.has(phase) ? accountRenderDate : null;
+      beginCheckIn("today_phase_card", phase === "evening" && !targetDate && !completedToday.has("midday") ? null : phase, targetDate);
+    }
+  };
   const openAccountPhoto = (category?: import("./types").MomentCategory) => {
     if (!accountPhotoAccess() || activeTab !== "today" || mealFirst || !accountJourneyCurrent() || isVisualMealOpen || visualCheckIn || journeyDraft) return;
     invalidateVoiceSubmission();
@@ -824,7 +843,7 @@ export default function App({
         prefillQuestion={coachDraft}
       />
     ) : photoJourney ? (
-      <VisualMealToday namespace={journeyNamespace} moments={accountJourney&&!accountPhotoAccess()?[]:localizedMoments} recordedMoments={accountJourney&&!accountPhotoAccess()?[]:moments} checkIns={accountJourney&&!accountPhotoAccess()?[]:checkIns} journeyMode={journeyMode}
+      <VisualMealToday accountNow={accountJourney ? accountRenderNow : undefined} namespace={journeyNamespace} moments={accountJourney&&!accountPhotoAccess()?[]:localizedMoments} recordedMoments={accountJourney&&!accountPhotoAccess()?[]:moments} checkIns={accountJourney&&!accountPhotoAccess()?[]:checkIns} journeyMode={journeyMode}
         isCurrentJourneyMode={mode => journeyModeRef.current === mode && (!accountJourney || journeyAccess())}
         onJourneyMode={(mode, renderedMode) => {
           if (journeyModeRef.current !== renderedMode || !journeyAccess() || (accountJourney && !accountJourneyCurrent()) || visualCheckIn || journeyDraft || isVisualMealOpen) return;
@@ -832,7 +851,7 @@ export default function App({
           setJourneyMode(mode);
         }}
         accountControls={accountJourney && accountPhotoAccess() ? (()=>{
-          const ar=language==="ar", fullDay=shouldUseFullDayVoiceRecap(new Date().getHours(),completedToday), prompt=voiceHomePrompt(language,fullDay);
+          const ar=language==="ar", fullDay=shouldUseFullDayVoiceRecap(accountRenderNow.getHours(),completedToday), prompt=voiceHomePrompt(language,fullDay);
           const hasMeal=countInsightsObservedDays(moments.filter(m=>m.date===accountRenderDate))>0;
           return <div className="mt-3 space-y-3">
             <button type="button" data-testid="voice-home-mic" data-full-day-recap={String(fullDay)} onClick={()=>{if(accountJourneyCurrent())openVoiceJournal("today_home");}} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-[#E5DAC6] bg-white px-3 py-2 text-start text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48]"><Mic2 aria-hidden="true" className="h-5 w-5 shrink-0 text-[#45613E]"/><span>{prompt.title}</span></button>
@@ -842,7 +861,9 @@ export default function App({
             </div>
           </div>;
         })() : undefined}
-        accountPlan={accountJourney ? <PersonalPlanHomeCard namespace="account" scope={scope} profile={personalScopeCurrent(scope)?introProfile:null} moments={moments} checkIns={accountPhotoAccess()?checkIns:[]} completedPhases={completedToday} hour={new Date().getHours()} onStart={phase=>{if(accountPhotoAccess())beginCheckIn("personal_plan_or_phase_card",phase,completedToday.has(phase)?accountRenderDate:null);}}/> : undefined}
+        accountPlan={accountJourney ? <PersonalPlanHomeCard namespace="account" scope={scope} profile={personalScopeCurrent(scope)?introProfile:null} moments={moments} checkIns={accountPhotoAccess()?checkIns:[]} completedPhases={completedToday} hour={accountRenderNow.getHours()} onStart={phase=>{if(accountJourneyCurrent()&&isPhaseAvailable(phase,new Date().getHours()))beginCheckIn("personal_plan_or_phase_card",phase,completedToday.has(phase)?accountRenderDate:null);}}/> : undefined}
+        accountExtras={accountJourney && accountPhotoAccess() ? <AccountDayExtras now={accountRenderNow} completed={completedToday} checkIns={checkIns.filter(regularCheckIn)}
+          onPhase={openAccountPhase} onCapture={()=>{if(accountJourneyCurrent())openCapture();}} onSnack={()=>{if(accountJourneyCurrent())openFoodCapture("snack");}}/> : undefined}
         onRepeatMeal={moment=>accountJourney&&!accountPhotoAccess()?Promise.resolve(false):handleRepeatMeal(moment)} onCapture={(category) => {
         if (accountJourney) { openAccountPhoto(category); return; }
         if (!category) { openCapture(); return; }
