@@ -1,4 +1,4 @@
-import { devices, expect, test, type Browser, type Page } from '@playwright/test';
+import { devices, expect, installScopedFixtures, test, type Browser, type Page } from './support/scopedTest';
 
 async function installHarness(page: Page, transcript: string) {
   await page.addInitScript((text: string) => {
@@ -7,7 +7,7 @@ async function installHarness(page: Page, transcript: string) {
     localStorage.setItem('rhythm_ui_language_v2', 'ar');
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
-    localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify({
+    localStorage.setItem('rhythm_e2e_intro_fixture',JSON.stringify({
       summary:'Track my rhythm.',priorities:[],preferences:[],rawIntro:'Track my rhythm.',confirmedAt:1,
       firstPlan:{title:'Observe',rationale:'Notice patterns.',focusAreas:[],firstStep:'Capture the next check-in.',phase:'morning'},
     }));
@@ -30,6 +30,7 @@ async function installHarness(page: Page, transcript: string) {
 
 async function exercise(browser: Browser, mobile: boolean) {
   const context = await browser.newContext(mobile ? devices['Pixel 7'] : {viewport:{width:1280,height:900}});
+  await installScopedFixtures(context);
   const page = await context.newPage();
   const transcript = 'Actually I woke up twice; otherwise keep what I told you.';
   await installHarness(page,transcript);

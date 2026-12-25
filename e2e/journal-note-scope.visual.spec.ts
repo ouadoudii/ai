@@ -1,4 +1,4 @@
-import { expect,test } from '@playwright/test';
+import { expect,test } from './support/scopedTest';
 
 const translations={
  de:{label:'نطاق البحث',all:'كل الحقول',notes:'الملاحظات فقط'},

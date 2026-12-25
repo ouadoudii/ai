@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('daily heart note is warm, Arabic, RTL and stable for each visitor', async ({ page }) => {
   // Reach the real Today screen through the existing guest/onboarding contract.

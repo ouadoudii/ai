@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./support/scopedTest";
 
 // These navigation regressions start as a returning local-device user. Dedicated
 // account-gate and onboarding specs exercise first-run choices independently.

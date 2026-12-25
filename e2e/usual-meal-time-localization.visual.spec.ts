@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/scopedTest';
 
 const legacyLanguages = ['en', 'de', 'fr', 'ar'] as const;
 

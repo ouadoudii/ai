@@ -1,4 +1,4 @@
-import { devices, expect, test, type Browser, type Page, type Route } from '@playwright/test';
+import { devices, expect, installScopedFixtures, test, type Browser, type Page, type Route } from './support/scopedTest';
 
 // Runs real desktop and mobile browser contexts even when the CI project is mobile-only.
 type DeviceCase = 'desktop' | 'mobile';
@@ -10,6 +10,7 @@ async function openHarness(browser: Browser, device: DeviceCase, language: Langu
     ...devices[device === 'desktop' ? 'Desktop Chrome' : 'Pixel 7'],
     baseURL: 'http://127.0.0.1:4173',
   });
+  await installScopedFixtures(context);
   const page = await context.newPage();
   await page.addInitScript(({ language, transcripts }) => {
     localStorage.setItem('rhythm_language_v1', language);
@@ -17,7 +18,7 @@ async function openHarness(browser: Browser, device: DeviceCase, language: Langu
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-    localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({
+    localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify({
       summary: 'Returning user', priorities: [], preferences: [], rawIntro: 'Returning user',
       firstPlan: { title: 'A small step', rationale: 'A small step', focusAreas: [],
         firstStep: 'Start with a moment.', phase: 'midday' }, confirmedAt: 1,

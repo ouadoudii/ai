@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 const MOMENTS_KEY = 'nimmapp_moments_v2';
 
@@ -14,7 +14,7 @@ test.describe('journal deletion persistence', () => {
       localStorage.setItem('rhythm_language_v1', 'en');
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
-      localStorage.setItem('rhythm_intro_profile_v1', '{}');
+      localStorage.setItem('rhythm_e2e_intro_fixture', '{}');
       sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
       if (localStorage.getItem(key) === null) {
         const now = new Date();

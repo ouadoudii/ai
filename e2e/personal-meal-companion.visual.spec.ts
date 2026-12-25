@@ -1,4 +1,4 @@
-import { expect,test } from '@playwright/test';
+import { expect,test } from './support/scopedTest';
 
 const seedMoments=[
   {id:'meal-1',title:'بيض مسلوق · Pain complet',label:'Meal',category:'snack',date:'2026-10-10',time:'09:00',location:'Home',locationCategory:'home',imageUrl:'',mood:'satisfied',tags:[],createdAt:10},

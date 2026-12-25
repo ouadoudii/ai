@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './support/scopedTest';
 
 const profile = {
   summary: 'I want to understand my rhythm.',
@@ -27,7 +27,7 @@ async function seed(page: Page) {
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-    localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify(introProfile));
+    localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify(introProfile));
     localStorage.setItem('nimmapp_moments_v2', JSON.stringify([
       { id: 'best-a', title: 'فطور', category: 'breakfast', date: dateKey(8), time: '08:00', createdAt: Date.now() - 691200000 },
       { id: 'best-b', title: 'غداء', category: 'lunch', date: dateKey(7), time: '12:00', createdAt: Date.now() - 604800000 },

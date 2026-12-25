@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('mobile home keeps calm untiled organic backgrounds behind readable Arabic content', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 import type { DailyCheckIn } from '../src/types';
 
 test.use({ timezoneId: 'UTC' });

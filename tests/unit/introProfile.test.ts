@@ -1,15 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createIntroProfileDraft, INTRO_PROFILE_STORAGE_KEY, loadIntroProfile, safeIntroProfileDraft } from '../../src/utils/introProfile';
+import { personalContextKey } from '../../src/auth/personalContext';
+import { installPersonalScopeFixture,testGuestScope } from '../support/personal-scope-fixture';
+import { createIntroProfileDraft, loadIntroProfile, safeIntroProfileDraft } from '../../src/utils/introProfile';
 
 let storage:Map<string,string>;
 beforeEach(()=>{
   storage=new Map();
-  vi.stubGlobal('localStorage',{
-    getItem:(key:string)=>storage.get(key)??null,
-    setItem:(key:string,value:string)=>{storage.set(key,String(value))},
-    removeItem:(key:string)=>{storage.delete(key)},
-    clear:()=>storage.clear(),
-  });
+  installPersonalScopeFixture(storage);
 });
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals()});
 
@@ -32,7 +29,7 @@ describe('intro profile drafting',()=>{
 
   it('parses fenced JSON with a semantic first plan returned by the coach endpoint',async()=>{
     vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,json:async()=>({reply:'```json\n{"summary":"Mehr Struktur im Alltag","priorities":["regelmäßig essen"],"preferences":["einfach"],"firstPlan":{"title":"Mittag und Energie beobachten","rationale":"Du möchtest regelmäßiger essen und deine Energie besser verstehen.","focusAreas":["Mittagessen","Nachmittagsenergie"],"firstStep":"Halte beim nächsten Mittag-Check-in fest, was du gegessen hast und wie deine Energie danach ist.","phase":"midday"}}\n```'})}));
-    const draft=await createIntroProfileDraft('Ich möchte regelmäßiger essen und meine Energie am Nachmittag verstehen.','de');
+    const draft=await createIntroProfileDraft('Ich möchte regelmäßiger essen und meine Energie am Nachmittag verstehen.','de',testGuestScope);
     expect(draft.summary).toBe('Mehr Struktur im Alltag');
     expect(draft.priorities).toEqual(['regelmäßig essen']);
     expect(draft.preferences).toEqual(['einfach']);
@@ -46,7 +43,7 @@ describe('intro profile drafting',()=>{
 
   it('falls back safely when AI is unavailable without blocking onboarding',async()=>{
     vi.stubGlobal('fetch',vi.fn().mockRejectedValue(new Error('offline')));
-    const draft=await createIntroProfileDraft('Ich möchte meinen Alltag besser verstehen.','de');
+    const draft=await createIntroProfileDraft('Ich möchte meinen Alltag besser verstehen.','de',testGuestScope);
     expect(draft.summary).toBe('Ich möchte meinen Alltag besser verstehen.');
     expect(draft.priorities).toEqual([]);
     expect(draft.preferences).toEqual([]);
@@ -60,14 +57,14 @@ describe('intro profile drafting',()=>{
     expect(draft.firstPlan.phase).toBe('midday');
   });
 
-  it('loads only a confirmed persisted profile for the home experience',()=>{
-    localStorage.setItem(INTRO_PROFILE_STORAGE_KEY,JSON.stringify({
+  it('loads only a confirmed persisted profile for the home experience',async()=>{
+    localStorage.setItem(personalContextKey('intro',testGuestScope),JSON.stringify({
       summary:'Mehr Regelmäßigkeit',priorities:['regelmäßig essen'],preferences:['einfach'],rawIntro:'Ich möchte regelmäßiger essen.',confirmedAt:123,
       firstPlan:{title:'Mittag beobachten',rationale:'Weil du Regelmäßigkeit möchtest.',focusAreas:['Mittagessen'],firstStep:'Mach einen kurzen Mittag-Check-in.',phase:'midday'}
     }));
-    expect(loadIntroProfile()?.firstPlan.title).toBe('Mittag beobachten');
-    expect(loadIntroProfile()?.confirmedAt).toBe(123);
-    localStorage.setItem(INTRO_PROFILE_STORAGE_KEY,JSON.stringify({rawIntro:'unconfirmed'}));
-    expect(loadIntroProfile()).toBeNull();
+    expect((await loadIntroProfile(testGuestScope))?.firstPlan.title).toBe('Mittag beobachten');
+    expect((await loadIntroProfile(testGuestScope))?.confirmedAt).toBe(123);
+    localStorage.setItem(personalContextKey('intro',testGuestScope),JSON.stringify({rawIntro:'unconfirmed'}));
+    await expect(loadIntroProfile(testGuestScope)).rejects.toThrow();
   });
 });

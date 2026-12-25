@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 const checkKey='nimmapp_checkins_v2';
 const mealKey='nimmapp_moments_v2';
 const seed={id:'qa-saved-midday',date:'2026-12-09',time:'12:00',timeOfDay:'midday',createdAt:1,wellbeing:{energyLevel:3}};

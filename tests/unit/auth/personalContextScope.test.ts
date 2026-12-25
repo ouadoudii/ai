@@ -1,0 +1,98 @@
+import { afterEach,beforeEach,describe,expect,it,vi } from 'vitest';
+import { type Scope, transitionScope, reauthenticateScope } from '../../../src/auth/journalScope';
+import { personalContextKey, LEGACY_COACH_SESSION_KEY, LEGACY_INTRO_PROFILE_KEY } from '../../../src/auth/personalContext';
+import { readCoachSession,writeCoachSession } from '../../../src/utils/coachSession';
+import { createIntroProfileDraft, loadIntroProfile, safeIntroProfileDraft, saveIntroProfile } from '../../../src/utils/introProfile';
+import { askGeminiCoach } from '../../../src/apiClient';
+import type { CoachChatMessage } from '../../../src/types';
+import { installPersonalScopeFixture } from '../../support/personal-scope-fixture';
+
+const a:Scope={generation:'synthetic-a-generation',mode:'account',accountId:'synthetic-a'};
+const session=(id:string)=>({user:{id},access_token:'synthetic-'+id,refresh_token:'synthetic-refresh-'+id,expires_at:Math.floor(Date.now()/1000)+3600});
+const chat=(text:string):CoachChatMessage=>({id:text,sender:'user',text,timestamp:'12:00'});
+const draft=(text:string)=>safeIntroProfileDraft({},text,'en');
+const values=new Map<string,string>();
+beforeEach(()=>{values.clear();installPersonalScopeFixture(values,a);vi.stubGlobal('crypto',{randomUUID:()=>Math.random().toString(36)})});
+afterEach(()=>vi.unstubAllGlobals());
+
+describe('owner-scoped personal context',()=>{
+  it('preserves inert raw v1, separates A, guest and B, and restores A by verified ID',async()=>{
+    values.set(LEGACY_COACH_SESSION_KEY,JSON.stringify([chat('unowned-old-chat')]));
+    values.set(LEGACY_INTRO_PROFILE_KEY,JSON.stringify({...draft('unowned-old-profile'),confirmedAt:12}));
+    const original=[values.get(LEGACY_COACH_SESSION_KEY),values.get(LEGACY_INTRO_PROFILE_KEY)];
+    expect(await readCoachSession(a)).toEqual([]);
+    expect(await loadIntroProfile(a)).toBeNull();
+    await writeCoachSession([chat('A only')],a);
+    await saveIntroProfile(draft('A profile'),a);
+    const guest=await transitionScope(a,'guest',null);
+    expect(await readCoachSession(guest)).toEqual([]);
+    expect(await loadIntroProfile(guest)).toBeNull();
+    await writeCoachSession([chat('guest only')],guest);
+    await saveIntroProfile(draft('guest profile'),guest);
+    const b=await transitionScope(guest,'account',session('synthetic-b'));
+    expect(await readCoachSession(b)).toEqual([]);
+    expect(await loadIntroProfile(b)).toBeNull();
+    await writeCoachSession([chat('B only')],b);
+    await saveIntroProfile(draft('B profile'),b);
+    const anotherGuest=await transitionScope(b,'guest',null);
+    expect(await readCoachSession(anotherGuest)).toEqual([]);
+    expect(await loadIntroProfile(anotherGuest)).toBeNull();
+    const restoredA=await transitionScope(anotherGuest,'account',session('synthetic-a'));
+    expect(await readCoachSession(restoredA)).toEqual([chat('A only')]);
+    expect((await loadIntroProfile(restoredA))?.rawIntro).toBe('A profile');
+    expect(personalContextKey('coach',restoredA)).toBe(personalContextKey('coach',a));
+    expect([values.get(LEGACY_COACH_SESSION_KEY),values.get(LEGACY_INTRO_PROFILE_KEY)]).toEqual(original);
+    await expect(writeCoachSession([chat('stale')],a)).rejects.toThrow();
+    await expect(saveIntroProfile(draft('stale'),a)).rejects.toThrow();
+    expect(await readCoachSession(restoredA)).toEqual([chat('A only')]);
+  });
+  it('locked account is unreadable, same verified owner reauthentication restores V2',async()=>{
+    await writeCoachSession([chat('A retained')],a);
+    await saveIntroProfile(draft('A retained profile'),a);
+    const locked:Scope={...a,generation:'synthetic-locked',mode:'locked-account'};
+    values.set('nimmapp_journal_scope_v1',JSON.stringify(locked));
+    await expect(readCoachSession(locked)).rejects.toThrow();
+    await expect(loadIntroProfile(locked)).rejects.toThrow();
+    await expect(reauthenticateScope(locked,session('other-account'),()=>true)).rejects.toThrow();
+    const restored=await reauthenticateScope(locked,session('synthetic-a'),()=>true);
+    expect(await readCoachSession(restored)).toEqual([chat('A retained')]);
+    expect((await loadIntroProfile(restored))?.rawIntro).toBe('A retained profile');
+  });
+  it('uses only current owner outbound context and rejects already stale requests',async()=>{
+    await writeCoachSession([chat('A SECRET')],a);
+    const b=await transitionScope(a,'account',session('synthetic-b'));
+    values.set(LEGACY_COACH_SESSION_KEY,JSON.stringify([chat('LEGACY SECRET')]));
+    await writeCoachSession([chat('B context')],b);
+    const fetchMock=vi.fn().mockResolvedValue({ok:true,json:async()=>({reply:'You can observe your energy.'})});
+    vi.stubGlobal('fetch',fetchMock);
+    await expect(askGeminiCoach('B question',[],[],undefined,'en',b)).resolves.toContain('You can');
+    const body=JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.query).toContain('B context');
+    expect(body.query).not.toContain('A SECRET');
+    expect(body.query).not.toContain('LEGACY SECRET');
+    await expect(askGeminiCoach('stale',[],[],undefined,'en',a)).rejects.toThrow();
+    await expect(createIntroProfileDraft('stale profile','en',a)).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it('lets already initiated provider requests settle but rejects stale results',async()=>{
+    let release!: (value:unknown)=>void;
+    let started!:()=>void;
+    const pending=new Promise(resolve=>{release=resolve});
+    const initiated=new Promise<void>(resolve=>{started=resolve});
+    vi.stubGlobal('fetch',vi.fn(()=>{started();return pending}));
+    const request=askGeminiCoach('A private',[],[],undefined,'en',a,()=>true,chat('A private'));
+    const assertion=expect(request).rejects.toThrow();
+    await initiated;
+    const b=await transitionScope(a,'account',session('synthetic-b'));
+    release({ok:true,json:async()=>({reply:'You can observe your energy.'})});
+    await assertion;
+    expect(await readCoachSession(b)).toEqual([]);
+  });
+  it('does not expose failed profile writes as saved',async()=>{
+    const key=personalContextKey('intro',a);
+    const original=localStorage.setItem;
+    localStorage.setItem=(k,v)=>{if(k===key)throw new Error('quota');original(k,v)};
+    await expect(saveIntroProfile(draft('failed'),a)).rejects.toThrow();
+    expect(await loadIntroProfile(a)).toBeNull();
+  });
+});

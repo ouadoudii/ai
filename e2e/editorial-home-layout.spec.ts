@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/scopedTest';
 
 async function openArabicToday(page: import('@playwright/test').Page) {
   // Exercise the Today screen after the existing guest gate; separate tests must cover the gate itself.

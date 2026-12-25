@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/scopedTest";
 
 const profile = {
   summary: "I want to understand my rhythm.",
@@ -21,7 +21,7 @@ const prepare = async (page: any) => {
     localStorage.setItem("cary_access_mode_v1", "guest");
     localStorage.setItem("cary_onboarding_v2_complete", "true");
     localStorage.setItem("rhythm_voice_entry_seen_v1", "true");
-    localStorage.setItem("rhythm_intro_profile_v1", JSON.stringify(profile));
+    localStorage.setItem("rhythm_e2e_intro_fixture", JSON.stringify(profile));
     localStorage.setItem("nimmapp_moments_v2", "[]");
     localStorage.setItem("nimmapp_checkins_v2", "[]");
     sessionStorage.setItem("nimmapp_checkin_auto_opened", "true");
@@ -52,7 +52,7 @@ test("Coach keeps a conversation after Arabic navigation and reload", async ({
     .poll(async () =>
       page.evaluate((question) => {
         const messages = JSON.parse(
-          localStorage.getItem("moment.coach.session.v1") || "[]",
+          localStorage.getItem('moment.coach.session.v2:guest:'+encodeURIComponent(JSON.parse(localStorage.getItem('nimmapp_journal_scope_v1')||'{}').generation)) || "[]",
         );
         return messages.some(
           (message: any) =>

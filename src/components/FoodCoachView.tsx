@@ -24,7 +24,10 @@ import {
 } from '../utils/coachEngine';
 import { analyzeNutritionType } from '../utils/nutritionTypeEngine';
 import { evaluateNutritionAlarms, GuardianStatus } from '../utils/interventionEngine';
-import { restoreCoachSessionOrDefault, writeCoachSession } from '../utils/coachSession';
+import { appendCoachMessageLocked, restoreCoachSessionOrDefault } from '../utils/coachSession';
+import type { Scope } from '../auth/journalScope';
+import { JOURNAL_SCOPE_KEY, MODE_KEY, SESSION_KEY } from '../auth/journalScope';
+import { personalContextKey, personalScopeCurrent, withPersonalContext } from '../auth/personalContext';
 import { SmartInterventionGuardian } from './SmartInterventionGuardian';
 import { CoachFollowUpPills } from './CoachFollowUpPills';
 import { askGeminiCoach } from '../apiClient';
@@ -54,6 +57,7 @@ interface FoodCoachViewProps {
   onNavigateToTimeline?: () => void;
   onNavigateToTypeAnalysis?: () => void;
   prefillQuestion?: string;
+  scope?: Scope;
 }
 
 export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
@@ -65,6 +69,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
   onNavigateToTimeline,
   onNavigateToTypeAnalysis,
   prefillQuestion,
+  scope,
 }) => {
   const { language } = useLanguage();
   const coachLocale = resolveAssistantLocale(language);
@@ -201,18 +206,53 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
   const welcomeMessage = arabicChat ? getArabicCoachWelcome(currentHour)
     : 'I’m your Rhythm coach. What would you like to explore about your meals, sleep or energy today?';
   
-  // Interactive Coach Chat State
-  const [chatMessages, setChatMessages] = React.useState<CoachChatMessage[]>(() =>
-    restoreCoachSessionOrDefault([
-      {
-        id: 'msg-1',
-        sender: 'coach',
-        text: welcomeMessage,
-        timestamp: arabicChat ? 'اليوم' : 'Today',
-        suggestions: [...coachSuggestions],
-      },
-    ])
-  );
+  // Never hydrate another owner's chat, or persist a stale component state.
+  const defaultMessages:CoachChatMessage[]=[{
+    id:'msg-1',sender:'coach',text:welcomeMessage,timestamp:arabicChat?'اليوم':'Today',suggestions:[...coachSuggestions],
+  }];
+  const [chatMessages,setChatMessages]=React.useState<CoachChatMessage[]>(defaultMessages);
+  const [chatReady,setChatReady]=React.useState(false);
+  const [chatStorageError,setChatStorageError]=React.useState(false);
+  const mounted=React.useRef(false);
+  const requestEpoch=React.useRef(0);
+  const inFlight=React.useRef(false);
+  React.useEffect(()=>{
+    mounted.current=true;
+    const epoch=++requestEpoch.current;
+    const invalidate=()=>{
+      if(personalScopeCurrent(scope))return;
+      ++requestEpoch.current;inFlight.current=false;
+      setChatMessages([]);setInputQuery('');setIsTyping(false);setChatReady(false);
+    };
+    const storage=(event:StorageEvent)=>{
+      if(event.key===JOURNAL_SCOPE_KEY||event.key===MODE_KEY||event.key===SESSION_KEY||event.key===null)invalidate();
+      if(scope&&personalScopeCurrent(scope)&&event.key===personalContextKey('coach',scope)){
+        const currentEpoch=requestEpoch.current;
+        void restoreCoachSessionOrDefault(defaultMessages,scope).catch(()=>{
+          if(mounted.current&&requestEpoch.current===currentEpoch&&personalScopeCurrent(scope)){
+            ++requestEpoch.current;inFlight.current=false;setChatMessages([]);setChatReady(false);setIsTyping(false);setChatStorageError(true);
+          }
+        });
+      }
+    };
+    void restoreCoachSessionOrDefault(defaultMessages,scope).then(messages=>{
+      if(mounted.current&&requestEpoch.current===epoch&&personalScopeCurrent(scope)){
+        setChatMessages(messages);setChatReady(true);setChatStorageError(false);
+      }
+    }).catch(()=>{
+      if(mounted.current&&requestEpoch.current===epoch&&personalScopeCurrent(scope)){setChatMessages([]);setChatReady(false);setChatStorageError(true);}
+    });
+    window.addEventListener('storage',storage);
+    window.addEventListener('focus',invalidate);
+    document.addEventListener('visibilitychange',invalidate);
+    return()=>{
+      mounted.current=false;++requestEpoch.current;inFlight.current=false;
+      window.removeEventListener('storage',storage);
+      window.removeEventListener('focus',invalidate);
+      document.removeEventListener('visibilitychange',invalidate);
+    };
+  // App is keyed by scope generation; locale changes must not erase a turn.
+  },[scope]);
   const [inputQuery, setInputQuery] = React.useState(prefillQuestion ?? '');
   const [isTyping, setIsTyping] = React.useState(false);
   const chatHistoryRef = React.useRef<HTMLDivElement>(null);
@@ -225,7 +265,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
 
   const handleSendMessage = (textToSend?: string) => {
     const query = textToSend || inputQuery.trim();
-    if (!query) return;
+    if (!query || !chatReady || !personalScopeCurrent(scope) || !mounted.current || inFlight.current) return;
 
     if ((query === coachSuggestions[2] || query.includes('Sprach-Check-in')) && onOpenCheckInModal) {
       onOpenCheckInModal();
@@ -244,42 +284,29 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
       timestamp: new Date().toLocaleTimeString(coachLocale, { hour: '2-digit', minute: '2-digit', hour12: false }),
     };
 
-    setChatMessages((prev) => [...prev, userMsg]);
-    if (!textToSend) setInputQuery('');
+    const epoch=++requestEpoch.current;
+    inFlight.current=true;
+    const guard=()=>mounted.current&&requestEpoch.current===epoch&&personalScopeCurrent(scope);
     setIsTyping(true);
-
-    askGeminiCoach(query, moments, checkIns, nutritionProfile.archetype, coachLocale)
-      .then((reply) => {
-        const coachMsg: CoachChatMessage = {
-          id: `coach-${Date.now()}`,
-          sender: 'coach',
-          text: reply,
-          timestamp: new Date().toLocaleTimeString(coachLocale, { hour: '2-digit', minute: '2-digit', hour12: false }),
-          suggestions: buildCoachFollowUps(query, reply, coachLocale),
-        };
-        setChatMessages((prev) => [...prev, coachMsg]);
-      })
-      .catch((err) => {
-        console.error('Coach reply error:', err);
-        const fallbackReply = arabicChat ? ARABIC_COACH_UNAVAILABLE
-          : 'I couldn’t get a reply right now. Your question is still in this chat. You can try again later.';
-        const coachMsg: CoachChatMessage = {
-          id: `coach-${Date.now()}`,
-          sender: 'coach',
-          text: fallbackReply,
-          timestamp: new Date().toLocaleTimeString(coachLocale, { hour: '2-digit', minute: '2-digit', hour12: false }),
-          suggestions: buildCoachFollowUps(query, fallbackReply, coachLocale),
-        };
-        setChatMessages((prev) => [...prev, coachMsg]);
-      })
-      .finally(() => {
-        setIsTyping(false);
-      });
+    askGeminiCoach(query,moments,checkIns,nutritionProfile.archetype,coachLocale,scope,guard,userMsg,messages=>{
+      if(!guard())return;
+      setChatMessages(messages);
+      if(!textToSend)setInputQuery('');
+    }).then(reply=>withPersonalContext(scope,guard,current=>{
+      const coachMsg:CoachChatMessage={
+        id:`coach-${Date.now()}`,sender:'coach',text:reply,
+        timestamp:new Date().toLocaleTimeString(coachLocale,{hour:'2-digit',minute:'2-digit',hour12:false}),
+        suggestions:buildCoachFollowUps(query,reply,coachLocale),
+      };
+      const messages=appendCoachMessageLocked(current,coachMsg);
+      if(guard())setChatMessages(messages);
+    })).catch(()=>{
+      // Never publish a stale result or pretend a failed durable write saved.
+      if(guard()){setChatMessages([]);setChatReady(false);setChatStorageError(true);}
+    }).finally(()=>{
+      if(guard()){inFlight.current=false;setIsTyping(false);}
+    });
   };
-
-  React.useEffect(() => {
-    writeCoachSession(chatMessages);
-  }, [chatMessages]);
 
   React.useEffect(() => {
     const history = chatHistoryRef.current;
@@ -539,7 +566,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
 
         {/* Chat History Box */}
         <div ref={chatHistoryRef} className="bg-stone-50 rounded-2xl p-4 max-h-80 overflow-y-auto space-y-3.5 border border-stone-200/60 no-scrollbar">
-          {chatMessages.map((msg) => {
+          {(personalScopeCurrent(scope)?chatMessages:defaultMessages).map((msg) => {
             const isCoach = msg.sender === 'coach';
             const previousUnavailable = arabicChat ? 'هذه الرسالة السابقة غير متاحة بالعربية.' : 'This previous reply is unavailable in English.';
             const chatText = !isCoach ? msg.text : msg.id === 'msg-1'
@@ -600,6 +627,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
           )}
         </div>
 
+        {chatStorageError&&<p role="alert" className="text-xs text-stone-600">{arabicChat?'تعذر فتح المحادثة أو حفظها بأمان. أعد فتح المرشد أو تحميل الصفحة للمحاولة مجدداً.':'Could not safely open or save this conversation. Reopen the Coach or reload to try again.'}</p>}
         {/* Input Bar */}
         <div className="flex gap-2 pt-1">
           <input
@@ -607,7 +635,8 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
             data-testid="cary-chat-composer"
             dir="auto"
             type="text"
-            value={inputQuery}
+            value={personalScopeCurrent(scope)?inputQuery:''}
+            disabled={!chatReady||!personalScopeCurrent(scope)}
             onChange={(e) => setInputQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -621,6 +650,7 @@ export const FoodCoachView: React.FC<FoodCoachViewProps> = ({
           <button
             type="button"
             aria-label={arabicChat ? "إرسال السؤال" : "Send question"}
+            disabled={!chatReady||isTyping||!personalScopeCurrent(scope)}
             onClick={() => handleSendMessage()}
             className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white rounded-xl font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-all"
           >

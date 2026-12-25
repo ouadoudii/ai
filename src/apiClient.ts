@@ -1,7 +1,9 @@
 import { FoodMoment, DailyCheckIn, NutritionTypeProfile, CoachFeedback, CoachChatMessage } from './types';
 import { analyzeNutritionType as fallbackAnalyze } from './utils/nutritionTypeEngine';
 import { getCoachChatResponse as fallbackChat } from './utils/coachEngine';
-import { readCoachSession } from './utils/coachSession';
+import { appendCoachTurnLocked, readCoachSessionLocked } from './utils/coachSession';
+import type { Scope } from './auth/journalScope';
+import { requirePersonalScope, withPersonalContext } from './auth/personalContext';
 import { coachTextForLocale, resolveAssistantLocale } from './utils/assistantLocale';
 import type { UiLanguage } from './utils/uiLanguage';
 import type { RegionalMealKnowledge } from './domain/regional-meal-knowledge';
@@ -55,31 +57,36 @@ export function buildContextualCoachQuery(query: string, messages: CoachChatMess
     : `Previous conversation:\n${transcript}\n\nCurrent question:\n${query}`;
 }
 
-function readRecentCoachMessages(): CoachChatMessage[] {
-  return typeof localStorage === 'undefined' ? [] : readCoachSession(localStorage);
-}
-
 export function ensureArabicCoachReply(reply: string, query: string, moments: FoodMoment[]): string {
   return coachTextForLocale(reply, 'ar') ?? fallbackChat(query, moments, 'ar');
 }
 
-export async function askGeminiCoach(query: string, moments: FoodMoment[], checkIns: DailyCheckIn[] = [], userArchetype?: string, requestedLanguage?: unknown): Promise<string> {
+export async function askGeminiCoach(query: string, moments: FoodMoment[], checkIns: DailyCheckIn[] = [], userArchetype?: string, requestedLanguage?: unknown, scope?: Scope, guard:()=>boolean=()=>true, userMessage?:CoachChatMessage, onStarted?:(messages:CoachChatMessage[])=>void): Promise<string> {
   const language = resolveAssistantLocale(requestedLanguage, 'ar');
-  const contextualQuery = buildContextualCoachQuery(query, readRecentCoachMessages(), language);
-  try {
-    const res = await fetch('/api/coach-chat', {
+  requirePersonalScope(scope,guard);
+  // Read only the current owner's durable history, append the new question
+  // and start the request under the same ownership lock.
+  const {pending}=await withPersonalContext(scope,guard,current=>{
+    const turn=userMessage?appendCoachTurnLocked(current,userMessage):null;
+    const contextualQuery=buildContextualCoachQuery(query,turn?turn.previous:readCoachSessionLocked(current),language);
+    if(turn)onStarted?.(turn.messages);
+    requirePersonalScope(current,guard);
+    return {pending:fetch('/api/coach-chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({query: contextualQuery, moments, checkIns, userArchetype, language}),
-    });
-    if (!res.ok) throw new Error(`API returned status ${res.status}`);
+    })};
+  });
+  let reply:string;
+  try {
+    const res=await pending;
+    if (!res.ok) throw new Error('Coach request failed');
     const data = await res.json();
-    if (language === 'ar') return ensureArabicCoachReply(data?.reply, query, moments);
-    return coachTextForLocale(data?.reply, language) ?? fallbackChat(query, moments, language);
-  } catch (error) {
-    console.warn('Backend /api/coach-chat not reachable, using local response fallback:', error);
-    return fallbackChat(query, moments, language);
+    reply=language==='ar'?ensureArabicCoachReply(data?.reply,query,moments):coachTextForLocale(data?.reply,language)??fallbackChat(query,moments,language);
+  } catch {
+    reply=fallbackChat(query,moments,language);
   }
+  return withPersonalContext(scope,guard,current=>{readCoachSessionLocked(current);return reply});
 }
 
 export async function fetchFoodAutocomplete(input:{query:string;category:string;language:'en'|'ar';country?:string|null}):Promise<string[]>{

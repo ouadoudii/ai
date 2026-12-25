@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './support/scopedTest';
 
 const mealsKey = 'nimmapp_moments_v2';
 async function startGuest(page: Page) {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 async function seedProfile(page:any,language:'ar'|'de'='ar',checkIns:any[]=[],moments:any[]=[]){
   await page.addInitScript(({language,checkIns,moments}:{language:string;checkIns:any[];moments:any[]})=>{
@@ -8,7 +8,7 @@ async function seedProfile(page:any,language:'ar'|'de'='ar',checkIns:any[]=[],mo
     localStorage.setItem('rhythm_voice_entry_seen_v1','true');
     localStorage.setItem('nimmapp_moments_v2',JSON.stringify(moments));
     localStorage.setItem('nimmapp_checkins_v2',JSON.stringify(checkIns));
-    localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify({
+    localStorage.setItem('rhythm_e2e_intro_fixture',JSON.stringify({
       summary:'بغيت نفهم نهاري مزيان.',priorities:['الطاقة'],preferences:['الصوت'],rawIntro:'كنفضل نهضر.',confirmedAt:Date.now(),
       firstPlan:{title:'راقب نهارك',rationale:'نفهمو الإيقاع ديالك.',focusAreas:['الطاقة'],firstStep:'سجل شنو وقع اليوم.',phase:'midday'}
     }));

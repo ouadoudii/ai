@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 for (const viewport of [{name:'mobile',width:390,height:844},{name:'desktop',width:1280,height:900}] as const) {
   for (const language of ['en','de','fr','ar'] as const) {
@@ -8,7 +8,7 @@ for (const viewport of [{name:'mobile',width:390,height:844},{name:'desktop',wid
       await page.addInitScript(({language}) => {
         const now=new Date(); const date=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
         localStorage.setItem('rhythm_language_v1',language); localStorage.setItem('cary_access_mode_v1','guest'); localStorage.setItem('cary_onboarding_v2_complete','true'); localStorage.setItem('rhythm_voice_entry_seen_v1','true');
-        localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify({summary:'Track.',priorities:[],preferences:[],rawIntro:'Track.',confirmedAt:Date.now(),firstPlan:{title:'Observe',rationale:'Notice.',focusAreas:[],firstStep:'Capture.',phase:'evening'}}));
+        localStorage.setItem('rhythm_e2e_intro_fixture',JSON.stringify({summary:'Track.',priorities:[],preferences:[],rawIntro:'Track.',confirmedAt:Date.now(),firstPlan:{title:'Observe',rationale:'Notice.',focusAreas:[],firstStep:'Capture.',phase:'evening'}}));
         localStorage.setItem('nimmapp_checkins_v2','[]');
         localStorage.setItem('nimmapp_moments_v2',JSON.stringify([{id:'detail-locale',title:'Harira maison',label:'Dinner',category:'dinner',date,time:'19:15',location:'',imageUrl:'',rating:4,mood:'satisfied',hungerLevel:2,fullnessLevel:4,energyAfter:'energized',notes:'User note محفوظة',tags:[],createdAt:Date.now()}]));
         sessionStorage.setItem('nimmapp_checkin_auto_opened','true');

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 
 const meal = (id: string, title: string, category: 'breakfast' | 'lunch', date: string, tags: string[] = []) => ({
   id, title, label: 'Meal', category, date, time: '08:00', location: 'Home',

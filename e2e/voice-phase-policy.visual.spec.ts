@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('voice capture remains available under the shared Today phase policy', async ({ page }) => {
   await page.addInitScript(() => {

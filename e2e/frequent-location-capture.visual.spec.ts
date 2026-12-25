@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 
 const key = 'nimmapp_moments_v2';
 const now = Date.now();
@@ -27,7 +27,7 @@ async function prepare(page: Page, language: keyof typeof copy, moments = histor
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-    localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({
+    localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify({
       summary: 'Returning user', priorities: [], preferences: [], rawIntro: 'Returning user',
       confirmedAt: 1, firstPlan: { title: 'Start', rationale: 'Observe', focusAreas: [], firstStep: 'Log a meal', phase: 'midday' },
     }));

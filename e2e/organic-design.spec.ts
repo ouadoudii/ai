@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('Arabic organic design is calm, RTL and keyboard-accessible on desktop and Android', async ({ page }) => {
   await page.addInitScript(() => {

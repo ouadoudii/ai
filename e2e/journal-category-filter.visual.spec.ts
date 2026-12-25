@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/scopedTest';
 
 const moments = [
   {id:'breakfast',title:'بيض مسلوق',label:'Meal',category:'breakfast',date:'2026-09-30',time:'08:00',location:'Home',imageUrl:'',rating:5,mood:'satisfied',tags:['morning'],createdAt:1,isFavorite:true},

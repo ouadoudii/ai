@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 async function installArabicVoiceHarness(page:any, transcript:string, delayMs=5) {
   await page.addInitScript(({text,delay}:{text:string;delay:number})=>{

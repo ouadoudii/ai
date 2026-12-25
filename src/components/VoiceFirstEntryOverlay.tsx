@@ -5,7 +5,11 @@ import { AppLanguage, useLanguage } from "../i18n";
 import {
   createIntroProfileDraft,
   saveIntroProfile,
+  type IntroProfile,
 } from "../utils/introProfile";
+
+import type { Scope } from "../auth/journalScope";
+import { personalScopeCurrent } from "../auth/personalContext";
 
 export const VOICE_FIRST_ENTRY_SEEN_KEY = "rhythm_voice_entry_seen_v1";
 export const PROFILE_INTRO_KEY = "rhythm_intro_profile_v1";
@@ -222,8 +226,8 @@ export function shouldAutofocusOnboardingDialog(
 ): boolean {
   return !dialog?.contains(activeElement);
 }
-export function shouldShowVoiceFirstEntry(storage: Pick<Storage, "getItem">) {
-  return !storage.getItem(PROFILE_INTRO_KEY);
+export function shouldShowVoiceFirstEntry(hasScopedProfile: boolean) {
+  return !hasScopedProfile;
 }
 export function getModalFocusTargetIndex(
   activeIndex: number,
@@ -237,6 +241,9 @@ export function getModalFocusTargetIndex(
   return null;
 }
 interface Props {
+  scope?:Scope;
+  hasProfile:boolean;
+  onProfileSaved:(profile:IntroProfile)=>void;
   onStart: () => void;
   onType: () => void;
 }
@@ -256,6 +263,9 @@ export const updateOnboardingForm = <K extends keyof FormState>(
 export const VoiceFirstEntryOverlay: React.FC<Props> = ({
   onStart,
   onType,
+  scope,
+  hasProfile,
+  onProfileSaved,
 }) => {
   const { language } = useLanguage();
   const copy = voiceFirstEntryCopy(language);
@@ -276,13 +286,11 @@ export const VoiceFirstEntryOverlay: React.FC<Props> = ({
   } | null>(null);
   const returnToFormTriggerRef = React.useRef(false);
   const submitInFlightRef = React.useRef(false);
-  const [isOpen, setIsOpen] = React.useState(() => {
-    try {
-      return shouldShowVoiceFirstEntry(localStorage);
-    } catch {
-      return true;
-    }
-  });
+  const mounted=React.useRef(false);
+  const requestEpoch=React.useRef(0);
+  const [saveError,setSaveError]=React.useState(false);
+  const [isOpen, setIsOpen] = React.useState(()=>shouldShowVoiceFirstEntry(hasProfile));
+  React.useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;++requestEpoch.current}},[]);
   const [portalReady, setPortalReady] = React.useState(false);
   const [mode, setMode] = React.useState<"choice" | "form">("choice");
   const [saving, setSaving] = React.useState(false);
@@ -301,14 +309,13 @@ export const VoiceFirstEntryOverlay: React.FC<Props> = ({
   const parsedWeight = parseOnboardingWeight(form.weight);
   const weightInvalid = parsedWeight === null;
   React.useEffect(() => setPortalReady(true), []);
+  React.useEffect(()=>{if(submitInFlightRef.current){++requestEpoch.current;submitInFlightRef.current=false;setSaving(false);}},[language]);
   React.useEffect(() => {
     if (typeof document === "undefined") return;
     const syncGate = () => {
-      let hasProfile = false;
-      try {
-        hasProfile = Boolean(localStorage.getItem(PROFILE_INTRO_KEY));
-      } catch {}
+      if(!personalScopeCurrent(scope)){++requestEpoch.current;setIsOpen(false);return;}
       if (hasProfile) {
+        if(submitInFlightRef.current){++requestEpoch.current;submitInFlightRef.current=false;setSaving(false);}
         setIsOpen(false);
         return;
       }
@@ -319,6 +326,7 @@ export const VoiceFirstEntryOverlay: React.FC<Props> = ({
       );
       if (!downstream) setIsOpen(true);
     };
+    if(hasProfile)setIsOpen(false);
     const observer = new MutationObserver(syncGate);
     observer.observe(document.body, { childList: true, subtree: true });
     window.addEventListener("storage", syncGate);
@@ -326,7 +334,7 @@ export const VoiceFirstEntryOverlay: React.FC<Props> = ({
       observer.disconnect();
       window.removeEventListener("storage", syncGate);
     };
-  }, []);
+  }, [scope,hasProfile]);
   React.useEffect(() => {
     if (!isOpen || !portalReady || typeof document === "undefined") return;
     const root = document.getElementById("root");
@@ -384,12 +392,14 @@ export const VoiceFirstEntryOverlay: React.FC<Props> = ({
       }
     };
   }, [isOpen, portalReady, mode]);
-  if (!isOpen || !portalReady || typeof document === "undefined") return null;
+  if (!isOpen || !portalReady || !personalScopeCurrent(scope) || typeof document === "undefined") return null;
   const start = () => {
+    if(!personalScopeCurrent(scope))return;
     setIsOpen(false);
     onStart();
   };
   const type = () => {
+    if(!personalScopeCurrent(scope))return;
     setIsOpen(false);
     onType();
   };
@@ -398,11 +408,13 @@ export const VoiceFirstEntryOverlay: React.FC<Props> = ({
       !form.goal.trim() ||
       saving ||
       weightInvalid ||
-      submitInFlightRef.current
+      submitInFlightRef.current || !personalScopeCurrent(scope)
     )
       return;
     submitInFlightRef.current = true;
-    setSaving(true);
+    const epoch=++requestEpoch.current;
+    const guard=()=>mounted.current&&requestEpoch.current===epoch&&personalScopeCurrent(scope);
+    setSaving(true);setSaveError(false);
     try {
       const parts = [form.goal.trim()];
       if (touched.hunger) parts.push(`${copy.hunger}: ${form.hunger}/5`);
@@ -418,12 +430,14 @@ export const VoiceFirstEntryOverlay: React.FC<Props> = ({
       }
       if (parsedWeight !== undefined)
         parts.push(`${copy.weight}: ${parsedWeight} ${copy.kg}`);
-      const draft = await createIntroProfileDraft(parts.join(". "), language);
-      saveIntroProfile(draft);
-      setIsOpen(false);
-    } finally {
-      submitInFlightRef.current = false;
-      setSaving(false);
+      let preimage:string|null|undefined;
+      const draft = await createIntroProfileDraft(parts.join(". "), language,scope,guard,raw=>{preimage=raw});
+      if(!guard())return;
+      const profile=await saveIntroProfile(draft,scope,guard,preimage);
+      if(!guard())return;
+      onProfileSaved(profile);setIsOpen(false);
+    } catch {if(guard())setSaveError(true)} finally {
+      if(guard()){submitInFlightRef.current = false;setSaving(false);}
     }
   };
   return createPortal(
@@ -440,6 +454,7 @@ export const VoiceFirstEntryOverlay: React.FC<Props> = ({
         className="w-full max-w-md"
         dir={language === "ar" ? "rtl" : "ltr"}
       >
+        {saveError&&<p role="alert" className="text-white">{language==='ar'?'تعذر حفظ الملف بأمان. حاول مجدداً.':'Could not safely save your profile. Please try again.'}</p>}
         {mode === "choice" ? (
           <div className="text-center">
             <p className="text-xs font-black uppercase tracking-[0.28em] text-white/65">
@@ -500,6 +515,7 @@ export const VoiceFirstEntryOverlay: React.FC<Props> = ({
               data-testid="voice-first-entry-back"
               type="button"
               onClick={() => {
+                ++requestEpoch.current;submitInFlightRef.current=false;setSaving(false);setSaveError(false);
                 returnToFormTriggerRef.current = true;
                 setMode("choice");
               }}

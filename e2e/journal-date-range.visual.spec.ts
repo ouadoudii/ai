@@ -1,4 +1,4 @@
-import { expect,test } from '@playwright/test';
+import { expect,test } from './support/scopedTest';
 
 const prepare=async(page:any)=>page.addInitScript(()=>{const today=new Date();const key=(offset:number)=>{const d=new Date(today.getFullYear(),today.getMonth(),today.getDate());d.setDate(d.getDate()-offset);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};const items=[
  {id:'today-range',title:'Today meal',label:'Meal',category:'lunch',date:key(0),time:'12:00',location:'Home',imageUrl:'',rating:5,mood:'satisfied',tags:[],createdAt:1,isFavorite:false},

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 // Regression: repeating from an old detail must create a fresh persisted occurrence on both layouts.
 for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'desktop', width: 1280, height: 900 }]) {
@@ -9,7 +9,7 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       localStorage.setItem('cary_access_mode_v1', 'guest');
       localStorage.setItem('cary_onboarding_v2_complete', 'true');
       localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-      localStorage.setItem('rhythm_intro_profile_v1', '{}');
+      localStorage.setItem('rhythm_e2e_intro_fixture', '{}');
       sessionStorage.setItem('nimmapp_checkin_auto_opened', 'true');
       if (!localStorage.getItem('nimmapp_moments_v2')) localStorage.setItem('nimmapp_moments_v2', JSON.stringify([{
         id: 'detail-repeat-source', title: 'بيض مسلوق + pain complet', label: 'Breakfast', category: 'breakfast',

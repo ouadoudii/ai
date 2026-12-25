@@ -63,7 +63,7 @@ export default defineConfig({
           // this key to start with only the historical preference.
           {name:'rhythm_ui_language_v2',value:'ar'},
           {name:'rhythm_voice_entry_seen_v1',value:'true'},
-          {name:'rhythm_intro_profile_v1',value:returningUserIntroProfile},
+          {name:'rhythm_e2e_intro_fixture',value:returningUserIntroProfile},
         ],
       }],
     },

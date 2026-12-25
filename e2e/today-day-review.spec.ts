@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 
 const copy={
  ar:{review:'راجع وجبات اليوم المسجلة',journal:'افتح اليوميات',today:'اليوم',back:'العودة إلى كل الأيام المطابقة',close:'إغلاق',remove:'حذف',add:'إضافة تدوينة'},

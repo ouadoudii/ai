@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/scopedTest';
 import { momentCategoryLabels, momentMoodLabels } from '../src/utils/momentCardCopy';
 
 test('MomentCard category and mood translations cover all supported languages', async ({ page }) => {

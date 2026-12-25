@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 
 const phrases = {
   ar: {open:'افتح اليوميات',review:'راجع هذا اليوم',back:'العودة إلى كل الأيام المطابقة',jump:'انتقل إلى يوم',close:'إغلاق',remove:'حذف',add:'إضافة تدوينة'},

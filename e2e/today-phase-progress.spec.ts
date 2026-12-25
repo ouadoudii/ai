@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 import type { DailyCheckIn, TimeOfDayPhase } from '../src/types';
 
 test.use({ timezoneId: 'UTC' });

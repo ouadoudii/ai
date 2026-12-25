@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 
 const STORAGE_KEY = 'nimmapp_moments_v2';
 test.use({ timezoneId: 'UTC' });
@@ -9,7 +9,7 @@ async function seed(page: Page, rated = false) {
     localStorage.setItem('cary_access_mode_v1', 'guest');
     localStorage.setItem('cary_onboarding_v2_complete', 'true');
     localStorage.setItem('rhythm_voice_entry_seen_v1', 'true');
-    localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({ confirmedAt: 1 }));
+    localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify({ confirmedAt: 1 }));
     if (!sessionStorage.getItem('meal_rating_truth_seeded')) {
       const now = new Date();
       const existing = rated ? [{
@@ -155,7 +155,7 @@ test('#155 check-in-generated meal has no invented stars, mood or post-meal ener
     if (!sessionStorage.getItem('meal_rating_truth_checkin_seeded')) {
       localStorage.setItem('nimmapp_moments_v2', '[]');
       localStorage.setItem('nimmapp_checkins_v2', '[]');
-      localStorage.setItem('rhythm_intro_profile_v1', JSON.stringify({
+      localStorage.setItem('rhythm_e2e_intro_fixture', JSON.stringify({
         summary: 'خطة بسيطة', priorities: ['meal'], preferences: ['simple'],
         rawIntro: 'Daily meal', confirmedAt: Date.now(),
         firstPlan: { title: 'خطوة صغيرة', rationale: 'على مهلك', focusAreas: ['meal'], firstStep: 'سجل وجبة', phase: 'midday' },

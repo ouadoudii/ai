@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/scopedTest';
 
 const copy = {
   ar: { open: 'افتح اليوميات', jump: 'انتقل إلى يوم' },

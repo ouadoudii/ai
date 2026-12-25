@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/scopedTest';
 
 const moments = [
   { id:'l1', title:'Lunch A', category:'lunch', date:'2026-09-21', time:'14:15', createdAt:1 },

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/scopedTest';
 
 test('capture dialog closes with Escape for keyboard users', async ({ page }) => {
   await page.addInitScript(() => {

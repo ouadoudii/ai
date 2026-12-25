@@ -1,4 +1,4 @@
-import { expect,test } from '@playwright/test';
+import { expect,test } from './support/scopedTest';
 
 const moments=[
  {id:'creme',title:'Crème brûlée',label:'Meal',category:'dessert',date:'2026-09-28',time:'20:00',location:'Paris',imageUrl:'',rating:5,mood:'satisfied',tags:['dessert'],createdAt:1,isFavorite:true,notes:'Dessert after dinner'},

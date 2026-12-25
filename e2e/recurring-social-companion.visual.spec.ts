@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/scopedTest';
 
 const profile={summary:'I want to understand my rhythm.',priorities:[],preferences:[],rawIntro:'I want to understand my rhythm.',confirmedAt:Date.now(),firstPlan:{title:'Observe your rhythm',rationale:'Notice what repeats.',focusAreas:[],firstStep:'Capture your next meal.',phase:'midday'}};
 
@@ -9,7 +9,7 @@ async function seed(page:any) {
     localStorage.setItem('cary_access_mode_v1','guest');
     localStorage.setItem('cary_onboarding_v2_complete','true');
     localStorage.setItem('rhythm_voice_entry_seen_v1','true');
-    localStorage.setItem('rhythm_intro_profile_v1',JSON.stringify(profile));
+    localStorage.setItem('rhythm_e2e_intro_fixture',JSON.stringify(profile));
     localStorage.setItem('nimmapp_moments_v2',JSON.stringify([
       { id:'social-a', title:'Boiled eggs', category:'breakfast', date:dateKey(4), time:'08:00', companions:'Sara', tags:[], createdAt:Date.now()-345600000 },
       { id:'social-b', title:'Coffee', category:'breakfast', date:dateKey(2), time:'08:15', companions:'Sara', tags:[], createdAt:Date.now()-172800000 },

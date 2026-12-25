@@ -2,12 +2,16 @@ import React from 'react';
 import { ArrowRight, CheckCircle2, Compass, Sparkles, Activity, Clock3 } from 'lucide-react';
 import { useLanguage } from '../i18n';
 import { dailyCheckInCopy } from '../dailyCheckInCopy';
-import { loadIntroProfile, localizeIntroPlanForDisplay, PlanPhase } from '../utils/introProfile';
+import { localizeIntroPlanForDisplay, PlanPhase, type IntroProfile } from '../utils/introProfile';
 import { buildTodayPriorities, TodayPriorityLanguage } from '../utils/todayPriorities';
 import { isPhaseAvailable, PHASE_START_HOUR } from '../utils/phaseAvailability';
+import type { Scope } from '../auth/journalScope';
+import { personalScopeCurrent } from '../auth/personalContext';
 import { DailyCheckIn, FoodMoment } from '../types';
 
 interface Props{
+  profile?:IntroProfile|null;
+  scope?:Scope;
   onStart:(phase:PlanPhase)=>void;
   moments:FoodMoment[];
   checkIns:DailyCheckIn[];
@@ -15,11 +19,10 @@ interface Props{
   hour:number;
 }
 
-export const PersonalPlanHomeCard:React.FC<Props>=({onStart,moments,checkIns,completedPhases,hour})=>{
+export const PersonalPlanHomeCard:React.FC<Props>=({profile,scope,onStart,moments,checkIns,completedPhases,hour})=>{
   const {language}=useLanguage();
   const statusId=React.useId();
-  const profile=loadIntroProfile();
-  if(!profile)return null;
+  if(!profile||!personalScopeCurrent(scope))return null;
 
   const lang=(['de','en','fr','ar'].includes(language)?language:'en') as TodayPriorityLanguage;
   const priorities=buildTodayPriorities(moments,checkIns,lang);
@@ -55,6 +58,6 @@ export const PersonalPlanHomeCard:React.FC<Props>=({onStart,moments,checkIns,com
       {!available&&<Clock3 aria-hidden="true" className="h-4 w-4 shrink-0"/>}
       <span>{checkInCopy.phase[phase][0]} · {status}</span>
     </p>
-    <button data-testid="personal-plan-start" type="button" disabled={!available} aria-disabled={!available} aria-describedby={statusId} onClick={()=>onStart(phase)} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#293D34] px-5 py-3 font-black text-white shadow-sm transition-transform enabled:active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#293D34]/20">{completed?checkInCopy.reviewEdit:copy.phase[phase]}<ArrowRight aria-hidden="true" className={`h-4 w-4 shrink-0 ${language==='ar'?'rotate-180':''}`}/></button>
+    <button data-testid="personal-plan-start" type="button" disabled={!available} aria-disabled={!available} aria-describedby={statusId} onClick={()=>{if(personalScopeCurrent(scope))onStart(phase)}} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#293D34] px-5 py-3 font-black text-white shadow-sm transition-transform enabled:active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#293D34]/20">{completed?checkInCopy.reviewEdit:copy.phase[phase]}<ArrowRight aria-hidden="true" className={`h-4 w-4 shrink-0 ${language==='ar'?'rotate-180':''}`}/></button>
   </section>;
 };
