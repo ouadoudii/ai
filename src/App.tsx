@@ -4,7 +4,7 @@
  */
 import { arabicGeneratedCopy } from "./utils/momentCardCopy";
 import React from "react";
-import { Camera, CalendarDays, Mic2, UserRound } from "lucide-react";
+import { Camera, CalendarDays, CalendarRange, Mic2, UserRound } from "lucide-react";
 import { PersonalPlanHomeCard } from "./components/PersonalPlanHomeCard";
 import { shouldUseFullDayVoiceRecap, voiceHomePrompt } from "./utils/voiceHomePrompt";
 import { FoodMoment, ActiveTab, DailyCheckIn, TimeOfDayPhase } from "./types";
@@ -39,9 +39,11 @@ import { classifyVoiceIntent, processVoiceCheckIn } from "./apiClient";
 import { getLocalDateKey } from "./utils/dateKey";
 import { getLateNightEveningTarget } from "./utils/lateNightEveningCatchUp";
 import { useLocalNow } from "./utils/useLocalNow";
+import { AccountHistoryView } from "./components/AccountHistoryView";
+import { accountHistoryAllowed, historyMealForSelection } from "./utils/accountHistory";
 import { AccountProfileReviewView } from "./components/AccountProfileReviewView";
 import { AccountDayExtras } from "./components/AccountDayExtras";
-import { getGuestTodayReview } from "./utils/guestDayReview";
+import { getGuestTodayReview, getGuestDayReviews } from "./utils/guestDayReview";
 import { countInsightsObservedDays } from "./utils/insightsObservedDays";
 import { getDishPhoto } from "./utils/dishPhoto";
 import { getCheckInMomentCopy } from "./utils/checkInMomentLocalization";
@@ -97,6 +99,7 @@ export default function App({
   const [introStorageError,setIntroStorageError]=React.useState(false);
   const [journalReady,setJournalReady]=React.useState(!scope);
   const [journalReadable,setJournalReadable]=React.useState(!scope);
+  const historyReadable=React.useRef(journalReadable);historyReadable.current=journalReadable;
   const accountJourney = scope?.mode === "account";
   // The account view and its callbacks must share one render clock. Read the
   // actual clock on every render, including data saves between minute ticks.
@@ -181,6 +184,10 @@ export default function App({
   const [journeyMode, setJourneyMode] = React.useState<JourneyMode>("standard");
   const journeyModeRef = React.useRef<JourneyMode>("standard");
   const [activeTab, setActiveTab] = React.useState<ActiveTab>("today");
+  const historyRouteActive=React.useRef(false);
+  const historyRouteEpoch=React.useRef(0);
+  const historyRouteRenderEpoch=historyRouteEpoch.current;
+  const historyRouteCurrent=React.useCallback(()=>historyRouteActive.current&&historyRouteEpoch.current===historyRouteRenderEpoch,[historyRouteRenderEpoch]);
   const profileRouteActive = React.useRef(false);
   const profileReturnTab = React.useRef<ActiveTab>("today");
   const profileRouteCurrent = React.useCallback(()=>profileRouteActive.current,[]);
@@ -218,7 +225,7 @@ export default function App({
     visualBaseline.current = { moments, checkIns };
     setVisualCheckIn({ ...session, epoch, ...(accountJourney?{routeMode:journeyModeRef.current}:{}) });
   };
-  const pendingNavigationFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | "timeline-heading" | "rhythm-main" | "guest-today-review" | "account-today-report" | "account-profile-heading" | "account-profile-entry" | null>(null);
+  const pendingNavigationFocus = React.useRef<"today-visual-discoveries" | "guest-sleep-energy-heading" | "timeline-heading" | "rhythm-main" | "guest-today-review" | "account-today-report" | "account-profile-heading" | "account-profile-entry" | "account-history-heading" | null>(null);
   React.useLayoutEffect(() => {
     const target = pendingNavigationFocus.current;
     if (!target) return;
@@ -240,7 +247,7 @@ export default function App({
       focus();
       return;
     }
-    if ((target === "timeline-heading" || target === "rhythm-main" || target === "account-profile-heading") && heading) {
+    if ((target === "timeline-heading" || target === "rhythm-main" || target === "account-profile-heading" || target === "account-history-heading") && heading) {
       heading.focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: "instant" });
     } else {
@@ -278,13 +285,40 @@ export default function App({
   const [selectedMomentDetail, setSelectedMomentDetail] =
     React.useState<FoodMoment | null>(null);
   const detailBaseline = React.useRef<FoodMoment | null>(null);
+  type HistoryOrigin={routeEpoch:number;id:string;date:string};
+  const historyDetailOrigin=React.useRef<HistoryOrigin|null>(null);
+  const historyEditOrigin=React.useRef<HistoryOrigin|null>(null);
+  const historySessionCurrent=(session:HistoryOrigin)=>historyRouteActive.current&&historyRouteEpoch.current===session.routeEpoch&&accountHistoryAllowed(scope,historyReadable.current);
+  const historyDetailRender=historyDetailOrigin.current,historyEditRender=historyEditOrigin.current;
+  const historyRowCurrent=(session:HistoryOrigin,baseline:FoodMoment|null)=>{
+    if(!historySessionCurrent(session)||baseline?.id!==session.id||baseline.date!==session.date)return false;
+    try{const durable=readJournal();return Boolean(historyMealForSelection(getGuestDayReviews(durable.moments,durable.checkIns,new Date(),'account'),session.date,baseline))}
+    catch{return false}
+  };
+  const historyDetailGuard=()=>!historyDetailRender||(historyDetailOrigin.current===historyDetailRender&&historyRowCurrent(historyDetailRender,detailBaseline.current));
+  const historyEditGuard=()=>!historyEditRender||(historyEditOrigin.current===historyEditRender&&historyRowCurrent(historyEditRender,editingMoment));
   const selectMomentDetail = (moment: FoodMoment) => {
+    historyDetailOrigin.current=null;
     detailBaseline.current = moments.find(row => row.id === moment.id) ?? null;
     setSelectedMomentDetail(moment);
+  };
+  // Called only synchronously from the fresh scoped History read while its
+  // date/meal preimage still matches. Keep the durable raw row for editing.
+  const selectHistoryMeal=(moment:FoodMoment)=>{
+    if(!historyRouteActive.current||!accountHistoryAllowed(scope,historyReadable.current))return false;
+    historyDetailOrigin.current={routeEpoch:historyRouteEpoch.current,id:moment.id,date:moment.date};
+    detailBaseline.current=moment;
+    setSelectedMomentDetail(moment.mealSelection?{...moment,title:visualMealTitle(moment,language),imageUrl:visualMealImage(moment)}:localizeCheckInMoment(moment,language));
+    return true;
   };
   const mealStartedAt = React.useRef<number | null>(null);
   const mealSaveEpoch = React.useRef(0);
   const accountMealDraft = React.useRef<{ epoch:number; date:string; mode:JourneyMode; phase?:TimeOfDayPhase } | null>(null);
+  React.useEffect(()=>{
+    if(journalReadable&&personalScopeCurrent(scope))return;
+    if(historyDetailOrigin.current){historyDetailOrigin.current=null;detailBaseline.current=null;setSelectedMomentDetail(null);}
+    if(historyEditOrigin.current){historyEditOrigin.current=null;++mealSaveEpoch.current;setIsVisualMealOpen(false);setIsAddModalOpen(false);setEditingMoment(null);}
+  },[journalReadable,scope]);
   // Closing or unmounting a pending editor invalidates its queued save even
   // if the account gate changes before the journal lock becomes available.
   const mealEditorMounted = React.useRef(false);
@@ -611,6 +645,7 @@ export default function App({
     };
 
   const cancelMeal = () => {
+    historyEditOrigin.current=null;
     mealSaveEpoch.current++;
     invalidateVoiceSubmission();
     setInitialMealCategory(null);
@@ -669,7 +704,7 @@ export default function App({
     setIsCheckInModalOpen(false);
     setIsMiddayCatchUpOpen(false);
   };
-  const handleDeleteMoment = async (id: string) => {
+  const handleDeleteMoment = async (id: string, guard:()=>boolean=()=>true) => {
     invalidateVoiceSubmission();
     const moment = detailBaseline.current?.id === id ? detailBaseline.current : moments.find(m => m.id === id);
     if (!moment) return false;
@@ -681,39 +716,39 @@ export default function App({
         moments: durable.moments.filter(row => row.id !== id),
         checkIns: sourceCheckInId ? durable.checkIns.map(row => row.id === sourceCheckInId ? { ...row, food: undefined } : row) : durable.checkIns,
       };
-    }, undefined, () => {
+    }, guard, () => {
       setSelectedMomentDetail(previous => previous?.id === id ? null : previous);
     });
     if (persistence !== true) { setMomentPersistenceError(persistence); return false; }
     setMomentPersistenceError(null);
     return true;
   };
-  const handleToggleFavorite = async (id: string) => {
+  const handleToggleFavorite = async (id: string, guard:()=>boolean=()=>true) => {
     invalidateVoiceSubmission();
     const moment = detailBaseline.current?.id === id ? detailBaseline.current : moments.find(m => m.id === id);
     if (!moment) return false;
     const persistence = await mutateJournal(durable => {
       requireCurrent(durable.moments, moment);
       return { ...durable, moments: durable.moments.map(row => row.id === id ? { ...row, isFavorite: !row.isFavorite } : row) };
-    });
+    },guard);
     if (persistence !== true) { setMomentPersistenceError(persistence); return false; }
     setMomentPersistenceError(null);
     if (selectedMomentDetail?.id === id) { detailBaseline.current = { ...moment, isFavorite: !moment.isFavorite }; setSelectedMomentDetail(previous => previous ? { ...previous, isFavorite: !previous.isFavorite } : null); }
     return true;
   };
   const repeatPending=React.useRef(false);
-  const handleRepeatMeal = async (moment: FoodMoment) => {
+  const handleRepeatMeal = async (moment: FoodMoment, guard:()=>boolean=()=>true, expected?:FoodMoment) => {
     if(repeatPending.current)return false;
     repeatPending.current=true;
     try{
     invalidateVoiceSubmission();
-    const preimage=moments.find(row=>row.id===moment.id);
+    const preimage=expected??moments.find(row=>row.id===moment.id);
     const persistence = await mutateJournal(durable => {
       const current = durable.moments.find(row => row.id === moment.id);
       if (!current || (accountJourney && !preimage)) throw new JournalConflict();
       if(accountJourney && preimage)requireCurrent(durable.moments,preimage);
       return { ...durable, moments: [repeatMeal(current), ...durable.moments] };
-    },()=>!accountJourney||personalScopeCurrent(scope));
+    },()=>guard()&&(!accountJourney||personalScopeCurrent(scope)));
     if (persistence !== true) { setMomentPersistenceError(persistence); return false; }
     setMomentPersistenceError(null);
     return true;
@@ -722,6 +757,15 @@ export default function App({
   const go = (tab: ActiveTab, reviewDate: string | null = null, fromGuestToday = false) => {
     setInitialJournalReviewDate(!mealFirst && tab === "timeline" ? reviewDate : null);
     invalidateVoiceSubmission();
+    if(tab==="calendar"){
+      if(!accountPhotoAccess()||mealFirst||activeTab==="calendar")return;
+      ++historyRouteEpoch.current;historyRouteActive.current=true;
+      pendingNavigationFocus.current="account-history-heading";
+    }else if(historyRouteActive.current){
+      historyRouteActive.current=false;++historyRouteEpoch.current;
+      if(historyDetailOrigin.current){historyDetailOrigin.current=null;detailBaseline.current=null;setSelectedMomentDetail(null);}
+      if(historyEditOrigin.current){historyEditOrigin.current=null;mealSaveEpoch.current++;setIsVisualMealOpen(false);setIsAddModalOpen(false);setEditingMoment(null);}
+    }
     if(tab==="profile"){
       if(!accountPhotoAccess()||mealFirst||activeTab==="profile")return;
       profileReturnTab.current=activeTab;
@@ -750,7 +794,7 @@ export default function App({
       setActiveTab(tab === "timeline" || tab === "type_analysis" ? tab : "today");
       return;
     }
-    setActiveTab(tab === "type_analysis" || tab === "timeline" || tab === "coach" || tab === "profile" ? tab : "today");
+    setActiveTab(tab === "type_analysis" || tab === "timeline" || tab === "coach" || tab === "profile" || tab === "calendar" ? tab : "today");
   };
   const goFromGuestNavigation = (tab: ActiveTab) => {
     // Re-selecting the active tab preserves an open day review. The in-page
@@ -809,7 +853,11 @@ export default function App({
   const visualAccountSaveEpoch = mealSaveEpoch.current;
 
   const content =
-    activeTab === "profile" ? (
+    activeTab === "calendar" ? (
+      scope?.mode==="account"&&personalScopeCurrent(scope)?<AccountHistoryView key={historyRouteRenderEpoch} scope={scope} journalReadable={journalReadable} moments={moments} checkIns={checkIns}
+        minute={Math.floor(accountRenderNow.getTime()/60000)} isCurrentRoute={historyRouteCurrent} detailOpen={Boolean(selectedMomentDetail)}
+        editorOpen={isVisualMealOpen||isAddModalOpen} onSelectMeal={selectHistoryMeal}/>:null
+    ) : activeTab === "profile" ? (
       scope?.mode==="account"&&accountPhotoAccess()?<AccountProfileReviewView scope={scope} isCurrentRoute={profileRouteCurrent}
         onBack={()=>go(profileReturnTab.current)}
         onStartIntro={()=>go("today")}
@@ -988,13 +1036,15 @@ export default function App({
       <div className={`md:hidden ${photoJourney ? "relative flex items-center px-4 py-3" : "fixed z-40 top-3 start-3"}`}>
         <LanguageChoice />
       </div>
-      {accountPhotoAccess()&&<div className="md:hidden px-4 pb-2">
+      {accountPhotoAccess()&&<div className="md:hidden flex flex-wrap gap-2 px-4 pb-2">
+        <button type="button" data-testid="mobile-history-nav" data-account-history-entry="" aria-current={activeTab==="calendar"?"page":undefined} onClick={()=>go("calendar")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#D8CFBE] bg-white px-3 py-2 text-sm font-bold text-[#34453C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48] aria-[current=page]:bg-[#34453C] aria-[current=page]:text-white"><CalendarRange size={17} aria-hidden="true"/>{language==="ar"?"السجل والتقويم":"History"}</button>
         <button type="button" data-testid="mobile-profile-nav" data-account-profile-entry="" aria-current={activeTab==="profile"?"page":undefined} onClick={()=>go("profile")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#D8CFBE] bg-white px-3 py-2 text-sm font-bold text-[#34453C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48] aria-[current=page]:bg-[#34453C] aria-[current=page]:text-white"><UserRound size={17} aria-hidden="true"/>{language==="ar"?"ملفي الشخصي":"My profile"}</button>
       </div>}
       <div className="rhythm-workspace">
         <Header
           scope={scope}
           showAccountProfile={accountPhotoAccess()}
+          showAccountHistory={accountPhotoAccess()}
           activeTab={activeTab}
           setActiveTab={go}
           onOpenAddModal={openCapture}
@@ -1201,7 +1251,7 @@ export default function App({
         isOpen={isAddModalOpen}
         onClose={cancelMeal}
         onBack={addModalHasBack ? backFromMeal : undefined}
-        onSave={handleSaveMoment}
+        onSave={data=>handleSaveMoment(data,historyEditGuard)}
         editingMoment={editingMoment}
         moments={moments}
         initialCategory={initialMealCategory}
@@ -1378,11 +1428,12 @@ export default function App({
         <VisualMealDialog initialCategory={initialMealCategory} initialMoment={editingMoment}
           accountJournal={scope?.mode === "account"}
           onSave={data => handleSaveMoment(data, () => scope?.mode !== "account" || (
-            mealEditorMounted.current && mealSaveEpoch.current === visualAccountSaveEpoch && personalScopeCurrent(scope) &&
+            mealEditorMounted.current && mealSaveEpoch.current === visualAccountSaveEpoch && personalScopeCurrent(scope) && historyEditGuard() &&
             (!accountMealDraft.current || (accountMealDraft.current.epoch===visualAccountSaveEpoch && accountMealDraft.current.date===getLocalDateKey() && accountMealDraft.current.mode===journeyModeRef.current && (!accountMealDraft.current.phase || accountMealDraft.current.phase===getCurrentPhase(new Date().getHours()))))
           ))}
           onClose={() => {
             if (scope?.mode === "account" && mealSaveEpoch.current !== visualAccountSaveEpoch) return;
+            historyEditOrigin.current=null;
             mealSaveEpoch.current++;
             accountMealDraft.current=null;
             setIsVisualMealOpen(false);
@@ -1393,10 +1444,14 @@ export default function App({
       <MomentDetailModal
         moment={selectedMomentDetail}
         selectionOnly={mealFirst}
-        onClose={() => {detailBaseline.current = null;setSelectedMomentDetail(null);}}
+        canInteract={historyDetailRender?historyDetailGuard:undefined}
+        retainEditOrigin={Boolean(historyDetailRender)}
+        onClose={() => {if(historyDetailRender&&historyDetailOrigin.current!==historyDetailRender)return;historyDetailOrigin.current=null;detailBaseline.current = null;setSelectedMomentDetail(null);}}
         onEdit={mealFirst && !selectedMomentDetail?.mealSelection ? undefined : (m) => {
+          if(!historyDetailGuard())return;
           invalidateVoiceSubmission();
           setSelectedMomentDetail(null);
+          if(historyDetailRender){historyEditOrigin.current=historyDetailRender;historyDetailOrigin.current=null;mealSaveEpoch.current++;}
           setEditingMoment(detailBaseline.current?.id === m.id ? detailBaseline.current : (moments.find((moment) => moment.id === m.id) ?? m));
           mealStartedAt.current = Date.now();
           if (!mealFirst) trackUx({
@@ -1412,13 +1467,13 @@ export default function App({
         }}
         onShare={text => scopedJournal(scope, () => {
           const moment=detailBaseline.current;
-          if(!moment)throw new JournalConflict();
+          if(!moment||!historyDetailGuard())throw new JournalConflict();
           requireCurrent(readJournal().moments,moment);
           return copyMealShareText(text,navigator.clipboard);
         })}
-        onDelete={handleDeleteMoment}
-        onToggleFavorite={handleToggleFavorite}
-        onRepeat={async moment=>{const result=await handleRepeatMeal(moment);if(result)go("today");return result;}}
+        onDelete={id=>handleDeleteMoment(id,historyDetailGuard)}
+        onToggleFavorite={id=>handleToggleFavorite(id,historyDetailGuard)}
+        onRepeat={async moment=>{const result=await handleRepeatMeal(moment,historyDetailGuard,historyDetailRender?detailBaseline.current??undefined:undefined);if(result&&historyDetailGuard())go("today");return result;}}
       />
     </div>
   );

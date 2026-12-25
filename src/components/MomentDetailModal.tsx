@@ -13,6 +13,8 @@ interface Props {
   moment: FoodMoment | null;
   onClose: () => void;
   selectionOnly?: boolean;
+  canInteract?:()=>boolean;
+  retainEditOrigin?:boolean;
   onEdit?: (m: FoodMoment) => void;
   onDelete: (id: string) => void | boolean | Promise<boolean>;
   onToggleFavorite: (id: string) => void | boolean | Promise<boolean>;
@@ -50,7 +52,7 @@ const pinCopy = {
 } as const;
 const repeatCopy = { en: 'Eat again', de: 'Nochmal essen', fr: 'Manger à nouveau', ar: 'أكلها مرة أخرى' } as const;
 
-export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, onClose, onEdit, onDelete, onToggleFavorite, onRepeat, onShare }) => {
+export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, canInteract, retainEditOrigin, onClose, onEdit, onDelete, onToggleFavorite, onRepeat, onShare }) => {
   const { language } = useLanguage();
   const copy = getMomentDetailCopy(language);
   const ar = language === 'ar';
@@ -112,8 +114,9 @@ export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, onCl
   const pinned = pinnedIds.includes(String(moment.id));
   const pinnable = isPinnableMeal(moment);
   const cat = copy.categories[moment.category] || copy.meal;
-  const togglePin = () => { const next = togglePinnedMealId(pinnedIds, moment); writePinnedMealIds(next); setPinnedIds(next); };
+  const togglePin = () => { if(canInteract&&!canInteract()){setJournalError(true);return} const next = togglePinnedMealId(pinnedIds, moment); writePinnedMealIds(next); setPinnedIds(next); };
   const share = async () => {
+    if(canInteract&&!canInteract()){setShareFailed(true);return}
     setCopied(false); setShareFailed(false);
     try {
       if(!onShare)throw new Error("journal-scope-unavailable");
@@ -121,7 +124,7 @@ export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, onCl
       setCopied(true); setTimeout(() => setCopied(false), 1500);
     } catch { setShareFailed(true); }
   };
-  const remove = async () => { if (!window.confirm(copy.deleteConfirm(moment.title))) return; const result=await onDelete(moment.id); if(result!==false)onClose(); else setJournalError(true); };
+  const remove = async () => { if(canInteract&&!canInteract()){setJournalError(true);return} if (!window.confirm(copy.deleteConfirm(moment.title))) return; const result=await onDelete(moment.id); if(result!==false)onClose(); else setJournalError(true); };
   const handleDialogKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Tab') return;
     const focusable: HTMLElement[] = dialogRef.current
@@ -171,8 +174,8 @@ export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, onCl
         </div>
         <div className="flex gap-2">
           {journalError&&<span role="alert" className="text-xs text-amber-900">{ar?"لم يُحفظ التعديل. راجع السجل ثم حاول مجددًا.":"This change was not saved. Review the journal and try again."}</span>}
-          {!selectionOnly && isRepeatableDish(moment) && <button type="button" data-testid="moment-detail-repeat" onClick={async()=>{if(onRepeat){const result=await onRepeat(moment);if(result!==false)onClose();else setJournalError(true)}}} className="rounded-full border px-4 py-2.5 text-xs font-black flex gap-1.5"><Repeat2 className="w-3.5 h-3.5" />{repeatLabel}</button>}
-          {onEdit && <button type="button" onClick={() => { skipFocusRestoreRef.current = true; onClose(); onEdit(moment); }} className="rounded-full bg-[#EFE9DE] px-4 py-2.5 text-xs font-black flex gap-1.5"><Edit3 className="w-3.5 h-3.5" />{copy.edit}</button>}
+          {!selectionOnly && isRepeatableDish(moment) && <button type="button" data-testid="moment-detail-repeat" onClick={async()=>{if(canInteract&&!canInteract()){setJournalError(true);return}if(onRepeat){const result=await onRepeat(moment);if(result!==false)onClose();else setJournalError(true)}}} className="rounded-full border px-4 py-2.5 text-xs font-black flex gap-1.5"><Repeat2 className="w-3.5 h-3.5" />{repeatLabel}</button>}
+          {onEdit && <button type="button" onClick={() => { if(canInteract&&!canInteract()){setJournalError(true);return} skipFocusRestoreRef.current = true; if(!retainEditOrigin)onClose(); onEdit(moment); }} className="rounded-full bg-[#EFE9DE] px-4 py-2.5 text-xs font-black flex gap-1.5"><Edit3 className="w-3.5 h-3.5" />{copy.edit}</button>}
           <button type="button" onClick={remove} className="w-10 h-10 rounded-full text-rose-600 flex items-center justify-center" aria-label={copy.delete}><Trash2 className="w-4 h-4" /></button>
         </div>
       </footer>
