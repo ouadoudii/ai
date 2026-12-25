@@ -3,19 +3,13 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 591,
-  "head": "897485272390a23b8314e085452882cb8981f922",
+  "head": "cd30357b17f2b6eb10602b9413e126db69ea883f",
   "base": "ca17bbbf9e254ff6454a7fb60ba6bdc02bbf118b",
-  "tree": "1d578782d69f71208db9ab592f3eafcabe67c28e",
+  "tree": "dedb662563b96048915066493e968ffcbb52fa8a",
   "branch": "feat/549-account-profile-review",
   "owner": "b279b706-8468-4ab4-94b9-a5d4f2b632da",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-PROFILE-REVIEW-01"
-  },
-  "qa": {
-    "verdict": "HOLD",
-    "run": "qa-591-profile-opaque-integrity-20261225T211305Z",
-    "unit": 0,
-    "browser": 0
   }
 }
