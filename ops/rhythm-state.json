@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-HISTORY-NAV-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-592-account-history-independent-20261225T231708Z",
+    "unit": 2065,
+    "browser": 140
   }
 }
