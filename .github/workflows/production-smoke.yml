@@ -42,10 +42,10 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "url=$url" >> "$GITHUB_OUTPUT"
           printf 'Before smoke: expected/current deployment %s, expected/current SHA %s, immutable URL %s\n' "$DEPLOYMENT_ID" "$sha" "$url" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ steps.target.outputs.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
           cache: npm
@@ -78,7 +78,7 @@ jobs:
           [[ "$actual_sha" == "$EXPECTED_SHA" ]]
           [[ "$actual_state" == success ]]
           [[ "$actual_url" == "$EXPECTED_URL" ]]
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:
           name: production-smoke-report
