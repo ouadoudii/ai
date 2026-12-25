@@ -3,19 +3,13 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 589,
-  "head": "0351b5c03aa0d2eccb2c35618eb73d1dd2bd9db5",
+  "head": "15abb4325873f1a7e04168e8de7a2a6583aa3d41",
   "base": "55709093a69015539089d33befeafa04cec2dd86",
-  "tree": "f7f7a5c2afbc25442012414f0027f1db763c140d",
+  "tree": "cff5c607d8dc66ab43f614855c626a3dc4b9867c",
   "branch": "feat/549-account-photo-entry",
   "owner": "e9d23ad7-a53a-43d0-9bc8-98ac971d609b",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-PHOTO-ENTRY-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-589-account-photo-independent-20261225T063954Z",
-    "unit": 2042,
-    "browser": 132
   }
 }
