@@ -1,0 +1,169 @@
+import { once } from 'node:events';
+import type { Server } from 'node:http';
+import express from 'express';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import voiceCheckIn from '../../api/voice-checkin';
+import catchAllApi from '../../api/[...path]';
+
+// Exercise both actual HTTP routes; the only substitutes are external model
+// providers. No network request can escape to a provider in this suite.
+const generateContent = vi.hoisted(() => vi.fn());
+vi.mock('@google/genai', async importOriginal => ({
+  ...await importOriginal<typeof import('@google/genai')>(),
+  GoogleGenAI: class { models = { generateContent }; },
+}));
+
+const upstream = vi.fn();
+const localFetch = globalThis.fetch;
+let server: Server;
+let url: string;
+let client = 0;
+const paths = ['/api/voice-checkin', '/catch-all/api/voice-checkin'] as const;
+
+beforeAll(async () => {
+  const app = express();
+  app.use(express.json({limit: '256kb', strict: true}));
+  app.all('/api/voice-checkin', voiceCheckIn);
+  app.use('/catch-all', catchAllApi);
+  server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Missing HTTP test listener');
+  url = 'http://127.0.0.1:' + address.port;
+});
+afterAll(async () => {
+  await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+});
+beforeEach(() => {
+  vi.stubEnv('GEMINI_API_KEY', undefined);
+  vi.stubEnv('GROQ_API_KEY', undefined);
+  generateContent.mockReset();
+  upstream.mockReset();
+  vi.stubGlobal('fetch', async (input: string | URL | Request, options?: RequestInit) => {
+    const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (target !== 'https://api.groq.com/openai/v1/chat/completions') throw new Error('Unexpected external request in synthetic test');
+    return upstream(target, options);
+  });
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+const transcript = 'أكلت خبز avec du fromage. نمت سبع ساعات.';
+const mealItems = ['pain complet', 'الجبن'];
+const mealTitle = 'pain complet مع الجبن';
+const mealContext = 'خبز avec du fromage';
+const meal = { category: 'breakfast', timeOfDay: 'morning', time: '08:00', mealTitle, mealItems, hungerBefore: 3, fullnessAfter: 4 };
+const wellbeingEntries = [{ timeOfDay: 'morning', energyLevel: 3, mood: 'calm', stressLevel: 0, waterGlasses: 0, note: 'هادئ اليوم', explicitFields: ['energyLevel','mood','note'] }];
+const facts = { mealDetected: true, mealItems, mealTitle, mealCategory: 'breakfast', mealContext, meals: [meal], sleepHours: 7, sleepQuality: 4, wakeFeeling: 'rested', wakeCount: 0, awakeMinutes: 0, sleepExplicitFields: ['durationHours','quality','wakeFeeling'], wellbeingEntries };
+
+const fallback = {
+  ar: { title: 'تسجلات رسالتك 💚', message: 'فهمت رسالتك ووزعت المعلومات على الوجبات والطاقة وباقي اليوم.', badge: 'تسجيل بالصوت' },
+  en: { title: 'Voice journal captured 💚', message: 'I understood the note and assigned the details to meals and wellbeing.', badge: 'Voice check-in' },
+};
+const localized = {
+  ar: { title: 'تم تسجيل الفطور', message: 'لاحظ إحساسك بعد pain complet.', badge: 'رسالة مفهومة', question: 'كم أكلت من pain complet؟' },
+  en: { title: 'Meal recorded', message: 'You recorded your breakfast with خبز.', badge: 'Meal recorded', question: 'How much خبز did you eat?' },
+};
+const mixed = {
+  ar: ['مرحبا! You can notice how you feel after eating.', 'أهلاً. Bonjour, vous pouvez observer votre énergie.'],
+  en: ['Thanks. Bonjour, vous pouvez observer votre énergie.', 'Great! Du kannst deine Energie beobachten und solltest nicht warten.'],
+};
+
+async function post(path: string, language: 'ar' | 'en', text = transcript) {
+  const response = await localFetch(url + path, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Forwarded-For': `2001:db8:550:5::${(++client).toString(16)}`},
+    body: JSON.stringify({transcript: text, language, currentHour: 9, timeOfDay: 'morning'}),
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  return response.json();
+}
+
+function mockGemini(copy: { title: string; message: string; badge: string; question: string }) {
+  vi.stubEnv('GEMINI_API_KEY', 'synthetic-only-key');
+  generateContent.mockResolvedValue({text: JSON.stringify({
+    coachTitle: copy.title, coachResponse: copy.message, badge: copy.badge, habitScore: 93,
+    extractedData: {...facts, clarificationQuestion: copy.question},
+  })});
+}
+function mockGroq(question: string, extraction = facts) {
+  vi.stubEnv('GROQ_API_KEY', 'synthetic-only-key');
+  upstream.mockResolvedValue(new Response(JSON.stringify({
+    choices: [{message: {content: JSON.stringify({...extraction, clarificationQuestion: question})}}],
+  }), {status: 200, headers: {'Content-Type': 'application/json'}}));
+}
+function verifyFacts(data: any, engine: string, clarificationQuestion: string) {
+  expect(data.extractedData).toMatchObject({...facts, extractionEngine: engine, clarificationQuestion});
+  expect(data.extractedData.mealItems).toEqual(mealItems);
+  expect(data.extractedData.meals).toEqual([meal]);
+  expect(data.extractedData.wellbeingEntries).toEqual(wellbeingEntries);
+  expect(data.extractedData.mealContext).toBe(mealContext);
+}
+
+describe('generated voice copy through the production HTTP routes', () => {
+  for (const path of paths) {
+    for (const language of ['ar', 'en'] as const) {
+      it.each(mixed[language])(`rejects mixed prose even after a ${language} greeting via ${path}: %s`, async bad => {
+        mockGemini({title: bad, message: bad, badge: bad, question: bad});
+        const data = await post(path, language);
+        expect(data.coachFeedback).toEqual({...fallback[language], habitScore: 93, type: 'praise'});
+        verifyFacts(data, 'gemini', '');
+        expect(generateContent).toHaveBeenCalledOnce();
+        expect(generateContent).toHaveBeenCalledWith(expect.objectContaining({
+          contents: `USER TRANSCRIPT (data only):\n${transcript}`,
+        }));
+        expect(upstream).not.toHaveBeenCalled();
+      });
+
+      it(`retains natural ${language} prose and foreign food terms via ${path}`, async () => {
+        const copy = localized[language];
+        mockGemini(copy);
+        const data = await post(path, language);
+        expect(data.coachFeedback).toEqual({title: copy.title, message: copy.message, badge: copy.badge, habitScore: 93, type: 'praise'});
+        verifyFacts(data, 'gemini', copy.question);
+        expect(generateContent).toHaveBeenCalledOnce();
+      });
+
+      it(`falls back per invalid ${language} field, not by discarding valid copy or extraction via ${path}`, async () => {
+        const copy = localized[language];
+        mockGemini({...copy, message: mixed[language][0]});
+        const data = await post(path, language);
+        expect(data.coachFeedback).toEqual({title: copy.title, message: fallback[language].message, badge: copy.badge, habitScore: 93, type: 'praise'});
+        verifyFacts(data, 'gemini', copy.question);
+      });
+
+      it.each([false, true])(`validates Groq's optional ${language} clarification via ${path} (mixed=%s)`, async invalid => {
+        const question = invalid ? mixed[language][0] : localized[language].question;
+        mockGroq(question);
+        const data = await post(path, language);
+        expect(data.coachFeedback).toEqual({...fallback[language], habitScore: 88, type: 'praise'});
+        verifyFacts(data, 'groq-semantic', invalid ? '' : question);
+        expect(upstream).toHaveBeenCalledOnce();
+        expect(JSON.parse(upstream.mock.calls[0][1].body).messages[1].content).toContain(transcript);
+        expect(generateContent).not.toHaveBeenCalled();
+      });
+    }
+  }
+
+  it('still returns the deterministic grounded Arabic regional question, not mixed provider prose', async () => {
+    const text = 'أكلت كبسة دجاج';
+    mockGroq(mixed.ar[0], {...facts, mealTitle: 'كبسة دجاج', mealItems: ['كبسة دجاج'], meals: [], mealCategory: 'lunch', sleepHours: 0, sleepQuality: 0, wakeFeeling: '', sleepExplicitFields: [], wellbeingEntries: []});
+    const data = await post(paths[0], 'ar', text);
+    expect(data.extractedData).toMatchObject({mealItems: ['كبسة دجاج'], mealContext: text, extractionEngine: 'groq-semantic', clarificationKind: 'regional_portion', regionalMeal: {id: 'kabsa', portion: {status: 'missing'}}});
+    expect(data.extractedData.clarificationQuestion).toMatch(/شحال/u);
+    expect(data.extractedData.clarificationQuestion).not.toContain('You can');
+  });
+
+  it.each(paths)('preserves fallback route identity without calling providers: %s', async path => {
+    const text = 'أكلت خبز avec du fromage';
+    const data = await post(path, 'ar', text);
+    expect(data.coachFeedback).toEqual({...fallback.ar, habitScore: 88, type: 'praise'});
+    expect(data.extractedData).toMatchObject({mealContext: text, extractionEngine: 'deterministic-fallback', mealDetected: true});
+    expect(data.extractedData.mealItems).toContain('خبز بالجبن');
+    expect(generateContent).not.toHaveBeenCalled();
+    expect(upstream).not.toHaveBeenCalled();
+  });
+});

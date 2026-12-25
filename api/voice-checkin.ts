@@ -3,7 +3,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { extractMealItemsDeterministic, hasExcludedMealWithoutAffirmation, withoutPlannedMeals } from './meal-extractor.js';
 import { extractMealWithGroq } from './groq-meal-extractor.js';
 import { getSingleRegionalMeal, materialPortionQuestion, supportsSingleRegionalReview } from '../src/domain/regional-meal-knowledge.js';
-import { assistantTextForLocale, resolveAssistantLocale } from '../src/utils/assistantLocale.js';
+import { coachTextForLocale, resolveAssistantLocale } from '../src/utils/assistantLocale.js';
 import { isUiLanguage, type UiLanguage } from '../src/utils/uiLanguage.js';
 import { LIMITS, applyApiSecurityHeaders, cleanText, publicError, rateLimit, requestAssistantLocale } from './security.js';
 
@@ -120,7 +120,9 @@ function normalizeSemantic(extracted: any, deterministic: ReturnType<typeof extr
     mealTitle: cleanText(extracted?.mealTitle, 240) || cleanText(firstMeal?.mealTitle, 240) || mealItems.join(' · '),
     mealCategory: cleanText(extracted?.mealCategory, 32) || cleanText(firstMeal?.category, 32) || deterministic.mealCategory,
     mealContext: cleanText(extracted?.mealContext, 500) || deterministic.mealContext,
-    clarificationQuestion: assistantTextForLocale(cleanText(extracted?.clarificationQuestion, 300), language) ?? '',
+    // Validate generated prose only; an invalid optional question is omitted
+    // rather than inventing a question about facts we may already know.
+    clarificationQuestion: coachTextForLocale(cleanText(extracted?.clarificationQuestion, 300), language) ?? '',
     extractionEngine: engine,
   };
 }
@@ -203,9 +205,9 @@ export async function handleVoiceCheckIn(req: Request, res: Response) {
         return res.status(200).json({
           coachFeedback: {
             ...fallback,
-            title: assistantTextForLocale(cleanText(gemini.coachTitle, 160), language) ?? fallback.title,
-            message: assistantTextForLocale(cleanText(gemini.coachResponse, 1200), language) ?? fallback.message,
-            badge: assistantTextForLocale(cleanText(gemini.badge, 80), language) ?? fallback.badge,
+            title: coachTextForLocale(cleanText(gemini.coachTitle, 160), language) ?? fallback.title,
+            message: coachTextForLocale(cleanText(gemini.coachResponse, 1200), language) ?? fallback.message,
+            badge: coachTextForLocale(cleanText(gemini.badge, 80), language) ?? fallback.badge,
             habitScore: Math.min(100, Math.max(0, Number(gemini.habitScore) || 88)),
           },
           extractedData: applyRegionalContext(normalized),
