@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-PERSONAL-CONTEXT-SCOPE-01"
+  },
+  "qa": {
+    "verdict": "HOLD",
+    "run": "qa-588-owned-malformed-hold-20261225T035100Z",
+    "unit": 0,
+    "browser": 0
   }
 }
