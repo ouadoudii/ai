@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 588,
-  "head": "e0ac68d1980fac16451775b04f2e306742b2b84b",
-  "base": "1b56edb3ea875de2933d28d476e099eb324b02e5",
-  "tree": "49d2f6d22e29e5229feb8a6464499bd192e75fb1",
-  "branch": "fix/549-personal-context-scope",
-  "owner": "68775682-7787-4e2e-a81d-1b2bd1dca8d7",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "55709093a69015539089d33befeafa04cec2dd86",
+  "tree": null,
+  "branch": "feat/549-account-photo-entry",
+  "owner": "e9d23ad7-a53a-43d0-9bc8-98ac971d609b",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-PERSONAL-CONTEXT-SCOPE-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-588-ci-harness-independent-20261225T051123Z",
-    "unit": 2037,
-    "browser": 96
-  },
-  "ci": {
-    "run": 51729211666,
-    "conclusion": "success",
-    "jobs": [
-      159914030829,
-      159914031060,
-      159914359310,
-      159923892778
-    ]
-  },
-  "merge": "55709093a69015539089d33befeafa04cec2dd86",
-  "deployment": "dpl_swG4XUFKFGQZx3nHdm6fL2pAPv7E",
-  "smoke": 51734295701,
-  "mainCi": 51734061445
+    "backlog": "RHY-549-ACCOUNT-PHOTO-ENTRY-01"
+  }
 }
