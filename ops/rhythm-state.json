@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 587,
-  "head": "eb3df62e11822b3f2f7aab3b67f85e1854ed261f",
-  "base": "398543b23af82fc829c806f9794a2799d76729e3",
-  "tree": "20f6dc90d80f23fde055245b94eb3d1b2db7a64c",
-  "branch": "fix/550-voice-mixed-prose",
-  "owner": "c2c909de-a28d-4a7f-8af9-e03c1f08a149",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "1b56edb3ea875de2933d28d476e099eb324b02e5",
+  "tree": null,
+  "branch": "fix/549-personal-context-scope",
+  "owner": "0faaae2d-8fdc-43ae-aec3-5c4ef150cb28",
   "source": {
-    "issue": 550,
-    "backlog": "RHY-550-VOICE-MIXED-PROSE-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-587-native-proof-independent-20261225T021540Z",
-    "unit": 2014,
-    "browser": 38
-  },
-  "ci": {
-    "run": 51707339153,
-    "conclusion": "success",
-    "jobs": [
-      159842852827,
-      159842853308,
-      159843186386,
-      159855349150
-    ]
-  },
-  "merge": "1b56edb3ea875de2933d28d476e099eb324b02e5",
-  "deployment": "dpl_4NoAz4A8hV5SAj1wctCQ4K985gMT",
-  "smoke": 51713570853,
-  "mainCi": 51713366400
+    "issue": 549,
+    "backlog": "RHY-549-PERSONAL-CONTEXT-SCOPE-01"
+  }
 }
