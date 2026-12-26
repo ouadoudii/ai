@@ -13,6 +13,7 @@ import { getMomentCategoryLabel } from '../utils/momentCardCopy';
 import type { VisualCheckInSession } from '../utils/visualCheckIn';
 import type { JourneyObservationMoment } from '../utils/journeyObservation';
 import { GuestDayJourney } from './GuestDayJourney';
+import type { AccountJourneyFocus } from '../utils/accountJourneyFocus';
 import { MealDayCoverageCard } from './MealDayCoverageCard';
 import { PinnedMealsShortcutCard } from './PinnedMealsShortcutCard';
 import { LoggingStreakCard } from './LoggingStreakCard';
@@ -41,6 +42,7 @@ type Props = {
   onCapture: (category?: MomentCategory) => void;
   onJournal: () => void;
   onJourneyJournal?: () => void;
+  onAccountJourneyFocus?: (focus:AccountJourneyFocus)=>Promise<boolean>;
   onReviewToday: (date: string) => boolean;
   onCheckIn: () => void;
   onJourneyCheckIn: (target: JourneyCheckInTarget, session: VisualCheckInSession) => void;
@@ -49,7 +51,7 @@ type Props = {
   onSelectMoment: (moment: FoodMoment) => void;
 };
 
-export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, journeyMode, namespace = 'guest', accountControls, accountPlan, accountExtras, accountNow, isCurrentJourneyMode, onJourneyMode, onRepeatMeal, onCapture, onJournal, onJourneyJournal = onJournal, onReviewToday, onCheckIn, onJourneyCheckIn, onJourneyObservation, onDiscoveries, onSelectMoment }: Props) => {
+export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = moments, checkIns, journeyMode, namespace = 'guest', accountControls, accountPlan, accountExtras, accountNow, isCurrentJourneyMode, onJourneyMode, onRepeatMeal, onCapture, onJournal, onJourneyJournal = onJournal, onAccountJourneyFocus, onReviewToday, onCheckIn, onJourneyCheckIn, onJourneyObservation, onDiscoveries, onSelectMoment }: Props) => {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const copy = text[locale];
@@ -111,7 +113,7 @@ export const VisualMealToday: React.FC<Props> = ({ moments, recordedMoments = mo
             <CalendarDays aria-hidden="true" size={18} className="shrink-0 text-[#87550F]" /><span className="min-w-0 break-words">{copy.review}</span>
           </button>}
         </section>
-        <GuestDayJourney namespace={namespace} moments={recordedMoments} checkIns={checkIns} locale={locale} journey={journey} isCurrentMode={isCurrentJourneyMode} onModeChange={onJourneyMode} onRefresh={refreshJourney} onCapture={onCapture} onCheckIn={onCheckIn} onJourneyCheckIn={onJourneyCheckIn} onJourneyObservation={onJourneyObservation} onJournal={onJourneyJournal} />
+        <GuestDayJourney namespace={namespace} moments={recordedMoments} checkIns={checkIns} locale={locale} journey={journey} isCurrentMode={isCurrentJourneyMode} onModeChange={onJourneyMode} onRefresh={refreshJourney} onCapture={onCapture} onCheckIn={onCheckIn} onJourneyCheckIn={onJourneyCheckIn} onJourneyObservation={onJourneyObservation} onJournal={onJourneyJournal} accountTodayReview={namespace==='account'?todayReview:undefined} onAccountFocus={onAccountJourneyFocus} />
         <button type="button" data-testid="today-visual-check-in" onClick={onCheckIn}
           data-energy-state={evidence.energyAction}
           className="flex min-h-16 w-full items-center gap-3 rounded-[24px] border border-[#D9E2D3] bg-[#E9F0E3] p-4 text-start text-[#273C31] hover:bg-[#DFE9D8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#344F40]">

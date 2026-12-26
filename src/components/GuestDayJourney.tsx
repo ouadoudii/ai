@@ -1,12 +1,14 @@
 import type { JourneyNamespace } from '../utils/journeyNamespace';
 import React from 'react';
-import { ArrowRight, Check, Circle, Clock3, Minus, MoonStar, Route } from 'lucide-react';
+import { ArrowRight, Check, Circle, Clock3, Minus, MoonStar, Route, AlertTriangle } from 'lucide-react';
 import type { VisualCheckInSession } from '../utils/visualCheckIn';
 import type { DailyCheckIn, FoodMoment, MomentCategory } from '../types';
 import { getGuestDayJourney, getJourneySelection, isJourneyCheckInTarget, type JourneyCheckInTarget, type JourneyStepId, type JourneyMode } from '../utils/guestDayJourney';
 
 import { isJourneyObservationMoment, journeyMomentPhase, type JourneyObservationMoment } from '../utils/journeyObservation';
 import { journeyObservationLabels } from '../utils/journeyObservationCopy';
+import { accountJourneyFocus, type AccountJourneyFocus } from '../utils/accountJourneyFocus';
+import type { GuestDayReview } from '../utils/guestDayReview';
 
 const copy = {
   ar: {
@@ -39,6 +41,12 @@ const copy = {
   },
 } as const;
 
+const focusCopy={
+  en:{heading:'Your optional moments',next:'Next suggested moment',complete:'All shown moments are recorded.',noNext:'No suggested moment right now. Review or add something when you wish.',progress:(done:string,total:string)=>`${done} of ${total} moments recorded`,report:'Review today’s entries',journal:'Open your journal',changed:'Your day or entries changed. Review the updated suggestion before continuing.'},
+  ar:{heading:'لحظاتك الاختيارية',next:'اللحظة المقترحة التالية',complete:'تم تسجيل كل اللحظات المعروضة.',noNext:'لا توجد لحظة مقترحة الآن. راجع تسجيلاتك أو أضف ما يناسبك.',progress:(done:string,total:string)=>`تم تسجيل ${done} من ${total} لحظات`,report:'راجع تسجيلات اليوم',journal:'افتح يومياتك',changed:'تغيّر اليوم أو التسجيلات. راجع الاقتراح المحدّث قبل المتابعة.'},
+} as const;
+const focusIcons={recorded:Check,partial:Minus,'not-recorded':Circle,later:Clock3,conflict:AlertTriangle};
+
 type Props = {
   moments: FoodMoment[];
   checkIns: DailyCheckIn[];
@@ -53,11 +61,29 @@ type Props = {
   onJourneyCheckIn: (target: JourneyCheckInTarget, session: VisualCheckInSession) => void;
   onJourneyObservation: (target: JourneyObservationMoment, session: VisualCheckInSession) => void;
   onJournal: () => void;
+  accountTodayReview?:GuestDayReview;
+  onAccountFocus?: (focus:AccountJourneyFocus)=>Promise<boolean>;
 };
 
-export function GuestDayJourney({ moments, checkIns, locale, namespace = 'guest', journey, isCurrentMode, onModeChange, onRefresh, onCapture, onCheckIn, onJourneyCheckIn, onJourneyObservation, onJournal }: Props) {
+export function GuestDayJourney({ moments, checkIns, locale, namespace = 'guest', journey, isCurrentMode, onModeChange, onRefresh, onCapture, onCheckIn, onJourneyCheckIn, onJourneyObservation, onJournal, accountTodayReview, onAccountFocus }: Props) {
   const c = copy[locale];
   const heading = React.useId();
+  const focusHeading=React.useId();
+  const focus=namespace==='account'?accountJourneyFocus(journey,accountTodayReview):undefined;
+  const cf=focusCopy[locale];
+  const [focusChanged,setFocusChanged]=React.useState(false);
+  const [focusPending,setFocusPending]=React.useState(false);
+  const focusMounted=React.useRef(false);
+  React.useEffect(()=>{focusMounted.current=true;return()=>{focusMounted.current=false}},[]);
+  const openAccountFocus=async()=>{
+    if(!focus||!onAccountFocus||focusPending)return;
+    setFocusPending(true);setFocusChanged(false);
+    let ok=false;
+    try{ok=await onAccountFocus(focus)}catch{/* No action when evidence or authority cannot be verified. */}
+    if(!focusMounted.current)return;
+    setFocusPending(false);
+    if(!ok){setFocusChanged(true);onRefresh()}
+  };
   const stepName = (id: JourneyStepId) => isJourneyObservationMoment(id) ? journeyObservationLabels[locale][id] : id === 'midday' ? c.energyMidday : id === 'evening' ? c.energyEvening : c[id];
   const open = () => {
     const freshNow = new Date();
@@ -114,6 +140,25 @@ export function GuestDayJourney({ moments, checkIns, locale, namespace = 'guest'
         </button>)}
       </div>
       <p className="mt-1 text-xs text-[#5E5A52]">{journey.mode === 'express' ? c.expressHint : c.standardHint}</p>
+      {focus&&<section aria-labelledby={focusHeading} data-testid="account-journey-focus" className="mt-3 min-w-0 rounded-2xl border border-[#D8BA7D] bg-[#FAEFD8] p-3">
+        <h3 id={focusHeading} className="text-sm font-black text-[#62513A]">{cf.heading}</h3>
+        <p data-testid="account-journey-focus-progress" data-recorded={focus.recorded} data-total={focus.total} className="mt-1 text-sm font-bold text-[#1E2433]" aria-live="polite">{cf.progress(new Intl.NumberFormat(locale==='ar'?'ar-EG':'en-US').format(focus.recorded),new Intl.NumberFormat(locale==='ar'?'ar-EG':'en-US').format(focus.total))}</p>
+        <ol aria-label={cf.heading} data-testid="account-journey-indicators" className={`mt-2 grid gap-1 ${focus.total===3?'grid-cols-3':'grid-cols-9'}`}>
+          {focus.steps.map((step,index)=>{const Icon=focusIcons[step.status];return <li key={step.id} data-testid={`account-focus-indicator-${step.id}`} data-state={step.status} aria-label={`${stepName(step.id)}: ${c[step.status]}`} className={`flex min-w-0 flex-col items-center rounded-md border px-0.5 py-1 text-[10px] font-bold ${step.status==='recorded'?'border-[#45613E] bg-[#E9F0E3] text-[#293D34]':step.status==='conflict'?'border-amber-800 bg-white text-amber-900':'border-[#D8BA7D] bg-[#FFFCF7] text-[#62513A]'}`}><span aria-hidden="true">{new Intl.NumberFormat(locale==='ar'?'ar-EG':'en-US').format(index+1)}</span><Icon size={14} aria-hidden="true" className="shrink-0"/></li>})}
+        </ol>
+        <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-[#62513A]" data-testid="account-journey-legend">
+          {(['recorded','partial','not-recorded','later','conflict'] as const).filter(status=>focus.steps.some(step=>step.status===status)).map(status=>{const Icon=focusIcons[status];return <li key={status} className="flex items-center gap-1"><Icon size={12} aria-hidden="true"/>{c[status]}</li>})}
+        </ul>
+        <p className="mt-3 text-xs text-[#62513A]" data-testid="account-journey-focus-status">{focus.action.kind==='step'?`${cf.next}: ${stepName(focus.action.id)}`:focus.complete?cf.complete:cf.noNext}</p>
+        <button type="button" data-testid="account-journey-focus-action" data-action={focus.action.kind==='step'?focus.action.id:focus.action.kind} onClick={()=>void openAccountFocus()} disabled={!onAccountFocus} aria-disabled={!onAccountFocus||focusPending} aria-busy={focusPending}
+          className="mt-2 flex min-h-12 w-full min-w-0 items-center justify-center gap-2 rounded-2xl bg-[#1E2433] px-3 py-2 text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F] disabled:opacity-70 aria-disabled:opacity-70">
+          {focus.action.kind==='step'&&focus.action.id==='sleep'&&<MoonStar aria-hidden="true" size={17} className="shrink-0 text-amber-200"/>}
+          <span className="min-w-0 break-words">{focus.action.kind==='step'?`${focus.started?c.continue:c.start}: ${stepName(focus.action.id)}`:focus.action.kind==='report'?cf.report:cf.journal}</span>
+          <ArrowRight aria-hidden="true" size={17} className="shrink-0 rtl:-scale-x-100"/>
+        </button>
+        {focus.action.kind==='step'&&<button type="button" onClick={onJournal} data-testid="guest-journey-skip" className="mt-1 min-h-11 w-full rounded-xl text-sm font-bold text-[#62513A] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">{c.skip}</button>}
+        {focusChanged&&<p role="status" data-testid="account-journey-focus-changed" className="mt-2 text-xs font-semibold text-amber-900">{cf.changed}</p>}
+      </section>}
       {/* The actual card content width, not device width, determines whether
           three phases can fit. Narrow cards use full-width phase rows with
           two spacious evidence slots, including on mobile with wide fonts. */}
@@ -134,14 +179,14 @@ export function GuestDayJourney({ moments, checkIns, locale, namespace = 'guest'
       </div>
       <div className="mt-3 border-t border-[#E5DAC6] pt-2"><h3 className="mb-1 text-xs font-bold text-[#62513A]">{c.separateEnergy}</h3><ul data-testid="journey-extra-energy" className="grid grid-cols-2 gap-2">{journey.energySteps.map(step => tile(step, true))}</ul></div>
       {journey.groups.some(group => group.steps.some(step => !step.selectable)) || journey.energySteps.some(step => !step.selectable) ? <p className="mt-2 text-xs text-[#5E5A52]">{c.unavailableHint}</p> : null}
-      {!journey.next && <p className="mt-3 text-xs text-[#5E5A52]">{journey.available ? c.noNext : c.wait}</p>}
-      <button type="button" data-testid="guest-journey-continue" onClick={open}
+      {namespace==='guest'&&!journey.next && <p className="mt-3 text-xs text-[#5E5A52]">{journey.available ? c.noNext : c.wait}</p>}
+      {namespace==='guest'&&<button type="button" data-testid="guest-journey-continue" onClick={open}
         className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1E2433] px-3 py-2 text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">
         {journey.next === 'sleep' && <MoonStar aria-hidden="true" size={17} className="shrink-0 text-amber-200" />}
         <span>{journey.next ? `${journey.started ? c.continue : c.start}: ${stepName(journey.next)}` : c.review}</span>
         <ArrowRight aria-hidden="true" size={17} className="shrink-0 rtl:-scale-x-100" />
-      </button>
-      {journey.next && <button type="button" onClick={onJournal} data-testid="guest-journey-skip"
+      </button>}
+      {namespace==='guest'&&journey.next && <button type="button" onClick={onJournal} data-testid="guest-journey-skip"
         className="mt-1 min-h-11 w-full rounded-xl text-sm font-bold text-[#62513A] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#87550F]">{c.skip}</button>}
     </section>
   );
