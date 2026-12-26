@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowLeft, LogIn, ShieldCheck, UserRound, Utensils } from 'lucide-react';
 import { CarySession,loadStoredSession,signInWithPassword,signOut,signUpWithPassword } from '../auth/supabaseAuth';
-import { restoreScopeSession, reauthenticateScope, assertScope, validAccountCredential, transitionScope, JOURNAL_SCOPE_KEY, MODE_KEY, SESSION_KEY, JOURNAL_QUARANTINE_KEY, type Scope, type ScopeRestoration } from '../auth/journalScope';
+import { restoreScopeSession, prepareLockedReauthentication, reauthenticateScope, assertScope, validAccountCredential, transitionScope, JOURNAL_SCOPE_KEY, MODE_KEY, SESSION_KEY, JOURNAL_QUARANTINE_KEY, type Scope, type ScopeRestoration } from '../auth/journalScope';
 import { GUEST_MEAL_FIRST_KEY, getGuestMealEntry } from '../utils/guestMealEntry';
 import { accountGateCopy, englishAccountGateCopy, accountFeedbackText, type AccountFeedbackKey } from './CaryAccountGateCopy';
 import { useLanguage } from '../i18n';
@@ -13,6 +13,13 @@ const message=accountFeedbackText(c,messageKey);const error=accountFeedbackText(
 const emailInput=React.useRef<HTMLInputElement>(null);const passwordInput=React.useRef<HTMLInputElement>(null);
 React.useEffect(()=>{emailInput.current?.setCustomValidity(emailError);passwordInput.current?.setCustomValidity(passwordError)},[emailError,passwordError,screen]);
 const activeSubmission = React.useRef<symbol | null>(null);
+// Every gate mode can submit authentication. Invalidate synchronously on
+// unmount (including terminal startup/runtime recovery), not just account
+// restoration cleanup. A delayed response must not publish credentials
+// after this gate has lost authority. StrictMode's initial cleanup is safe:
+// no user submission exists until the mounted gate is interactive.
+React.useLayoutEffect(() => () => { activeSubmission.current = null; }, []);
+
 const invalidateSubmission = () => {
   activeSubmission.current = null;
   setBusy(false);
@@ -114,15 +121,18 @@ const submit = async (event: React.FormEvent) => {
   setError(null);
   setMessage(null);
   try {
+    const guard=()=>activeSubmission.current===submission;
+    const proof = scope.mode==='locked-account'
+      ? await prepareLockedReauthentication(scope,guard) : null;
+    if (!guard()) return;
     const authenticatedSession = screen === 'login'
       ? await signInWithPassword(email, password)
       : (await signUpWithPassword(email, password)).session;
     if (activeSubmission.current !== submission) return;
 
     if (authenticatedSession) {
-      const guard=()=>activeSubmission.current===submission;
-      const next = scope.mode==='locked-account'
-        ? await reauthenticateScope(scope,authenticatedSession,guard)
+      const next = proof
+        ? await reauthenticateScope(scope,authenticatedSession,guard,proof)
         : await transitionScope(scope,'account',authenticatedSession,guard);
       if(activeSubmission.current!==submission)return;
       setScope(next);
