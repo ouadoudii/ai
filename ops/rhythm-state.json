@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-JOURNAL-STARTUP-DIAGNOSTICS-01"
+  },
+  "qa": {
+    "verdict": "HOLD",
+    "run": "ops-hold-598-regression-evidence-incomplete-20261226T2050Z",
+    "unit": 2178,
+    "browser": 180
   }
 }
