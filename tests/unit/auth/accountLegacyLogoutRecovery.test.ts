@@ -6,7 +6,7 @@ const session={user:{id:owner},access_token:'synthetic-access',refresh_token:'sy
 const account:Scope={generation:'synthetic-g1',mode:'account',accountId:owner};
 const locked:Scope={...account,mode:'locked-account'};
 describe('legacy shell removed both identity keys',()=>{
- let records:Map<string,string>,denied:string|null,writeFault:string|null,faultKind:'throw'|'noop'|'after'|'deny-read'|'wrong',writes:string[],active:boolean;
+ let records:Map<string,string>,denied:string|null,writeFault:string|null,faultKind:'throw'|'noop'|'after'|'deny-read'|'wrong'|'mutate-journal'|'cancel',writes:string[],active:boolean;
  const fetchMock=vi.fn();
  const immutable=()=>[...records].filter(([key])=>![S,M,A].includes(key));
  const seed=(scope=account)=>{records.set(S,JSON.stringify(scope));records.delete(M);records.delete(A);};
@@ -23,6 +23,8 @@ describe('legacy shell removed both identity keys',()=>{
     if(key===writeFault&&faultKind==='noop')return;
     if(key===writeFault&&faultKind==='wrong'){records.set(key,key===S?JSON.stringify({...account,generation:'other'}):'wrong');return;}
     records.set(key,value);
+    if(key===writeFault&&faultKind==='mutate-journal')records.set(J,'[]');
+    if(key===writeFault&&faultKind==='cancel')active=false;
     if(key===writeFault&&faultKind==='after')throw Error('reported after write');
     if(key===writeFault&&faultKind==='deny-read')denied=key;
    },
@@ -104,4 +106,34 @@ describe('legacy shell removed both identity keys',()=>{
   writeFault=S;faultKind=kind;await expect(reauthenticateScope(locked,session,()=>active,proof)).rejects.toThrow();expect(immutable()).toEqual(data);
   expect(writes).toEqual([M,A,S]);expect(fetchMock).not.toHaveBeenCalled();
  });
+ it.each([null,'{broken',JSON.stringify(session)])('ordinary locked account uses strict publication without redundant mode write: %s',async prior=>{
+  seed(locked);records.set(M,'account');if(prior!==null)records.set(A,prior);const data=immutable();
+  const proof=await prepareLockedReauthentication(locked,()=>active);
+  const result=await reauthenticateScope(locked,session,()=>active,proof);
+  expect(result.mode).toBe('account');expect(writes).toEqual([A,S]);expect(immutable()).toEqual(data);
+ });
+ it('retry after mode commit-then-throw refuses concurrent journal mutation at credential write',async()=>{
+  seed(locked);let proof=await prepareLockedReauthentication(locked,()=>active);
+  writeFault=M;faultKind='after';await expect(reauthenticateScope(locked,session,()=>active,proof)).rejects.toThrow();
+  expect(state()).toEqual(locked);expect(records.get(M)).toBe('account');expect(records.has(A)).toBe(false);
+  proof=await prepareLockedReauthentication(locked,()=>active);writes=[];writeFault=A;faultKind='mutate-journal';
+  await expect(reauthenticateScope(locked,session,()=>active,proof)).rejects.toThrow();
+  expect(state()).toEqual(locked);expect(records.get(J)).toBe('[]');expect(writes).toEqual([A]);expect(fetchMock).not.toHaveBeenCalled();
+ });
+ it.each([null,'{broken',JSON.stringify(session)])('existing mode-account proof rejects altered raw journal during credential write: %s',async prior=>{
+  seed(locked);records.set(M,'account');if(prior!==null)records.set(A,prior);
+  const proof=await prepareLockedReauthentication(locked,()=>active);writeFault=A;faultKind='mutate-journal';
+  await expect(reauthenticateScope(locked,session,()=>active,proof)).rejects.toThrow();
+  expect(state()).toEqual(locked);expect(records.get(J)).toBe('[]');expect(writes).toEqual([A]);
+ });
+ it('ordinary locked account liveness cancelled during credential write cannot promote',async()=>{
+  seed(locked);records.set(M,'account');const proof=await prepareLockedReauthentication(locked,()=>active);writeFault=A;faultKind='cancel';
+  await expect(reauthenticateScope(locked,session,()=>active,proof)).rejects.toThrow();expect(state()).toEqual(locked);expect(writes).toEqual([A]);
+ });
+ it('ordinary locked account detects any post-scope changed immutable proof, no rollback or success',async()=>{
+  seed(locked);records.set(M,'account');const proof=await prepareLockedReauthentication(locked,()=>active);writeFault=S;faultKind='mutate-journal';
+  await expect(reauthenticateScope(locked,session,()=>active,proof)).rejects.toThrow();
+  expect(writes).toEqual([A,S]);expect(records.get(J)).toBe('[]');expect(fetchMock).not.toHaveBeenCalled();
+ });
+
 });
