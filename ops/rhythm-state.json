@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-STARTUP-REAUTH-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-594-startup-reauth-layout-guard-independent-20261226T075132Z",
+    "unit": 2089,
+    "browser": 202
   }
 }
