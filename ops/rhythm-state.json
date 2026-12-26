@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-STARTUP-REAUTH-01"
+  },
+  "qa": {
+    "verdict": "HOLD",
+    "run": "qa-594-startup-reauth-terminal-guard-20261226T0736Z",
+    "unit": 0,
+    "browser": 0
   }
 }
