@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 598,
+  "head": "f8c518d8f59b121fdf95cc12eb93d08336cb12ef",
   "base": "0b061d9d680d4fb8bdf0d572606c654a70f4ee24",
-  "tree": null,
+  "tree": "6c423ff7c55f7508bbae76cac799e3a67d43a61a",
   "branch": "fix/549-journal-startup-diagnostics",
   "owner": "c601f227-9c2d-42fe-8870-596271875723",
   "source": {
