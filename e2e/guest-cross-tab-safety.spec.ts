@@ -521,7 +521,8 @@ test('corrupt existing account cache is not sanitized into cloud tombstones',asy
     localStorage.setItem('nimmapp_cloud_sync_baseline_v2',baseline);
   },{raw,baseline});
   await page.goto('/');
-  await expect(page.getByRole('main').getByRole('alert')).toContainText('Journal storage is unavailable or could not be verified. Reload the page to try again.');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('The stored journal entries could not be validated. The app has stopped rather than risk changing them.');
+  await expect(page.locator('#rhythm-startup-reason')).toHaveText('journal-invalid');
   expect(await page.evaluate(key=>localStorage.getItem(key),mealsKey)).toBe(raw);
   expect(await page.evaluate(()=>localStorage.getItem('nimmapp_cloud_sync_baseline_v2'))).toBe(baseline);
   await expect(page.getByTestId('personal-data-export')).toHaveCount(0);
