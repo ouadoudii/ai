@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 597,
+  "head": "0498ab3ec590d46d49d3d72034472b462df6ecfa",
   "base": "a56ec5d8a2dbfef541fa19e1bddf3a767f25d3e2",
-  "tree": null,
+  "tree": "72ddba5b2509f302532c1dfe1694afae7c30f1a4",
   "branch": "fix/549-journal-optional-tags-safety",
   "owner": "0299388f-e775-4ed8-a78a-7a7821e61f77",
   "source": {
