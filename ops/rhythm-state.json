@@ -3,19 +3,13 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 594,
-  "head": "890510cafd7bc1ca3db46d3550083ab40fb78da1",
+  "head": "be8f5d0660dab8829f8c07255ce6a58c52e9d9a7",
   "base": "2431cf8a62bead975ffb851c7732fe917fa04dca",
-  "tree": "9ea2cc1c04bfd5d828981833702ad578cab75fa3",
+  "tree": "63d0f1042ebb58b6e9ccd8bb6afd41bfd3a25706",
   "branch": "fix/549-account-startup-reauth",
   "owner": "d99c4b03-315c-4f1a-bad7-c811bf9fe6ec",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-STARTUP-REAUTH-01"
-  },
-  "qa": {
-    "verdict": "HOLD",
-    "run": "qa-594-startup-reauth-terminal-guard-20261226T0736Z",
-    "unit": 0,
-    "browser": 0
   }
 }
