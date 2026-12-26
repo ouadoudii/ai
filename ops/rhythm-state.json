@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 597,
   "head": "0498ab3ec590d46d49d3d72034472b462df6ecfa",
   "base": "a56ec5d8a2dbfef541fa19e1bddf3a767f25d3e2",
   "tree": "72ddba5b2509f302532c1dfe1694afae7c30f1a4",
   "branch": "fix/549-journal-optional-tags-safety",
-  "owner": "0299388f-e775-4ed8-a78a-7a7821e61f77",
+  "owner": "b3837d9a-3d8c-4b35-98d5-63b090f9152a",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-JOURNAL-OPTIONAL-TAGS-SAFETY-01"
@@ -17,5 +17,15 @@
     "run": "qa-597-optional-tags-independent-20261226T191711Z",
     "unit": 2173,
     "browser": 132
+  },
+  "ci": {
+    "run": 51995298405,
+    "conclusion": "success",
+    "jobs": [
+      160762648503,
+      160762648740,
+      160763028921,
+      160773935695
+    ]
   }
 }
