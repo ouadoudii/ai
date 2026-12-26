@@ -3,19 +3,13 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 598,
-  "head": "f8c518d8f59b121fdf95cc12eb93d08336cb12ef",
+  "head": "3b64a26e3f69aac9a96a59d3f96cf8f50566441f",
   "base": "0b061d9d680d4fb8bdf0d572606c654a70f4ee24",
-  "tree": "6c423ff7c55f7508bbae76cac799e3a67d43a61a",
+  "tree": "8249fd3bd4f661dbc54734f7e62f76dd3a27a345",
   "branch": "fix/549-journal-startup-diagnostics",
   "owner": "c601f227-9c2d-42fe-8870-596271875723",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-JOURNAL-STARTUP-DIAGNOSTICS-01"
-  },
-  "qa": {
-    "verdict": "HOLD",
-    "run": "ops-hold-598-regression-evidence-incomplete-20261226T2050Z",
-    "unit": 2178,
-    "browser": 180
   }
 }
