@@ -46,15 +46,17 @@ describe('startup gate failure classification', () => {
   });
 
   it.each([
-    ['malformed blocked scope', scope('blocked','unexpected-account')],
-    ['invalid JSON', '{bad-json'],
-    ['mismatched identity', scope('account','unexpected-account')],
-  ])('does not imply a verified blocked generation or lock failure for %s', async (_label, payload) => {
+    ['malformed blocked scope', scope('blocked','unexpected-account'), 'scope-invalid'],
+    ['invalid JSON', '{bad-json', 'scope-invalid'],
+    ['mismatched identity', scope('account','unexpected-account'), 'identity-conflict'],
+  ])('does not imply a verified blocked generation or lock failure for %s', async (_label, payload, reason) => {
     records.set(JOURNAL_SCOPE_KEY, payload);
     const before = [...records];
     const error = await initializeScope().catch(error => error);
     expect(error).toBeInstanceOf(Error);
-    expect(error).not.toBeInstanceOf(JournalStartupFailure);
+    expect(error).toBeInstanceOf(JournalStartupFailure);
+    expect(error.reason).toBe(reason);
+    expect(error.message).toBe('');
     expect([...records]).toEqual(before);
   });
 
@@ -63,8 +65,9 @@ describe('startup gate failure classification', () => {
       getItem: () => { throw new Error('synthetic storage error'); },
     });
     const error = await initializeScope().catch(error => error);
-    expect(error).not.toBeInstanceOf(JournalStartupFailure);
-    expect(error.message).toBe('synthetic storage error');
+    expect(error).toBeInstanceOf(JournalStartupFailure);
+    expect(error.reason).toBe('storage-unreadable');
+    expect(error.message).toBe('');
   });
 
   it('preserves cancellation before the acquired lock callback can mutate storage',async()=>{

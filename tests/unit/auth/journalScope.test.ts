@@ -117,7 +117,7 @@ describe('journal-scope generation and locking', () => {
       setItem:()=>{throw new Error('quota')},
       removeItem:(key:string)=>records.delete(key),
     });
-    await expect(initializeScope()).rejects.toThrow('quota');
+    await expect(initializeScope()).rejects.toMatchObject({reason:'quarantine-unverified',message:''});
     expect(records.get('nimmapp_moments_v1')).toBe('[{"unknown":true}]');
     expect(records.has(JOURNAL_SCOPE_KEY)).toBe(false);
   });
@@ -147,7 +147,9 @@ describe('journal-scope generation and locking', () => {
     const original='[{"id":"private","title":"Prior record","date":"2026-12-24","time":""}]';
     records.set('nimmapp_moments_v1',original);
     records.set('cary_auth_session_v1','{"user":{}}');
-    await expect(initializeScope()).rejects.toBeInstanceOf(JournalConflict);
+    const malformed = await initializeScope().catch(error=>error);
+    expect(malformed).toBeInstanceOf(JournalConflict);
+    expect(malformed).toMatchObject({reason:'credential-unverified',message:''});
     expect(records.get('nimmapp_moments_v1')).toBe(original);
     expect(records.has(JOURNAL_SCOPE_KEY)).toBe(false);
     vi.stubGlobal('localStorage',{
@@ -155,7 +157,7 @@ describe('journal-scope generation and locking', () => {
       setItem:(key:string,value:string)=>records.set(key,value),
       removeItem:(key:string)=>records.delete(key),
     });
-    await expect(initializeScope()).rejects.toThrow('inaccessible');
+    await expect(initializeScope()).rejects.toMatchObject({reason:'storage-unreadable',message:''});
     expect(records.get('nimmapp_moments_v1')).toBe(original);
     expect(records.has(JOURNAL_SCOPE_KEY)).toBe(false);
   });
