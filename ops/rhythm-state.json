@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 595,
   "head": "21d8b4f9057539ad77dc434b74153023737c2276",
   "base": "758d464b967730e0065cee6eb4da0a0452ee44cb",
   "tree": "1ef5c28c63f1c48f9fc816dc138e2d17ad398f0f",
   "branch": "fix/549-account-legacy-logout-recovery",
-  "owner": "d8836912-72b9-471b-828a-20cdcde9a14d",
+  "owner": "20b34234-f0fd-4af9-b5f2-ba2315f9c983",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-LEGACY-LOGOUT-RECOVERY-01"
@@ -17,5 +17,15 @@
     "run": "qa-595-unified-locked-publication-independent-20261226T100125Z",
     "unit": 2124,
     "browser": 200
+  },
+  "ci": {
+    "run": 51930286114,
+    "conclusion": "success",
+    "jobs": [
+      160557492698,
+      160557493007,
+      160557754565,
+      160569247217
+    ]
   }
 }
