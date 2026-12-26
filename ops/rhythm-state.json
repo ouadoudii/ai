@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 594,
-  "head": "be8f5d0660dab8829f8c07255ce6a58c52e9d9a7",
-  "base": "2431cf8a62bead975ffb851c7732fe917fa04dca",
-  "tree": "63d0f1042ebb58b6e9ccd8bb6afd41bfd3a25706",
-  "branch": "fix/549-account-startup-reauth",
-  "owner": "9e4adba1-09bc-4874-ae7d-51f27fce8d24",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "758d464b967730e0065cee6eb4da0a0452ee44cb",
+  "tree": null,
+  "branch": "fix/549-account-legacy-logout-recovery",
+  "owner": "d8836912-72b9-471b-828a-20cdcde9a14d",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-ACCOUNT-STARTUP-REAUTH-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-594-startup-reauth-layout-guard-independent-20261226T075132Z",
-    "unit": 2089,
-    "browser": 202
-  },
-  "ci": {
-    "run": 51916805326,
-    "conclusion": "success",
-    "jobs": [
-      160514510933,
-      160514511214,
-      160514878874,
-      160522510404
-    ]
-  },
-  "merge": "758d464b967730e0065cee6eb4da0a0452ee44cb",
-  "deployment": "dpl_HcpB1Y2WVq6Hkn6dTSZTpgWceBgJ",
-  "smoke": 51920478284,
-  "mainCi": 51920280812
+    "backlog": "RHY-549-ACCOUNT-LEGACY-LOGOUT-RECOVERY-01"
+  }
 }
