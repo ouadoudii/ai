@@ -1,3 +1,4 @@
+import { readMomentTags } from "./utils/momentTags";
 import type { MealSelection } from './types';
 
 export type WeekdayMealMoment = {
@@ -30,7 +31,7 @@ const localWeekday = (date: string): number | null => {
 };
 
 const isDemo = (moment: WeekdayMealMoment) =>
-  (moment.tags ?? []).some(tag => /^(demo|seed|sample)$/i.test(tag.trim()));
+  readMomentTags(moment.tags).some(tag => /^(demo|seed|sample)$/i.test(tag.trim()));
 
 export function deriveWeekdayMealShortcut(
   moments: WeekdayMealMoment[],

@@ -1,3 +1,4 @@
+import { readMomentTags } from "./utils/momentTags";
 import type { FoodMoment, MomentCategory } from './types';
 
 const VALID_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -10,7 +11,7 @@ function toMinutes(time: string): number | null {
 
 function isDemo(moment: FoodMoment): boolean {
   return /^(demo|seed|sample|simulated)[-_]/i.test(moment.id)
-    || moment.tags?.some(tag => /^(demo|seed|sample|simulated)$/i.test(tag)) === true;
+    || readMomentTags(moment.tags).some(tag => /^(demo|seed|sample|simulated)$/i.test(tag)) === true;
 }
 
 /**

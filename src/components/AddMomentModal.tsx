@@ -1,3 +1,4 @@
+import { readMomentTags } from "../utils/momentTags";
 import { getMomentPersistenceMessage, type PersistenceFailure } from '../utils/momentPersistence';
 import React from 'react';
 import { ArrowLeft, Camera, Check, ChevronDown, Globe2, ImagePlus, LoaderCircle, Search, Sparkles, X } from 'lucide-react';
@@ -131,7 +132,7 @@ export const AddMomentModal:React.FC<AddMomentModalProps>=({isOpen,onClose,onBac
     if(editingMoment||items.length===0)return null;
     const history=(moments).map(moment=>({
       items:parseMealTitle(moment.title),
-      isDemo:(moment.tags??[]).some(tag=>['demo','seed','sample'].includes(tag.toLocaleLowerCase())),
+      isDemo:readMomentTags(moment.tags).some(tag=>['demo','seed','sample'].includes(tag.toLocaleLowerCase())),
       createdAt:moment.createdAt,
     }));
     const suggestion=suggestPersonalMealCompanion(items[items.length-1],history);
@@ -233,7 +234,7 @@ export const AddMomentModal:React.FC<AddMomentModalProps>=({isOpen,onClose,onBac
 
   const resumeDraft=()=>{if(!pendingDraft)return;draftTouchedRef.current=true;draftTitleConfirmedRef.current=Boolean(pendingDraft.title);if(pendingDraft.category)setCategory(pendingDraft.category);setTitle('');setItems(pendingDraft.title?parseMealTitle(pendingDraft.title):[]);setNotes(pendingDraft.note||'');setShowMore(Boolean(pendingDraft.note));setPendingDraft(null)};
   const discardDraft=()=>{clearCaptureDraft(localStorage);setPendingDraft(null);draftTouchedRef.current=false;draftTitleConfirmedRef.current=false};
-  const saving=React.useRef(false);const save=async()=>{if(imageReading||photoConfirmationPending||saving.current)return;saving.current=true;try{const now=new Date();const confirmed=resolveConfirmedMealInput({typedTitle:title,items,photoRecognition});const mealTitle=buildMealTitle(confirmed.items,confirmed.title)||labels[category];const defaultTime={time:editingMoment ? editingMoment.time : now.toTimeString().slice(0,5)}.time;const result=await onSave({title:mealTitle,label:labels[category],category,date:editingMoment?.date||getLocalDateKey(now),time:editingMoment ? defaultTime : chosenTime||defaultTime,...resolveMealCaptureLocation(editingMoment,chosenLocation,language),imageUrl,rating:editingMoment?.rating,mood:editingMoment?.mood,hungerLevel:editingMoment?.hungerLevel,fullnessLevel:editingMoment?.fullnessLevel,eatingPace:editingMoment?.eatingPace,distraction:editingMoment?.distraction,energyAfter:editingMoment?.energyAfter,coachFeedback:editingMoment?.coachFeedback,notes:notes.trim()||undefined,tags:editingMoment?.tags||[],isFavorite:editingMoment?.isFavorite||false,nutrition:editingMoment?.nutrition||{},price:editingMoment?.price,companions:editingMoment?.companions});
+  const saving=React.useRef(false);const save=async()=>{if(imageReading||photoConfirmationPending||saving.current)return;saving.current=true;try{const now=new Date();const confirmed=resolveConfirmedMealInput({typedTitle:title,items,photoRecognition});const mealTitle=buildMealTitle(confirmed.items,confirmed.title)||labels[category];const defaultTime={time:editingMoment ? editingMoment.time : now.toTimeString().slice(0,5)}.time;const result=await onSave({title:mealTitle,label:labels[category],category,date:editingMoment?.date||getLocalDateKey(now),time:editingMoment ? defaultTime : chosenTime||defaultTime,...resolveMealCaptureLocation(editingMoment,chosenLocation,language),imageUrl,rating:editingMoment?.rating,mood:editingMoment?.mood,hungerLevel:editingMoment?.hungerLevel,fullnessLevel:editingMoment?.fullnessLevel,eatingPace:editingMoment?.eatingPace,distraction:editingMoment?.distraction,energyAfter:editingMoment?.energyAfter,coachFeedback:editingMoment?.coachFeedback,notes:notes.trim()||undefined,tags:editingMoment ? editingMoment.tags : [],isFavorite:editingMoment?.isFavorite||false,nutrition:editingMoment?.nutrition||{},price:editingMoment?.price,companions:editingMoment?.companions});
     if(result==="quota"||result==="storage"||result==="partial"||result==="conflict"){setSaveFailure(result);return;}
     if(editingMoment){const nextVocabulary=rememberMealCorrection(personalVocabulary,editingMoment.title,mealTitle,now.toISOString());if(nextVocabulary!==personalVocabulary&&savePersonalMealVocabulary(localStorage,nextVocabulary))setPersonalVocabulary(nextVocabulary)}
     clearCaptureDraft(localStorage);setPendingDraft(null);invalidatePhotoAnalysis();onClose()}finally{saving.current=false}};

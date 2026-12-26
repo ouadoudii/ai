@@ -1,3 +1,4 @@
+import { AmbiguousMomentTags, assertMomentIdentityWritable, hasMalformedMomentTags, preserveMomentTags, readMomentTags } from "./momentTags";
 import { DailyCheckIn, FoodMoment } from '../types';
 import { isJourneyObservationRow, isVisualCheckIn } from './visualObservation';
 import { normalizeVoiceExplicitFields } from './voiceFieldProvenance';
@@ -89,7 +90,14 @@ export function mergeVoiceMoments(existing: FoodMoment[], incoming: FoodMoment[]
     const index = next.findIndex(current => sameMoment(current, item));
     if (index < 0) { next.unshift(item); continue; }
     const current = next[index];
-    next[index] = { ...current, ...item, id: current.id, createdAt: current.createdAt, time: current.time || item.time, notes: mergeVoiceText(current.notes, item.notes), tags: Array.from(new Set([...(current.tags || []), ...(item.tags || [])])) };
+    assertMomentIdentityWritable(next, current.id);
+    if (hasMalformedMomentTags(item.tags)) throw new AmbiguousMomentTags();
+    const merged = { ...current, ...item, id: current.id, createdAt: current.createdAt, time: current.time || item.time, notes: mergeVoiceText(current.notes, item.notes) };
+    // Voice merging can add valid tags to a normal meal, but cannot normalize
+    // an older malformed durable value (including a mixed source marker).
+    next[index] = hasMalformedMomentTags(current.tags)
+      ? preserveMomentTags(merged, current)
+      : { ...merged, tags: Array.from(new Set([...readMomentTags(current.tags), ...readMomentTags(item.tags)])) };
   }
   return next;
 }

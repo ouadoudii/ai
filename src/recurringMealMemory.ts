@@ -1,3 +1,4 @@
+import { readMomentTags } from "./utils/momentTags";
 import type { FoodMoment } from './types';
 import { dishIdentity } from './utils/dishIdentity';
 
@@ -18,7 +19,7 @@ export function mealIdentityKey(title: string): string {
 }
 
 function isDemoMoment(moment: FoodMoment): boolean {
-  const tags = (moment.tags ?? []).map((tag) => tag.toLocaleLowerCase());
+  const tags = readMomentTags(moment.tags).map((tag) => tag.toLocaleLowerCase());
   return tags.some((tag) => tag === 'demo' || tag === 'seed' || tag === 'sample');
 }
 

@@ -1,3 +1,4 @@
+import { readMomentTags } from "./momentTags";
 import { FoodMoment } from '../types';
 
 export type MomentListFilter='all'|'favorites';
@@ -23,7 +24,7 @@ export const filterMoments=(moments:FoodMoment[],filter:MomentListFilter,query='
   return filtered.filter(moment=>{
     const searchable=scope==='notes'
       ? moment.notes||''
-      : [moment.title,moment.location,moment.notes,...(moment.tags||[])].filter(Boolean).join(' ');
+      : [moment.title,moment.location,moment.notes,...readMomentTags(moment.tags)].filter(Boolean).join(' ');
     return normalizeSearch(searchable).includes(needle);
   });
 };

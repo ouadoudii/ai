@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { deriveDeletedIds, mergeById, mergeMemory, withLocalDeletions } from '../../src/auth/caryCloudMemory';
+import { describe, expect, it, vi } from 'vitest';
+import { AmbiguousMomentTags } from '../../src/utils/momentTags';
+import { deriveDeletedIds, mergeById, mergeMemory, saveCloudMemory, withLocalDeletions } from '../../src/auth/caryCloudMemory';
 import type { DailyCheckIn, FoodMoment } from '../../src/types';
 
 describe('Cary cloud memory', () => {
@@ -13,6 +14,26 @@ describe('Cary cloud memory', () => {
     const local = [{ id: 'same', title: 'Edited locally' }] as FoodMoment[];
     const remote = [{ id: 'same', title: 'Older cloud copy' }] as FoodMoment[];
     expect(mergeById(local, remote)[0].title).toBe('Edited locally');
+  });
+
+  it('rejects same-snapshot malformed duplicate meals before either side can be collapsed or tombstoned', async () => {
+    const valid = {id:'duplicate',title:'Valid meal',date:'2026-01-09',time:'12:00',tags:['a']} as FoodMoment;
+    const malformed = {...valid,title:'Other meal',tags:{opaque:'keep'} as unknown as string[]};
+    const duplicate = {moments:[valid,malformed],checkIns:[]};
+    const normal = {moments:[valid],checkIns:[]};
+    const before = JSON.stringify([duplicate,normal]);
+    expect(()=>mergeMemory(duplicate,normal)).toThrow(AmbiguousMomentTags);
+    expect(()=>mergeMemory(normal,duplicate)).toThrow(AmbiguousMomentTags);
+    expect(()=>mergeMemory({...normal,deletedMomentIds:[valid.id]},duplicate)).toThrow(AmbiguousMomentTags);
+    expect(mergeMemory({moments:[malformed],checkIns:[]},normal).moments).toEqual([malformed]);
+    expect(mergeMemory(normal,{moments:[valid,{...valid,title:'Duplicate valid'}],checkIns:[]}).moments).toEqual([valid]);
+    const fetchMock=vi.fn();
+    vi.stubGlobal('fetch',fetchMock);
+    try {
+      await expect(saveCloudMemory({user:{id:'synthetic'},access_token:'synthetic',refresh_token:'synthetic',expires_at:4102444800},duplicate)).rejects.toBeInstanceOf(AmbiguousMomentTags);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {vi.unstubAllGlobals();}
+    expect(JSON.stringify([duplicate,normal])).toBe(before);
   });
 
   it('merges moments and check-ins independently', () => {

@@ -1,3 +1,4 @@
+import { hasAmbiguousMomentIdentity } from "./momentTags";
 import type { DailyCheckIn, FoodMoment, MealFullness, TimeOfDayPhase, VisualObservationField } from '../types';
 import { validCheckIn, validMoment } from '../storageMigration';
 import { getLocalDateKey } from './dateKey';
@@ -135,7 +136,7 @@ export function applyVisualCheckIn(
   const meal = delta.meal;
   if (meal && (meal.hunger !== undefined || meal.fullness !== undefined)) {
     const subject = moments.find(item => item.id === meal.id && isPicturedGuestMeal(item, delta.date));
-    if (!subject) return { ok: false, reason: 'changed' };
+    if (!subject || hasAmbiguousMomentIdentity(moments, meal.id)) return { ok: false, reason: 'changed' };
     const next = { ...subject };
     if (meal.hunger === null) delete next.hungerLevel;
     else if (meal.hunger !== undefined) next.hungerLevel = meal.hunger;

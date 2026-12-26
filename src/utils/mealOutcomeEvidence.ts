@@ -1,3 +1,4 @@
+import { readMomentTags } from "./momentTags";
 import type { AppLanguage } from '../i18n';
 import type { FoodMoment } from '../types';
 
@@ -9,7 +10,7 @@ const paceValues = ['slow', 'moderate', 'rushed'] as const;
 const contextValues = ['mindful', 'screen', 'work', 'social'] as const;
 
 const isDemo = (meal: FoodMoment) => /^moment-\d{1,2}$/.test(meal.id) ||
-  (Array.isArray(meal.tags) && meal.tags.some(tag => typeof tag === 'string' && /^(demo|seed|sample)$/i.test(tag.trim())));
+  readMomentTags(meal.tags).some(tag => /^(demo|seed|sample)$/i.test(tag.trim()));
 const canUseMeal = (meal: FoodMoment) => typeof meal.id === 'string' && meal.id.trim().length > 0 && !isDemo(meal);
 
 type Observation = { signature: string; exposed: boolean; target: boolean };

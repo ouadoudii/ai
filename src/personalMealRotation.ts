@@ -1,3 +1,4 @@
+import { readMomentTags } from "./utils/momentTags";
 import type { FoodMoment, MomentCategory } from './types';
 
 export interface PersonalMealRotationCandidate {
@@ -9,7 +10,7 @@ const normalizeTitle = (value: string) =>
   value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
 const isRealMoment = (moment: FoodMoment) => {
-  const tags = moment.tags ?? [];
+  const tags = readMomentTags(moment.tags);
   return !tags.some((tag) => /^(demo|seed)$/i.test(tag.trim()));
 };
 

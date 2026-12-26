@@ -1,0 +1,53 @@
+import type { FoodMoment } from '../types';
+
+/** Persisted optional metadata is untrusted. Only actual string array entries
+ * are evidence of a tag. Do not coerce, trim, deduplicate or rewrite the row. */
+export function readMomentTags(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((tag): tag is string => typeof tag === 'string') : [];
+}
+
+/** Missing tags are valid legacy data; other non-arrays or mixed arrays are not
+ * reliable evidence that a source relation is absent. */
+export function hasMalformedMomentTags(value: unknown): boolean {
+  return value !== undefined && (!Array.isArray(value) || value.some(tag => typeof tag !== 'string'));
+}
+
+/** Presentation/request only. A durable meal must never be replaced with this
+ * projection: the exact original bytes are needed for backup and write guards. */
+export function momentTagsForView(moment: FoodMoment): FoodMoment {
+  return hasMalformedMomentTags(moment.tags) ? { ...moment, tags: readMomentTags(moment.tags) } : moment;
+}
+
+/** Neither meal editor changes tags. Preserve the original value or absence. */
+export function preserveMomentTags(edited: FoodMoment, original: FoodMoment): FoodMoment {
+  if (Object.prototype.hasOwnProperty.call(original, 'tags')) return { ...edited, tags: original.tags };
+  const { tags: _unusedTags, ...withoutTags } = edited;
+  return withoutTags as FoodMoment;
+}
+
+/** Signals a write that cannot safely resolve the meaning of legacy tags. */
+export class AmbiguousMomentTags extends Error {}
+
+/** ID-addressed writes must not replace/remove a malformed sibling while
+ * operating on a different row that happens to share its persisted ID. */
+export function hasAmbiguousMomentIdentity(moments: readonly FoodMoment[], id: string): boolean {
+  const matching = moments.filter(moment => moment.id === id);
+  return matching.length > 1 && matching.some(moment => hasMalformedMomentTags(moment.tags));
+}
+
+export function assertMomentIdentityWritable(moments: readonly FoodMoment[], id: string): void {
+  if (hasAmbiguousMomentIdentity(moments, id)) throw new AmbiguousMomentTags();
+}
+
+/** Cloud merge is ID-keyed. Detect a dangerous duplicate within each snapshot
+ * before deriving or publishing any result; a normal once-per-side match
+ * remains the existing local-wins merge. */
+export function assertMomentSnapshotWritable(moments: readonly FoodMoment[]): void {
+  const counts = new Map<string, number>();
+  const malformedIds = new Set<string>();
+  for (const moment of moments) {
+    counts.set(moment.id, (counts.get(moment.id) ?? 0) + 1);
+    if (hasMalformedMomentTags(moment.tags)) malformedIds.add(moment.id);
+  }
+  for (const id of malformedIds) if ((counts.get(id) ?? 0) > 1) throw new AmbiguousMomentTags();
+}

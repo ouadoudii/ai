@@ -1,3 +1,4 @@
+import { momentTagsForView, readMomentTags } from "./momentTags";
 import type { AppLanguage } from '../i18n';
 import type { FoodMoment } from '../types';
 import { getCheckInMomentCopy } from './checkInMomentLocalization';
@@ -9,8 +10,8 @@ const isGeneratedFallback = (message: string) =>
   languages.some(language => message === getCheckInMomentCopy(language, 'dinner').fallbackSummary);
 
 export const localizeCheckInMoment = (moment: FoodMoment, language: AppLanguage): FoodMoment => {
-  const sourceTags = moment.tags ?? [];
-  if (!sourceTags.some(tag => tag.startsWith(CHECKIN_SOURCE_TAG))) return moment;
+  const sourceTags = readMomentTags(moment.tags);
+  if (!sourceTags.some(tag => tag.startsWith(CHECKIN_SOURCE_TAG))) return momentTagsForView(moment);
 
   const copy = getCheckInMomentCopy(language, moment.category);
   const generatedBadges = new Set(languages.map(locale => getCheckInMomentCopy(locale, moment.category).badge));

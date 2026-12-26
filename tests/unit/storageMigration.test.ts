@@ -40,6 +40,35 @@ describe('persisted storage validation', () => {
     expect(loadPersistedCheckIns()).toEqual([]);
   });
 
+  it('preserves both malformed optional tags and competing valid meals during legacy source-link migration', () => {
+    const malformed = { id: 'legacy-a', title: 'Soup', date: '2026-09-19', time: '12:00', category: 'lunch', createdAt: 123, tags: [null, { source: 'opaque' }] };
+    const normal = { ...malformed, id: 'legacy-b', tags: [] };
+    const check = { id: 'check-unique', date: malformed.date, time: malformed.time, timeOfDay: 'midday', createdAt: 123, food: { mealTitle: 'Soup', category: 'lunch' }, wellbeing: {} };
+    const raw = JSON.stringify([malformed, normal], null, 2);
+    const rawChecks = JSON.stringify([check], null, 2);
+    localStorage.setItem(MOMENTS_KEY, raw);
+    localStorage.setItem(CHECKINS_KEY, rawChecks);
+    expect(migrateLegacyStorage()).toBe(true);
+    expect(localStorage.getItem(MIGRATION_KEY)).toBe('done');
+    expect(localStorage.getItem(MOMENTS_KEY)).toBe(raw);
+    expect(localStorage.getItem(CHECKINS_KEY)).toBe(rawChecks);
+    expect(loadPersistedMoments()).toEqual([malformed, normal]);
+    expect(migrateLegacyStorage()).toBe(true);
+    expect(localStorage.getItem(MOMENTS_KEY)).toBe(raw);
+  });
+
+  it('legacy migration leaves duplicate valid and malformed IDs with different metadata byte-exact', () => {
+    const valid = { id: 'duplicate', title: 'Soup', date: '2026-09-19', time: '12:00', category: 'lunch', createdAt: 123, tags: [] };
+    const malformed = { ...valid, title: 'Other meal', date: '2026-09-18', createdAt: 456, tags: { opaque: 'source' } };
+    const check = { id: 'check-unique', date: valid.date, time: valid.time, timeOfDay: 'midday', createdAt: valid.createdAt, food: { mealTitle: valid.title, category: valid.category }, wellbeing: {} };
+    const raw = '[ ' + JSON.stringify(valid) + ', ' + JSON.stringify(malformed) + ' ]';
+    localStorage.setItem(MOMENTS_KEY, raw);
+    localStorage.setItem(CHECKINS_KEY, JSON.stringify([check]));
+    expect(migrateLegacyStorage()).toBe(true);
+    expect(localStorage.getItem(MOMENTS_KEY)).toBe(raw);
+    expect(loadPersistedMoments()).toEqual([valid,malformed]);
+  });
+
   it('runtime loaders filter malformed records but preserve valid history', () => {
     const moment = { id: 'meal-1', title: 'Soup', date: '2026-09-19', time: '12:00' };
     const checkIn = { id: 'check-1', date: '2026-09-19', time: '08:00', timeOfDay: 'morning', wellbeing: { energyLevel: 4, mood: 'satisfied' } };
