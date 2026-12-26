@@ -1,3 +1,5 @@
+import { AmbiguousMomentTags, assertMomentSnapshotWritable } from "../utils/momentTags";
+import { useLanguage } from "../i18n";
 import React from 'react';
 import { CarySession, loadStoredSession } from '../auth/supabaseAuth';
 import { assertScope, readJournal, scopedJournal, validAccountCredential, type Scope } from '../auth/journalScope';
@@ -27,6 +29,8 @@ function writeBaseline(memory: CaryMemorySnapshot) {
 
 export const CaryCloudMemorySync: React.FC<{ session: CarySession | null; scope: Scope }> = ({ session, scope }) => {
   const syncingRef = React.useRef(false);
+  const { language } = useLanguage();
+  const [conflictGeneration, setConflictGeneration] = React.useState<string | null>(null);
 
   const syncNow = React.useCallback(async () => {
     if (!session || syncingRef.current) return;
@@ -39,10 +43,13 @@ export const CaryCloudMemorySync: React.FC<{ session: CarySession | null; scope:
       // same-owner credential only after taking the journal lock.
       const currentSession=loadStoredSession();
       if(!validAccountCredential(currentSession)||currentSession.user.id!==scope.accountId)throw new Error('Current account credential unavailable');
+      // A local identity conflict is known before any network request.
+      assertMomentSnapshotWritable(readJournal().moments);
       const networkTimeout = AbortSignal.timeout(10_000);
       const remote = await loadCloudMemory(currentSession, networkTimeout);
       assertScope(scope);
       const baseline=readBaseline();
+      if (baseline) assertMomentSnapshotWritable(baseline.moments);
       // An intentional deletion writes a durable array (including []). A
       // missing key with known baseline records is ambiguous storage loss,
       // not evidence that the user deleted these records.
@@ -67,8 +74,10 @@ export const CaryCloudMemorySync: React.FC<{ session: CarySession | null; scope:
         window.dispatchEvent(new Event('rhythm-journal-updated'));
       }
       writeBaseline(visibleMerged);
+      setConflictGeneration(previous => previous === scope.generation ? null : previous);
       });
     } catch (error) {
+      if (error instanceof AmbiguousMomentTags) setConflictGeneration(scope.generation);
       console.warn('Cary cloud sync skipped', error);
     } finally {
       syncingRef.current = false;
@@ -96,5 +105,10 @@ export const CaryCloudMemorySync: React.FC<{ session: CarySession | null; scope:
     };
   }, [session, syncNow]);
 
-  return null;
+  if (!session || scope.mode !== 'account' || session.user.id !== scope.accountId || conflictGeneration !== scope.generation) return null;
+  return <aside role="status" data-testid="cloud-journal-tags-conflict" className="p-3 text-xs bg-amber-50 text-amber-950">
+    {language === 'ar'
+      ? 'توقفت المزامنة مؤقتًا بسبب إدخالات قديمة تحمل المعرّف نفسه ولا يمكن دمجها بأمان. سجلك المحلي محفوظ. صدّر بياناتك قبل معالجة التعارض.'
+      : 'Cloud sync is paused because older meal entries share an identity and cannot be merged safely. Your local journal is preserved. Export your data before resolving the conflict.'}
+  </aside>;
 };

@@ -1,3 +1,4 @@
+import { assertMomentSnapshotWritable } from "../utils/momentTags";
 import { CarySession } from './supabaseAuth';
 import { DailyCheckIn, FoodMoment } from '../types';
 import { validMoment, validCheckIn } from '../storageMigration';
@@ -83,6 +84,8 @@ function verifyAccountRevisions(local:DailyCheckIn[],remote:DailyCheckIn[]) {
   for(const [id,value] of left)if(right.has(id)&&right.get(id)!==value)throw Error('Conflicting account observation revision');
 }
 export function mergeMemory(local: CaryMemorySnapshot, remote: CaryMemorySnapshot): CaryMemorySnapshot {
+  assertMomentSnapshotWritable(local.moments);
+  assertMomentSnapshotWritable(remote.moments);
   verifyAccountRevisions(local.checkIns,remote.checkIns);
   const deletedMomentIds = Array.from(new Set([...(local.deletedMomentIds || []), ...(remote.deletedMomentIds || [])]));
   const deletedCheckInIds = Array.from(new Set([...(local.deletedCheckInIds || []), ...(remote.deletedCheckInIds || [])]));
@@ -115,6 +118,7 @@ export async function loadCloudMemory(session: CarySession, signal?: AbortSignal
 }
 
 export async function saveCloudMemory(session: CarySession, memory: CaryMemorySnapshot, signal?: AbortSignal): Promise<void> {
+  assertMomentSnapshotWritable(memory.moments);
   const res = await fetch(`${SUPABASE_URL}/rest/v1/cary_memory?on_conflict=user_id`, {
     method: 'POST',
     signal,

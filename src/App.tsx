@@ -1,3 +1,4 @@
+import { AmbiguousMomentTags, assertMomentIdentityWritable, momentTagsForView, preserveMomentTags, readMomentTags } from "./utils/momentTags";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -50,6 +51,7 @@ import { getDishPhoto } from "./utils/dishPhoto";
 import { getCheckInMomentCopy } from "./utils/checkInMomentLocalization";
 import {
   CHECKIN_SOURCE_TAG,
+  assertMomentSourceWritable,
   reconcileCheckInFromMomentEdit,
   reconcileCheckInMoments,
 } from "./utils/checkInMomentState";
@@ -167,7 +169,7 @@ export default function App({
         window.dispatchEvent(new Event("rhythm-journal-saved"));
         return true;
       });
-    } catch (error) { return error instanceof JournalConflict ? "conflict" : "storage"; }
+    } catch (error) { return error instanceof JournalConflict || error instanceof AmbiguousMomentTags ? "conflict" : "storage"; }
   };
   const requireCurrent = <T extends { id: string },>(rows: T[], record: T): T => {
     const current = rows.find(row => row.id === record.id);
@@ -176,7 +178,7 @@ export default function App({
   };
   const localizedMoments = React.useMemo(
     () => moments.map((moment) => moment.mealSelection
-      ? { ...moment, title: visualMealTitle(moment, language), imageUrl: visualMealImage(moment) }
+      ? { ...momentTagsForView(moment), title: visualMealTitle(moment, language), imageUrl: visualMealImage(moment) }
       : localizeCheckInMoment(moment, language)),
     [moments, language],
   );
@@ -313,7 +315,7 @@ export default function App({
     if(!historyRouteActive.current||!accountHistoryAllowed(scope,historyReadable.current))return false;
     historyDetailOrigin.current={routeEpoch:historyRouteEpoch.current,id:moment.id,date:moment.date};
     detailBaseline.current=moment;
-    setSelectedMomentDetail(moment.mealSelection?{...moment,title:visualMealTitle(moment,language),imageUrl:visualMealImage(moment)}:localizeCheckInMoment(moment,language));
+    setSelectedMomentDetail(moment.mealSelection?{...momentTagsForView(moment),title:visualMealTitle(moment,language),imageUrl:visualMealImage(moment)}:localizeCheckInMoment(moment,language));
     return true;
   };
   const mealStartedAt = React.useRef<number | null>(null);
@@ -475,13 +477,17 @@ export default function App({
     canSave: () => boolean = () => true,
   ) => {
     const saveEpoch = mealSaveEpoch.current;
-    const editedMoment: FoodMoment = {
+    const candidate: FoodMoment = {
       ...momentData,
       id: editingMoment?.id ?? createEntityId("moment", Date.now()),
       createdAt: editingMoment?.createdAt ?? Date.now(),
     };
+    const editedMoment = editingMoment ? preserveMomentTags(candidate, editingMoment) : candidate;
     const persistence = await mutateJournal(durable => {
-      if (editingMoment) requireCurrent(durable.moments, editingMoment);
+      if (editingMoment) {
+        assertMomentIdentityWritable(durable.moments, editingMoment.id);
+        requireCurrent(durable.moments, editingMoment);
+      }
       return {
         moments: editingMoment ? durable.moments.map(row => row.id === editingMoment.id ? editedMoment : row)
           : [editedMoment, ...durable.moments],
@@ -716,8 +722,10 @@ export default function App({
     const moment = detailBaseline.current?.id === id ? detailBaseline.current : moments.find(m => m.id === id);
     if (!moment) return false;
     const persistence = await mutateJournal(durable => {
+      assertMomentIdentityWritable(durable.moments, id);
       const current = requireCurrent(durable.moments, moment);
-      const sourceCheckInId = current.tags?.find(tag => tag.startsWith(CHECKIN_SOURCE_TAG))?.slice(CHECKIN_SOURCE_TAG.length);
+      assertMomentSourceWritable(current, durable.checkIns);
+      const sourceCheckInId = readMomentTags(current.tags).find(tag => tag.startsWith(CHECKIN_SOURCE_TAG))?.slice(CHECKIN_SOURCE_TAG.length);
       if(sourceCheckInId && durable.checkIns.some(row=>row.id===sourceCheckInId&&(isJourneyObservationRow(row)||isVisualCheckIn(row))))throw new JournalConflict();
       return {
         moments: durable.moments.filter(row => row.id !== id),
@@ -735,6 +743,7 @@ export default function App({
     const moment = detailBaseline.current?.id === id ? detailBaseline.current : moments.find(m => m.id === id);
     if (!moment) return false;
     const persistence = await mutateJournal(durable => {
+      assertMomentIdentityWritable(durable.moments, id);
       requireCurrent(durable.moments, moment);
       return { ...durable, moments: durable.moments.map(row => row.id === id ? { ...row, isFavorite: !row.isFavorite } : row) };
     },guard);
@@ -751,6 +760,7 @@ export default function App({
     invalidateVoiceSubmission();
     const preimage=expected??moments.find(row=>row.id===moment.id);
     const persistence = await mutateJournal(durable => {
+      assertMomentIdentityWritable(durable.moments, moment.id);
       const current = durable.moments.find(row => row.id === moment.id);
       if (!current || (accountJourney && !preimage)) throw new JournalConflict();
       if(accountJourney && preimage)requireCurrent(durable.moments,preimage);

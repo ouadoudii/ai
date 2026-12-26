@@ -1,3 +1,4 @@
+import { momentTagsForView } from "./utils/momentTags";
 import { FoodMoment, DailyCheckIn, NutritionTypeProfile, CoachFeedback, CoachChatMessage } from './types';
 import { analyzeNutritionType as fallbackAnalyze } from './utils/nutritionTypeEngine';
 import { getCoachChatResponse as fallbackChat } from './utils/coachEngine';
@@ -74,7 +75,7 @@ export async function askGeminiCoach(query: string, moments: FoodMoment[], check
     return {pending:fetch('/api/coach-chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({query: contextualQuery, moments, checkIns, userArchetype, language}),
+      body: JSON.stringify({query: contextualQuery, moments: moments.map(momentTagsForView), checkIns, userArchetype, language}),
     })};
   });
   let reply:string;

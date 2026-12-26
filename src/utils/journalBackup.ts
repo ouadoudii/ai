@@ -1,10 +1,11 @@
+import { readMomentTags } from "./momentTags";
 import type { DailyCheckIn, FoodMoment } from '../types';
 
 export const JOURNAL_BACKUP_SCHEMA_VERSION = 1 as const;
 
 const isDemoId = (id: string) => /^(demo|seed|sample|checkin-[123](?:$|-))/i.test(id.trim());
 const isDemoMoment = (moment: FoodMoment) =>
-  isDemoId(moment.id) || moment.tags?.some(tag => /^(demo|seed|sample)$/i.test(tag.trim())) === true;
+  isDemoId(moment.id) || readMomentTags(moment.tags).some(tag => /^(demo|seed|sample)$/i.test(tag.trim())) === true;
 
 export type JournalBackup = {
   schemaVersion: typeof JOURNAL_BACKUP_SCHEMA_VERSION;

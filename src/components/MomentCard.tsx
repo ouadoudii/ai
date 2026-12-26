@@ -1,3 +1,4 @@
+import { readMomentTags } from "../utils/momentTags";
 import { displayMealLocation } from '../utils/mealLocation';
 import React from 'react';
 import { useLanguage } from '../i18n';
@@ -38,6 +39,7 @@ export const MomentCard: React.FC<MomentCardProps> = ({
   const [showMenu, setShowMenu] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement>(null);
 
+  const tags = readMomentTags(moment.tags);
   const generated = moment.coachFeedback;
   const feedbackTitle = language === 'ar' ? arabicGeneratedCopy(generated?.title) : generated?.title;
   const feedbackBadge = language === 'ar' ? arabicGeneratedCopy(generated?.badge) : generated?.badge;
@@ -204,9 +206,9 @@ export const MomentCard: React.FC<MomentCardProps> = ({
           )}
 
           {/* Tags Chips */}
-          {moment.tags && moment.tags.length > 0 && (
+          {tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {moment.tags.slice(0, 3).map((tag, idx) => (
+              {tags.slice(0, 3).map((tag, idx) => (
                 <span
                   key={idx}
                   className="px-2 py-0.5 rounded-lg text-[11px] font-medium bg-stone-100 text-stone-600 border border-stone-200/60"
@@ -214,9 +216,9 @@ export const MomentCard: React.FC<MomentCardProps> = ({
                   #{tag}
                 </span>
               ))}
-              {moment.tags.length > 3 && (
+              {tags.length > 3 && (
                 <span className="text-[11px] text-stone-400 self-center">
-                  +{moment.tags.length - 3}
+                  +{tags.length - 3}
                 </span>
               )}
             </div>

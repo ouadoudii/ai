@@ -1,3 +1,4 @@
+import { readMomentTags } from "./utils/momentTags";
 import type { FoodMoment } from './types';
 import { dishIdentity, isRepeatableDish } from './utils/dishIdentity';
 
@@ -13,7 +14,7 @@ const normalize = (value: string) => value.trim().normalize('NFKC').toLocaleLowe
 export function isPinnableMeal(moment: FoodMoment): boolean {
   if (!moment.title?.trim() || !isRepeatableDish(moment)) return false;
   const id = normalize(String(moment.id ?? ''));
-  const tags = (moment.tags ?? []).map(normalize);
+  const tags = readMomentTags(moment.tags).map(normalize);
   return !id.includes('demo') && !id.includes('seed') && !id.includes('sample') && !tags.some(tag => ['demo', 'seed', 'sample'].includes(tag));
 }
 
