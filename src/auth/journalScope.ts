@@ -98,10 +98,15 @@ function sameProof(a: AccountStorageProof, b: AccountStorageProof): boolean {
 function inspectOwnedAccountStorage(expected: Scope): { credential: CarySession | null; proof: AccountStorageProof } {
   const proof = ACCOUNT_PROOF_KEYS.map(key => localStorage.getItem(key));
   const actual = getScope();
+  // Older shells could remove BOTH identity keys after a failed refresh or
+  // logout while leaving the new owned scope and V2 journal intact. Only
+  // their exact absence is recoverable; a present mode/credential conflict
+  // or a denied read must still fail closed.
+  const legacyIdentityAbsent = proof[1] === null && proof[2] === null;
   if (!actual || !expected.accountId ||
       (expected.mode !== 'account' && expected.mode !== 'locked-account') ||
       actual.generation !== expected.generation || actual.mode !== expected.mode ||
-      actual.accountId !== expected.accountId || proof[1] !== 'account') throw new JournalConflict();
+      actual.accountId !== expected.accountId || (proof[1] !== 'account' && !legacyIdentityAbsent)) throw new JournalConflict();
   // Read denial happened outside this catch. Only readable malformed/missing
   // credentials can be recovered, and only by the already established owner.
   let parsed: CarySession | null = null;
@@ -271,11 +276,28 @@ export function reauthenticateScope(expected: Scope, session: CarySession, guard
         current.accountId!==expected.accountId || !validAccountCredential(session) || session.user.id!==expected.accountId) throw new JournalConflict();
     if (!sameProof(proof, inspectOwnedAccountStorage(expected).proof) || !guard()) throw new JournalConflict();
     const next=JSON.stringify(session);
+    if (proof[1] === null && proof[2] === null) {
+      // Only after verified same-owner auth. Restore mode first so a failed
+      // write cannot strand a new credential with no access mode.
+      localStorage.setItem(MODE_KEY,'account');
+      const modeProof = [proof[0], 'account', null, ...proof.slice(3)];
+      if (!sameProof(modeProof, inspectOwnedAccountStorage(expected).proof) || !guard()) throw new JournalConflict();
+    }
+    // A retry after a partial write follows the same strict publication as
+    // an ordinary locked account. An already verified account mode needs
+    // no redundant write. Every intermediate remains locked and is checked
+    // against the preimage; never roll back potentially concurrent bytes.
     localStorage.setItem(SESSION_KEY,next);
-    localStorage.setItem(MODE_KEY,'account');
-    if(localStorage.getItem(SESSION_KEY)!==next||localStorage.getItem(MODE_KEY)!=='account')throw new JournalConflict();
-    // This data belongs to the previously verified account ID, not to
-    // unknown pre-v2 quarantine. No old rows are merged or deleted here.
-    return putScope('account',expected.accountId);
+    const authenticatedProof = [proof[0], 'account', next, ...proof.slice(3)];
+    if (!sameProof(authenticatedProof, inspectOwnedAccountStorage(expected).proof) || !guard()) throw new JournalConflict();
+    // The final write can commit and then throw. Only exact synchronous
+    // readback of the new generation and the entire expected proof can
+    // establish success; uncertainty never activates the UI or rolls back.
+    const activated: Scope = {generation:crypto.randomUUID(), mode:'account', accountId:expected.accountId};
+    const activeRaw = JSON.stringify(activated);
+    try { localStorage.setItem(JOURNAL_SCOPE_KEY, activeRaw); } catch { /* verify exact outcome below */ }
+    const activeProof = [activeRaw, 'account', next, ...proof.slice(3)];
+    if (!guard() || !sameProof(activeProof, inspectOwnedAccountStorage(activated).proof) || !guard()) throw new JournalConflict();
+    return activated;
   });
 }
