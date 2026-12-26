@@ -56,7 +56,7 @@ for(const language of ['ar','en'] as const){
    expect(authBodies.map(body=>JSON.parse(body))).toEqual(Array(3).fill({email:'synthetic@example.invalid',password:'synthetic-pass'}));
   });
  }
- test(`${language} missing mode with any present credential, explicit mode conflicts and denied keys stay terminal`,async({page,context,baseURL})=>{
+ test(`${language} missing mode with malformed or foreign credential, explicit mode conflicts and denied keys stay terminal`,async({page,context,baseURL})=>{
   const origin=new URL(baseURL!).origin;let remote=0;
   await context.route(url=>url.origin!==origin,route=>{if(/\/auth\/v1\/|\/rest\/v1\/cary_memory/.test(route.request().url()))remote++;return route.abort()});
   await context.addInitScript(({S,M,A,J,C,B,owner,raw,baseline,language})=>{
@@ -68,7 +68,7 @@ for(const language of ['ar','en'] as const){
    if(deny){const original=Storage.prototype.getItem;Storage.prototype.getItem=function(key){if(this===localStorage&&key===deny)throw Error('synthetic denied read');return original.call(this,key)}}
   },{S,M,A,J,C,B,owner,raw,baseline,language});
   await page.goto('/');const terminal=page.locator('#rhythm-startup-recovery');await expect(terminal).toBeVisible();
-  for(const [mode,credential] of [[null,'null'],[null,'{broken'],[null,JSON.stringify(session)],[null,JSON.stringify({...session,user:{id:'other'}})],['',null],['choice',null],['guest',null]]){
+  for(const [mode,credential] of [[null,'null'],[null,'{broken'],[null,JSON.stringify({...session,refresh_token:''})],[null,JSON.stringify({...session,user:{id:'other'}})],['',null],['choice',null],['guest',null]]){
    await page.evaluate(({M,A,mode,credential})=>{if(mode===null)localStorage.removeItem(M);else localStorage.setItem(M,mode);if(credential===null)localStorage.removeItem(A);else localStorage.setItem(A,credential)},{M,A,mode,credential});
    const before=await page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
    await page.reload();await expect(terminal).toBeVisible();await expect(page.getByRole('heading',{name:welcome})).toHaveCount(0);

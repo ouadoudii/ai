@@ -98,24 +98,27 @@ function sameProof(a: AccountStorageProof, b: AccountStorageProof): boolean {
 function inspectOwnedAccountStorage(expected: Scope): { credential: CarySession | null; proof: AccountStorageProof } {
   const proof = ACCOUNT_PROOF_KEYS.map(key => localStorage.getItem(key));
   const actual = getScope();
-  // Older shells could remove BOTH identity keys after a failed refresh or
-  // logout while leaving the new owned scope and V2 journal intact. Only
-  // their exact absence is recoverable; a present mode/credential conflict
-  // or a denied read must still fail closed.
-  const legacyIdentityAbsent = proof[1] === null && proof[2] === null;
+  // Older shells could remove the mode after a failed refresh or logout
+  // even when removal of the previous session failed. A retained credential
+  // is evidence only, never a usable session without an explicit mode.
   if (!actual || !expected.accountId ||
       (expected.mode !== 'account' && expected.mode !== 'locked-account') ||
       actual.generation !== expected.generation || actual.mode !== expected.mode ||
-      actual.accountId !== expected.accountId || (proof[1] !== 'account' && !legacyIdentityAbsent)) throw new JournalConflict();
+      actual.accountId !== expected.accountId || (proof[1] !== 'account' && proof[1] !== null)) throw new JournalConflict();
   // Read denial happened outside this catch. Only readable malformed/missing
   // credentials can be recovered, and only by the already established owner.
   let parsed: CarySession | null = null;
   try { parsed = proof[2] === null ? null : JSON.parse(proof[2]); } catch { /* locked reauth */ }
   const owner = parsed?.user?.id;
   if (typeof owner === 'string' && owner && owner !== expected.accountId) throw new JournalConflict();
+  // When the mode is absent, any retained raw session must be structurally
+  // valid and match the proven owner exactly. Never recover malformed or
+  // ambiguous retained identity evidence, even if it is readable.
+  if (proof[1] === null && proof[2] !== null &&
+      (!validAccountCredential(parsed) || parsed.user.id !== expected.accountId)) throw new JournalConflict();
   readJournal();
   if (!sameProof(proof, ACCOUNT_PROOF_KEYS.map(key => localStorage.getItem(key)))) throw new JournalConflict();
-  return {credential:validAccountCredential(parsed) ? parsed : null, proof};
+  return {credential:proof[1] === 'account' && validAccountCredential(parsed) ? parsed : null, proof};
 }
 function clearJournal() {
   clearUnscopedJournalStorage();
@@ -276,11 +279,11 @@ export function reauthenticateScope(expected: Scope, session: CarySession, guard
         current.accountId!==expected.accountId || !validAccountCredential(session) || session.user.id!==expected.accountId) throw new JournalConflict();
     if (!sameProof(proof, inspectOwnedAccountStorage(expected).proof) || !guard()) throw new JournalConflict();
     const next=JSON.stringify(session);
-    if (proof[1] === null && proof[2] === null) {
+    if (proof[1] === null) {
       // Only after verified same-owner auth. Restore mode first so a failed
       // write cannot strand a new credential with no access mode.
       localStorage.setItem(MODE_KEY,'account');
-      const modeProof = [proof[0], 'account', null, ...proof.slice(3)];
+      const modeProof = [proof[0], 'account', proof[2], ...proof.slice(3)];
       if (!sameProof(modeProof, inspectOwnedAccountStorage(expected).proof) || !guard()) throw new JournalConflict();
     }
     // A retry after a partial write follows the same strict publication as
