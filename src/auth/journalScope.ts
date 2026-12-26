@@ -14,7 +14,11 @@ export class JournalConflict extends Error {}
 
 // A startup recovery screen can describe only these verified failure classes.
 // Do not forward storage errors, journal metadata, identities or credentials.
-export type JournalStartupFailureReason = 'lock-unavailable' | 'blocked';
+export type JournalStartupFailureReason = 'lock-unavailable' | 'blocked' |
+  'scope-invalid' | 'storage-unreadable' | 'identity-conflict' |
+  'credential-unverified' | 'owner-mismatch' | 'journal-invalid' |
+  'legacy-migration-unverified' | 'quarantine-unverified' |
+  'scope-publication-unverified' | 'storage-changed';
 export class JournalStartupFailure extends JournalConflict {
   constructor(readonly reason: JournalStartupFailureReason) { super(); }
 }
@@ -23,23 +27,40 @@ export function withJournalLock<T>(task: () => T | Promise<T>): Promise<T> {
   if (typeof navigator === 'undefined' || !navigator.locks?.request) return Promise.reject(new JournalConflict());
   return navigator.locks.request(LOCK, { mode: 'exclusive' }, task);
 }
-function getScope(): Scope | null {
-  const raw = localStorage.getItem(JOURNAL_SCOPE_KEY);
+// Existing storage operations retain their original errors outside startup.
+function startupBoundary<T>(startup: boolean, reason: JournalStartupFailureReason, operation: () => T): T {
+  try { return operation(); }
+  catch (error) {
+    if (startup && !(error instanceof JournalStartupFailure)) throw new JournalStartupFailure(reason);
+    throw error;
+  }
+}
+function conflict(startup: boolean, reason: JournalStartupFailureReason): never {
+  throw startup ? new JournalStartupFailure(reason) : new JournalConflict();
+}
+function readStorage(key: string, startup: boolean): string | null {
+  return startupBoundary(startup, 'storage-unreadable', () => localStorage.getItem(key));
+}
+function getScope(startup = false): Scope | null {
+  const raw = readStorage(JOURNAL_SCOPE_KEY, startup);
   if (raw===null) return null;
-  const scope = JSON.parse(raw) as Scope;
+  const scope = startupBoundary(startup, 'scope-invalid', () => JSON.parse(raw) as Scope);
   if (typeof scope?.generation!=='string' || !scope.generation ||
       !['guest', 'account', 'locked-account', 'choice', 'blocked'].includes(scope.mode) ||
       (scope.mode==='account'||scope.mode==='locked-account'
-        ? typeof scope.accountId!=='string'||!scope.accountId : scope.accountId!==null)) throw new JournalConflict();
+        ? typeof scope.accountId!=='string'||!scope.accountId : scope.accountId!==null)) conflict(startup, 'scope-invalid');
   return scope;
 }
-function identity(): Pick<Scope, 'mode' | 'accountId'> {
-  const mode = localStorage.getItem(MODE_KEY);
-  const rawSession=localStorage.getItem(SESSION_KEY);
+function identity(startup = false): Pick<Scope, 'mode' | 'accountId'> {
+  const mode = readStorage(MODE_KEY, startup);
+  const rawSession=readStorage(SESSION_KEY, startup);
   // Unlike the historical convenience loader, provenance checks must not
   // silently equate an unreadable/malformed session with no session.
-  const session = rawSession===null ? null : JSON.parse(rawSession) as CarySession;
-  if(rawSession!==null&&(!session||typeof session.user?.id!=='string'||!session.user.id))return {mode:'blocked',accountId:null};
+  const session = rawSession===null ? null : startupBoundary(startup, 'credential-unverified', () => JSON.parse(rawSession) as CarySession);
+  if(rawSession!==null&&(!session||typeof session.user?.id!=='string'||!session.user.id)){
+    if (startup) conflict(true, 'credential-unverified');
+    return {mode:'blocked',accountId:null};
+  }
   if (mode === 'account' && session?.user?.id) return { mode, accountId: session.user.id };
   if (mode === 'guest' && !session) return { mode, accountId: null };
   if (!mode && !session) return { mode: 'choice', accountId: null };
@@ -71,18 +92,18 @@ export function scopedJournal<T>(expected: Scope | undefined, task: () => T | Pr
     return task();
   });
 }
-export function readJournal(): CaryMemorySnapshot {
+export function readJournal(startup = false): CaryMemorySnapshot {
   // Refuse to overwrite any structurally malformed persisted array if startup
   // migration cannot repair it. A blocked read also propagates.
-  const validated = { moments: loadPersistedMoments(), checkIns: loadPersistedCheckIns() };
+  const validated = startupBoundary(startup, 'storage-unreadable', () => ({ moments: loadPersistedMoments(), checkIns: loadPersistedCheckIns() }));
   for (const [current, rows] of [
     ['nimmapp_moments_v2', validated.moments],
     ['nimmapp_checkins_v2', validated.checkIns],
   ] as const) {
-    const raw = localStorage.getItem(current);
+    const raw = readStorage(current, startup);
     if (raw !== null) {
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed) || parsed.length !== rows.length) throw new JournalConflict();
+      const parsed = startupBoundary(startup, 'journal-invalid', () => JSON.parse(raw));
+      if (!Array.isArray(parsed) || parsed.length !== rows.length) conflict(startup, 'journal-invalid');
     }
   }
   return validated;
@@ -95,29 +116,30 @@ const ACCOUNT_PROOF_KEYS = [JOURNAL_SCOPE_KEY, MODE_KEY, SESSION_KEY,
 function sameProof(a: AccountStorageProof, b: AccountStorageProof): boolean {
   return a.length === b.length && a.every((value, i) => value === b[i]);
 }
-function inspectOwnedAccountStorage(expected: Scope): { credential: CarySession | null; proof: AccountStorageProof } {
-  const proof = ACCOUNT_PROOF_KEYS.map(key => localStorage.getItem(key));
-  const actual = getScope();
+function inspectOwnedAccountStorage(expected: Scope, startup = false): { credential: CarySession | null; proof: AccountStorageProof } {
+  const proof = ACCOUNT_PROOF_KEYS.map(key => readStorage(key, startup));
+  const actual = getScope(startup);
   // Older shells could remove the mode after a failed refresh or logout
   // even when removal of the previous session failed. A retained credential
   // is evidence only, never a usable session without an explicit mode.
   if (!actual || !expected.accountId ||
       (expected.mode !== 'account' && expected.mode !== 'locked-account') ||
       actual.generation !== expected.generation || actual.mode !== expected.mode ||
-      actual.accountId !== expected.accountId || (proof[1] !== 'account' && proof[1] !== null)) throw new JournalConflict();
+      actual.accountId !== expected.accountId) conflict(startup, 'storage-changed');
+  if (proof[1] !== 'account' && proof[1] !== null) conflict(startup, 'identity-conflict');
   // Read denial happened outside this catch. Only readable malformed/missing
   // credentials can be recovered, and only by the already established owner.
   let parsed: CarySession | null = null;
   try { parsed = proof[2] === null ? null : JSON.parse(proof[2]); } catch { /* locked reauth */ }
   const owner = parsed?.user?.id;
-  if (typeof owner === 'string' && owner && owner !== expected.accountId) throw new JournalConflict();
+  if (typeof owner === 'string' && owner && owner !== expected.accountId) conflict(startup, 'owner-mismatch');
   // When the mode is absent, any retained raw session must be structurally
   // valid and match the proven owner exactly. Never recover malformed or
   // ambiguous retained identity evidence, even if it is readable.
   if (proof[1] === null && proof[2] !== null &&
-      (!validAccountCredential(parsed) || parsed.user.id !== expected.accountId)) throw new JournalConflict();
-  readJournal();
-  if (!sameProof(proof, ACCOUNT_PROOF_KEYS.map(key => localStorage.getItem(key)))) throw new JournalConflict();
+      (!validAccountCredential(parsed) || parsed.user.id !== expected.accountId)) conflict(startup, 'credential-unverified');
+  readJournal(startup);
+  if (!sameProof(proof, ACCOUNT_PROOF_KEYS.map(key => readStorage(key, startup)))) conflict(startup, 'storage-changed');
   return {credential:proof[1] === 'account' && validAccountCredential(parsed) ? parsed : null, proof};
 }
 function clearJournal() {
@@ -129,14 +151,14 @@ function clearJournal() {
 /** Legacy device-global account records lack trusted identity provenance.
  * Preserve exact raw bytes locally, without loading or sending them. A failed
  * copy leaves the source untouched and prevents activating the new scope. */
-function quarantineUnclaimedJournal() {
+function quarantineUnclaimedJournal(startup = false) {
   const keys = [...JOURNAL_STORAGE_KEYS, BASELINE_KEY, 'nimmapp_cloud_sync_baseline_v1'];
   const original = keys.flatMap(key => {
-    const raw = localStorage.getItem(key);
+    const raw = readStorage(key, startup);
     return raw === null ? [] : [{ key, raw }];
   });
   if (!original.length) return;
-  const previous = JSON.parse(localStorage.getItem(JOURNAL_QUARANTINE_KEY) ?? '[]');
+  const previous = JSON.parse(readStorage(JOURNAL_QUARANTINE_KEY, startup) ?? '[]');
   if (!Array.isArray(previous) || !previous.every(item => item && typeof item.key === 'string' && typeof item.raw === 'string')) throw new JournalConflict();
   const next = [...previous];
   for (const item of original) if (!next.some(old => old.key === item.key && old.raw === item.raw)) next.push(item);
@@ -170,39 +192,39 @@ export function initializeScope(isActive: () => boolean = () => true): Promise<S
     // A fatal startup can occur while waiting for the lock. Never start the
     // migration after that point; the synchronous ownership check is unchanged.
     if (!isActive()) throw new JournalConflict();
-    const existing = getScope();
+    const existing = getScope(true);
     // Only a structurally validated, persisted blocked generation proves this
     // is a persistent lockout. Neither a malformed record nor ambiguous
     // identity is enough to classify it that way.
     if (existing?.mode === 'blocked') throw new JournalStartupFailure('blocked');
     if (existing?.mode === 'account' || existing?.mode === 'locked-account') {
-      const {credential} = inspectOwnedAccountStorage(existing);
+      const {credential} = inspectOwnedAccountStorage(existing, true);
       if (!isActive()) throw new JournalConflict();
-      if (existing.mode === 'account' && !credential) return putScope('locked-account', existing.accountId);
+      if (existing.mode === 'account' && !credential) return startupBoundary(true, 'scope-publication-unverified', () => putScope('locked-account', existing.accountId));
       return existing;
     }
-    const id = identity();
+    const id = identity(true);
     if (existing) {
       if (existing.mode !== id.mode || existing.accountId !== id.accountId)
-        throw new JournalConflict();
+        throw new JournalStartupFailure('identity-conflict');
       // Guest-only validation retains the prior local recovery semantics.
       migrateLegacyStorage(false);
       return existing;
     }
-    if (id.mode === 'blocked') throw new JournalConflict();
+    if (id.mode === 'blocked') throw new JournalStartupFailure('identity-conflict');
     if (id.mode === 'guest') {
       // Only a returning unambiguous guest can carry device-local history.
       // A prior sync baseline is evidence the device-global history may
       // belong to an account even if an old app subsequently wrote guest mode.
-      if (localStorage.getItem('nimmapp_cloud_sync_baseline_v1') !== null ||
-          localStorage.getItem(BASELINE_KEY) !== null) quarantineUnclaimedJournal();
-      else if (!migrateLegacyStorage(true)) throw new JournalConflict();
+      if (readStorage('nimmapp_cloud_sync_baseline_v1', true) !== null ||
+          readStorage(BASELINE_KEY, true) !== null) startupBoundary(true, 'quarantine-unverified', () => quarantineUnclaimedJournal(true));
+      else if (!migrateLegacyStorage(true)) throw new JournalStartupFailure('legacy-migration-unverified');
     } else {
-      quarantineUnclaimedJournal();
+      startupBoundary(true, 'quarantine-unverified', () => quarantineUnclaimedJournal(true));
     }
-    const currentIdentity = identity();
-    if (currentIdentity.mode !== id.mode || currentIdentity.accountId !== id.accountId) throw new JournalConflict();
-    return putScope(id.mode, id.accountId);
+    const currentIdentity = identity(true);
+    if (currentIdentity.mode !== id.mode || currentIdentity.accountId !== id.accountId) throw new JournalStartupFailure('storage-changed');
+    return startupBoundary(true, 'scope-publication-unverified', () => putScope(id.mode, id.accountId));
   });
 }
 export function transitionScope(expected: Scope | undefined, mode: 'guest' | 'account' | 'choice', session: CarySession | null, guard: () => boolean = () => true): Promise<Scope> {

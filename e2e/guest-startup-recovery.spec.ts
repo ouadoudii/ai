@@ -15,14 +15,14 @@ const meal = JSON.stringify([{id:'startup-synthetic-meal',title:'SYNTHETIC_PRIVA
 const auth = {access_token:'SECRET_SYNTHETIC_TOKEN',refresh_token:'SECRET_SYNTHETIC_REFRESH',expires_at:4102444800,user:{id:'startup-synthetic-account',email:'startup@example.invalid'}};
 const guest = {[M]:'guest',[S]:scope('guest'),[J]:meal,[C]:'[]','cary_storage_schema_v3':'done','rhythm_guest_meal_first_v1':'true','rhythm_voice_entry_seen_v1':'true','cary_onboarding_v2_complete':'true'};
 type Lang = 'ar'|'en';
-type Fault = 'missing-lock'|'rejected-lock'|'sync-lock-throw'|'quarantine-fail'|'transition-fail'|'language-unreadable';
-type Reason = 'lock'|'blocked'|'generic';
+type Fault = 'missing-lock'|'rejected-lock'|'sync-lock-throw'|'quarantine-fail'|'transition-fail'|'language-unreadable'|'scope-read-denied'|'scope-write-noop'|'scope-write-throw'|'proof-drift';
+type Reason = 'lock'|'blocked'|'generic'|'scope-invalid'|'storage-unreadable'|'identity-conflict'|'credential-unverified'|'owner-mismatch'|'journal-invalid'|'legacy-migration-unverified'|'quarantine-unverified'|'scope-publication-unverified'|'storage-changed';
 const rawCopy:Record<Lang,Record<Reason|string,string>> = {
-  en:{title:'Journal could not open safely',lock:'The browser could not acquire the protection needed to access this journal.',blocked:'Reloading alone does not unlock a blocked journal.',generic:'Journal storage is unavailable or could not be verified.',preservation:'Do not clear browser data or uninstall the app',reload:'Reload page'},
-  ar:{title:'تعذّر فتح السجل بأمان',lock:'تعذّر على المتصفح تفعيل الحماية اللازمة للوصول إلى السجل.',blocked:'إعادة تحميل الصفحة وحدها لا تزيل هذا الحظر.',generic:'تخزين السجل غير متاح أو تعذّر التحقق منه.',preservation:'لا تمسح بيانات المتصفح ولا تزل التطبيق',reload:'إعادة تحميل الصفحة'},
+  en:{'scope-invalid':'The saved journal access record is invalid.','storage-unreadable':'The browser did not allow the app to read required local storage.','identity-conflict':'The saved access mode and journal access record could not be reconciled safely.','credential-unverified':'The saved sign-in information could not be verified safely.','owner-mismatch':'The saved sign-in information does not match the established journal owner.','journal-invalid':'The stored journal entries could not be validated.','legacy-migration-unverified':'The app could not verify the upgrade of older journal storage.','quarantine-unverified':'The app could not verify safe separation of previously unassigned journal data.','scope-publication-unverified':'The app could not verify that its journal access record was saved.','storage-changed':'The journal access information changed during verification.',title:'Journal could not open safely',lock:'The browser could not acquire the protection needed to access this journal.',blocked:'Reloading alone does not unlock a blocked journal.',generic:'Journal storage is unavailable or could not be verified.',preservation:'Do not clear browser data or uninstall the app',reload:'Reload page'},
+  ar:{'scope-invalid':'سجل صلاحية الوصول المحفوظ غير صالح.','storage-unreadable':'لم يسمح المتصفح للتطبيق بقراءة التخزين المحلي المطلوب.','identity-conflict':'تعذّر التوفيق بأمان بين وضع الوصول المحفوظ وسجل صلاحية الوصول.','credential-unverified':'تعذّر التحقق بأمان من معلومات تسجيل الدخول المحفوظة.','owner-mismatch':'معلومات تسجيل الدخول المحفوظة لا تتطابق مع مالك السجل المحدد سابقًا.','journal-invalid':'تعذّر التحقق من صحة بيانات السجل المحفوظة.','legacy-migration-unverified':'تعذّر على التطبيق التحقق من ترقية تخزين السجل القديم.','quarantine-unverified':'تعذّر على التطبيق التحقق من الفصل الآمن لبيانات السجل التي لم يُحدد مالكها سابقًا.','scope-publication-unverified':'تعذّر على التطبيق التحقق من حفظ سجل صلاحية الوصول.','storage-changed':'تغيّرت معلومات الوصول إلى السجل أثناء التحقق.',title:'تعذّر فتح السجل بأمان',lock:'تعذّر على المتصفح تفعيل الحماية اللازمة للوصول إلى السجل.',blocked:'إعادة تحميل الصفحة وحدها لا تزيل هذا الحظر.',generic:'تخزين السجل غير متاح أو تعذّر التحقق منه.',preservation:'لا تمسح بيانات المتصفح ولا تزل التطبيق',reload:'إعادة تحميل الصفحة'},
 };
 
-const snapshot = (page:Page)=>page.evaluate(keys=>Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)])),keys);
+const snapshot = (page:Page)=>page.evaluate(keys=>(window as Window & { startupSnapshot?:()=>Record<string,string|null> }).startupSnapshot?.() ?? Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)])),keys);
 const writes = (page:Page)=>page.evaluate(()=> (window as Window & { startupWrites?: string[][] }).startupWrites);
 const setFault = (page:Page,fault:Fault|null)=>page.evaluate(value=>value?sessionStorage.setItem('test-startup-fault',value):sessionStorage.removeItem('test-startup-fault'),fault);
 
@@ -45,13 +45,15 @@ async function prepare(page:Page, context:BrowserContext, baseURL:string, langua
     localStorage.setItem('rhythm_ui_language_v2',language);
   },{seed,language});
   if(fault)await setFault(page,fault);
-  await page.addInitScript(({keys,J,Q,LANG})=>{
-    const w=window as Window & { startupWrites?: string[][] };
+  await page.addInitScript(({keys,J,Q,S,LANG,BASE})=>{
+    const w=window as Window & { startupWrites?: string[][]; startupSnapshot?:()=>Record<string,string|null> };
     w.startupWrites=[];
     const originalSet=Storage.prototype.setItem, originalRemove=Storage.prototype.removeItem, originalGet=Storage.prototype.getItem;
+    w.startupSnapshot=()=>Object.fromEntries(keys.map(key=>[key,originalGet.call(localStorage,key)]));
+    let baselineReads=0;
     const fault=()=>sessionStorage.getItem('test-startup-fault');
     Storage.prototype.setItem=function(key,value){
-      if(this===localStorage){w.startupWrites!.push(['set',key]);if(key===Q&&fault()==='quarantine-fail')throw new DOMException('SECRET_SYNTHETIC_QUOTA','QuotaExceededError');}
+      if(this===localStorage){w.startupWrites!.push(['set',key]);if(key===S&&fault()==='scope-write-noop')return; if(key===S&&fault()==='scope-write-throw')throw new Error('SECRET_SCOPE_WRITE'); if(key===Q&&fault()==='quarantine-fail')throw new DOMException('SECRET_SYNTHETIC_QUOTA','QuotaExceededError');}
       return originalSet.call(this,key,value);
     };
     Storage.prototype.removeItem=function(key){
@@ -59,13 +61,15 @@ async function prepare(page:Page, context:BrowserContext, baseURL:string, langua
       return originalRemove.call(this,key);
     };
     Storage.prototype.getItem=function(key){
+      if(this===localStorage&&key===S&&fault()==='scope-read-denied')throw new Error('SECRET_SCOPE_READ');
+      if(this===localStorage&&key===BASE&&fault()==='proof-drift'&&++baselineReads===2)return 'SECRET_CHANGED_PROOF';
       if(this===localStorage&&key===LANG&&fault()==='language-unreadable')throw new Error('SECRET_LANGUAGE_GETTER');
       return originalGet.call(this,key);
     };
     if(fault()==='missing-lock')Object.defineProperty(navigator,'locks',{value:undefined,configurable:true});
     if(fault()==='rejected-lock')Object.defineProperty(navigator,'locks',{value:{request:()=>Promise.reject(new Error('SECRET_LOCK_REJECTION'))},configurable:true});
     if(fault()==='sync-lock-throw')Object.defineProperty(navigator,'locks',{value:{request:()=>{throw new Error('SECRET_SYNC_LOCK_REJECTION');}},configurable:true});
-  },{keys,J,Q,LANG});
+  },{keys,J,Q,S,LANG,BASE});
   return requests;
 }
 
@@ -84,7 +88,10 @@ async function expectRecovery(page:Page, language:Lang, reason:Reason) {
   await expect(alert.getByRole('heading',{name:copy.title,exact:true})).toBeVisible();
   await expect(alert).toContainText(copy[reason]);
   await expect(alert).toContainText(copy.preservation);
-  for(const other of (['lock','blocked','generic'] as const).filter(other=>other!==reason))await expect(alert).not.toContainText(copy[other]);
+  await expect(page.locator('#rhythm-startup-reason')).toHaveText(reason==='lock'?'lock-unavailable':reason==='generic'?'unknown':reason);
+  const meta=await page.locator('meta[name="rhythm-build-sha"]').getAttribute('content');
+  await expect(page.locator('#rhythm-startup-build')).toHaveText(meta&&/^[a-f0-9]{40}$/.test(meta)?meta:language==='en'?'unavailable':'غير متاح');
+  for(const other of Object.keys(copy).filter(other=>!['title','preservation','reload',reason].includes(other)))await expect(alert).not.toContainText(copy[other]);
   await expect(recovery.getByRole('button')).toHaveCount(1);
   await expect(recovery.getByRole('button',{name:copy.reload,exact:true})).toBeEnabled();
   await expect(page.locator('#root')).not.toBeVisible();
@@ -105,16 +112,25 @@ async function expectRecovery(page:Page, language:Lang, reason:Reason) {
   return recovery;
 }
 
+const accountSeed={[M]:'account',[A]:JSON.stringify(auth),[S]:scope('account',auth.user.id),[J]:meal,[C]:'[]'};
+const accountWithoutMode = Object.fromEntries(Object.entries(accountSeed).filter(([key])=>key!==M));
 const cases:{label:string,seed:Record<string,string>,fault?:Fault,reason:Reason,expectedWrites?:string[][]}[]=[
   {label:'missing Web Locks',seed:guest,fault:'missing-lock',reason:'lock'},
   {label:'rejected Web Locks',seed:guest,fault:'rejected-lock',reason:'lock'},
   {label:'synchronous lock acquisition exception',seed:guest,fault:'sync-lock-throw',reason:'lock'},
-  {label:'identity mismatch',seed:{...guest,[M]:'account',[A]:JSON.stringify(auth)},reason:'generic'},
-  {label:'malformed scope',seed:{...guest,[S]:'{bad-json'},reason:'generic'},
-  {label:'invalid purported blocked scope',seed:{...guest,[S]:scope('blocked','invalid-account')},reason:'generic'},
-  {label:'owned corrupt V2 cache',seed:{[M]:'account',[A]:JSON.stringify(auth),[S]:scope('account',auth.user.id),[J]:'[{"id":"corrupt"}]',[C]:'[]',[BASE]:'{"synthetic":true}'},reason:'generic'},
-  {label:'invalid unscoped legacy guest',seed:{[M]:'guest',[V1]:'[{"id":"unrecognized"}]'},reason:'generic'},
-  {label:'quarantine quota failure',seed:{[M]:'guest',[J]:meal,[C]:'[]',[BASE]:'{"synthetic":true}'},fault:'quarantine-fail',reason:'generic',expectedWrites:[['set',Q]]},
+  {label:'identity mismatch',seed:{...guest,[M]:'account',[A]:JSON.stringify(auth)},reason:'identity-conflict'},
+  {label:'malformed scope',seed:{...guest,[S]:'{bad-json'},reason:'scope-invalid'},
+  {label:'invalid purported blocked scope',seed:{...guest,[S]:scope('blocked','invalid-account')},reason:'scope-invalid'},
+  {label:'owned corrupt V2 cache',seed:{[M]:'account',[A]:JSON.stringify(auth),[S]:scope('account',auth.user.id),[J]:'[{"id":"corrupt"}]',[C]:'[]',[BASE]:'{"synthetic":true}'},reason:'journal-invalid'},
+  {label:'invalid unscoped legacy guest',seed:{[M]:'guest',[V1]:'[{"id":"unrecognized"}]'},reason:'legacy-migration-unverified'},
+  {label:'quarantine quota failure',seed:{[M]:'guest',[J]:meal,[C]:'[]',[BASE]:'{"synthetic":true}'},fault:'quarantine-fail',reason:'quarantine-unverified',expectedWrites:[['set',Q]]},
+  {label:'scope read denied',seed:accountSeed,fault:'scope-read-denied',reason:'storage-unreadable'},
+  {label:'unverified retained credential',seed:{...accountWithoutMode,[A]:'{bad'},reason:'credential-unverified'},
+  {label:'foreign owner',seed:{...accountSeed,[A]:JSON.stringify({...auth,user:{id:'SECRET_FOREIGN_OWNER'}})},reason:'owner-mismatch'},
+  {label:'account mode conflict',seed:{...accountSeed,[M]:'guest'},reason:'identity-conflict'},
+  {label:'scope publication no-op',seed:{[M]:'guest',[J]:meal,[C]:'[]','cary_storage_schema_v3':'done'},fault:'scope-write-noop',reason:'scope-publication-unverified',expectedWrites:[['set',S]]},
+  {label:'scope publication throws',seed:{...accountSeed,[A]:'{bad'},fault:'scope-write-throw',reason:'scope-publication-unverified',expectedWrites:[['set',S]]},
+  {label:'account proof drift',seed:accountSeed,fault:'proof-drift',reason:'storage-changed'},
 ];
 for(const lang of ['en','ar'] as const){
   for(const spec of cases){
@@ -202,7 +218,7 @@ test('unreadable language storage defaults to Arabic recovery, not leaked except
   const requests=await prepare(page,context,baseURL!,'en',{...guest,[S]:'{bad-json'},'language-unreadable');
   const before=await snapshot(page);
   await page.goto('/');
-  await expectRecovery(page,'ar','generic');
+  await expectRecovery(page,'ar','scope-invalid');
   expect(await snapshot(page)).toEqual(before);
   expect(await writes(page)).toEqual([]);
   expect(requests).toEqual([]);
