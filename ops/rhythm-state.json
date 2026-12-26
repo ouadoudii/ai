@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 596,
-  "head": "8b5b5c486bac3c4a5a6002caddfecfb5c8a1d27a",
-  "base": "94768012325be7c4e090fa9cac63b7c9ebea9250",
-  "tree": "8905f81f65ea4caabb3e9f9fc54c8d4869f58f6a",
-  "branch": "fix/549-account-legacy-session-recovery",
-  "owner": "d76c8513-4015-4652-845d-ba942312cde3",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "a56ec5d8a2dbfef541fa19e1bddf3a767f25d3e2",
+  "tree": null,
+  "branch": "fix/549-journal-optional-tags-safety",
+  "owner": "0299388f-e775-4ed8-a78a-7a7821e61f77",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-ACCOUNT-LEGACY-SESSION-RECOVERY-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-596-retained-legacy-session-independent-20261226T174019Z",
-    "unit": 2155,
-    "browser": 192
-  },
-  "ci": {
-    "run": 51983338921,
-    "conclusion": "success",
-    "jobs": [
-      160724661394,
-      160724661096,
-      160724965947,
-      160737914647
-    ]
-  },
-  "merge": "a56ec5d8a2dbfef541fa19e1bddf3a767f25d3e2",
-  "deployment": "dpl_6FdaFTYB1s3nHwAVJKN89BRHLUdR",
-  "smoke": 51988398875,
-  "mainCi": 51988152194
+    "backlog": "RHY-549-JOURNAL-OPTIONAL-TAGS-SAFETY-01"
+  }
 }
