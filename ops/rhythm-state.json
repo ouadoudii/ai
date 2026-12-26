@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 593,
-  "head": "e408e546e4c2705d043bf1058fc21fdffa16601a",
-  "base": "7b72ab11881b47e0372365c7633d9139361763f7",
-  "tree": "51d6fe92b64914d407eea07d23455ca17a08fac9",
-  "branch": "feat/549-account-journey-focus",
-  "owner": "5a9c311d-3fcf-4f23-b0a0-38cabcacf773",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "2431cf8a62bead975ffb851c7732fe917fa04dca",
+  "tree": null,
+  "branch": "fix/549-account-startup-reauth",
+  "owner": "d99c4b03-315c-4f1a-bad7-c811bf9fe6ec",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-ACCOUNT-JOURNEY-FOCUS-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-593-account-focus-independent-20261226T005747Z",
-    "unit": 2070,
-    "browser": 166
-  },
-  "ci": {
-    "run": 51872186494,
-    "conclusion": "success",
-    "jobs": [
-      160371778599,
-      160371778914,
-      160372038011,
-      160384061151
-    ]
-  },
-  "merge": "2431cf8a62bead975ffb851c7732fe917fa04dca",
-  "deployment": "dpl_ED5jm9NwPrkgHyUhL1mXoAuYVm5r",
-  "smoke": 51877823635,
-  "mainCi": 51877592948
+    "backlog": "RHY-549-ACCOUNT-STARTUP-REAUTH-01"
+  }
 }
