@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 598,
   "head": "3b64a26e3f69aac9a96a59d3f96cf8f50566441f",
   "base": "0b061d9d680d4fb8bdf0d572606c654a70f4ee24",
   "tree": "8249fd3bd4f661dbc54734f7e62f76dd3a27a345",
   "branch": "fix/549-journal-startup-diagnostics",
-  "owner": "c601f227-9c2d-42fe-8870-596271875723",
+  "owner": "bcdac673-d721-4c54-b48c-90e169859464",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-JOURNAL-STARTUP-DIAGNOSTICS-01"
@@ -17,5 +17,15 @@
     "run": "qa-598-readonly-approval-3b64a26e-ci52009455211",
     "unit": 2178,
     "browser": 180
+  },
+  "ci": {
+    "run": 52009455211,
+    "conclusion": "success",
+    "jobs": [
+      160808147648,
+      160808147887,
+      160808469329,
+      160817392412
+    ]
   }
 }
