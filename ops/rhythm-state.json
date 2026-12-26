@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-JOURNAL-STARTUP-DIAGNOSTICS-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-598-readonly-approval-3b64a26e-ci52009455211",
+    "unit": 2178,
+    "browser": 180
   }
 }
