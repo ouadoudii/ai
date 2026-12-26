@@ -1,5 +1,5 @@
 import { afterEach,beforeEach,describe,expect,it,vi } from 'vitest';
-import { type Scope, transitionScope, reauthenticateScope } from '../../../src/auth/journalScope';
+import { type Scope, transitionScope, reauthenticateScope, prepareLockedReauthentication } from '../../../src/auth/journalScope';
 import { personalContextKey, LEGACY_COACH_SESSION_KEY, LEGACY_INTRO_PROFILE_KEY } from '../../../src/auth/personalContext';
 import { readCoachSession,writeCoachSession } from '../../../src/utils/coachSession';
 import { createIntroProfileDraft, loadIntroProfile, safeIntroProfileDraft, saveIntroProfile } from '../../../src/utils/introProfile';
@@ -53,8 +53,9 @@ describe('owner-scoped personal context',()=>{
     values.set('nimmapp_journal_scope_v1',JSON.stringify(locked));
     await expect(readCoachSession(locked)).rejects.toThrow();
     await expect(loadIntroProfile(locked)).rejects.toThrow();
-    await expect(reauthenticateScope(locked,session('other-account'),()=>true)).rejects.toThrow();
-    const restored=await reauthenticateScope(locked,session('synthetic-a'),()=>true);
+    const proof=await prepareLockedReauthentication(locked,()=>true);
+    await expect(reauthenticateScope(locked,session('other-account'),()=>true,proof)).rejects.toThrow();
+    const restored=await reauthenticateScope(locked,session('synthetic-a'),()=>true,proof);
     expect(await readCoachSession(restored)).toEqual([chat('A retained')]);
     expect((await loadIntroProfile(restored))?.rawIntro).toBe('A retained profile');
   });

@@ -1,5 +1,5 @@
 import { clearUnscopedJournalStorage, JOURNAL_STORAGE_KEYS } from './journalStorageIsolation';
-import { getValidStoredSession, type CarySession } from './supabaseAuth';
+import { refreshSession, type CarySession } from './supabaseAuth';
 import { loadPersistedCheckIns, loadPersistedMoments, migrateLegacyStorage } from '../storageMigration';
 import type { CaryMemorySnapshot } from './caryCloudMemory';
 
@@ -87,6 +87,31 @@ export function readJournal(): CaryMemorySnapshot {
   }
   return validated;
 }
+// A known account can be locked without interpreting a lost credential as a
+// new identity. Keep this proof only in memory; no journal bytes reach auth.
+type AccountStorageProof = readonly (string | null)[];
+const ACCOUNT_PROOF_KEYS = [JOURNAL_SCOPE_KEY, MODE_KEY, SESSION_KEY,
+  'nimmapp_moments_v2', 'nimmapp_checkins_v2', BASELINE_KEY] as const;
+function sameProof(a: AccountStorageProof, b: AccountStorageProof): boolean {
+  return a.length === b.length && a.every((value, i) => value === b[i]);
+}
+function inspectOwnedAccountStorage(expected: Scope): { credential: CarySession | null; proof: AccountStorageProof } {
+  const proof = ACCOUNT_PROOF_KEYS.map(key => localStorage.getItem(key));
+  const actual = getScope();
+  if (!actual || !expected.accountId ||
+      (expected.mode !== 'account' && expected.mode !== 'locked-account') ||
+      actual.generation !== expected.generation || actual.mode !== expected.mode ||
+      actual.accountId !== expected.accountId || proof[1] !== 'account') throw new JournalConflict();
+  // Read denial happened outside this catch. Only readable malformed/missing
+  // credentials can be recovered, and only by the already established owner.
+  let parsed: CarySession | null = null;
+  try { parsed = proof[2] === null ? null : JSON.parse(proof[2]); } catch { /* locked reauth */ }
+  const owner = parsed?.user?.id;
+  if (typeof owner === 'string' && owner && owner !== expected.accountId) throw new JournalConflict();
+  readJournal();
+  if (!sameProof(proof, ACCOUNT_PROOF_KEYS.map(key => localStorage.getItem(key)))) throw new JournalConflict();
+  return {credential:validAccountCredential(parsed) ? parsed : null, proof};
+}
 function clearJournal() {
   clearUnscopedJournalStorage();
   localStorage.removeItem(BASELINE_KEY);
@@ -142,19 +167,18 @@ export function initializeScope(isActive: () => boolean = () => true): Promise<S
     // is a persistent lockout. Neither a malformed record nor ambiguous
     // identity is enough to classify it that way.
     if (existing?.mode === 'blocked') throw new JournalStartupFailure('blocked');
+    if (existing?.mode === 'account' || existing?.mode === 'locked-account') {
+      const {credential} = inspectOwnedAccountStorage(existing);
+      if (!isActive()) throw new JournalConflict();
+      if (existing.mode === 'account' && !credential) return putScope('locked-account', existing.accountId);
+      return existing;
+    }
     const id = identity();
     if (existing) {
-      if (existing.mode === 'locked-account' && existing.accountId) return existing;
       if (existing.mode !== id.mode || existing.accountId !== id.accountId)
         throw new JournalConflict();
-      if(existing.mode==='account'){
-        // A corrupt owned cache is not a user deletion. Do not sanitize it:
-        // cloud baseline comparison could turn dropped rows into tombstones.
-        readJournal();
-      }else{
-        // Guest-only validation retains the prior local recovery semantics.
-        migrateLegacyStorage(false);
-      }
+      // Guest-only validation retains the prior local recovery semantics.
+      migrateLegacyStorage(false);
       return existing;
     }
     if (id.mode === 'blocked') throw new JournalConflict();
@@ -202,18 +226,24 @@ export function restoreScopeSession(expected: Scope): Promise<ScopeRestoration> 
     // StrictMode or two startup tabs may both observe the same failed refresh.
     // Once locked, both see the reauthentication path without reusing a token.
     if (current?.mode === 'locked-account' && current.accountId === expected.accountId &&
-        expected.mode === 'account') return {scope:current,session:null};
-    assertScope(expected);
+        expected.mode === 'account') {
+      inspectOwnedAccountStorage(current);
+      return {scope:current,session:null};
+    }
     if (expected.mode !== 'account' || !expected.accountId) throw new JournalConflict();
-    const before = localStorage.getItem(SESSION_KEY);
+    const {credential, proof} = inspectOwnedAccountStorage(expected);
+    const before = proof[2];
     let session: CarySession | null = null;
-    try {
-      // Refresh tokens rotate: another new-version tab must re-read after the
-      // preceding refresh completes rather than race with the same credential.
-      session = await getValidStoredSession(AbortSignal.timeout(10_000));
-    } catch { /* Preserve local cache and allow verified same-owner reauth. */ }
-    assertScope(expected);
-    if (localStorage.getItem(SESSION_KEY) !== before) throw new JournalConflict();
+    if (credential) {
+      try {
+        // Refresh tokens rotate: another new-version tab must re-read after
+        // the preceding refresh completes, under the same journal lock.
+        const expiresSoon = typeof credential.expires_at !== 'number' ||
+          !Number.isFinite(credential.expires_at) || credential.expires_at * 1000 < Date.now() + 60_000;
+        session = expiresSoon ? await refreshSession(credential, AbortSignal.timeout(10_000)) : credential;
+      } catch { /* Preserve local cache and allow verified same-owner reauth. */ }
+    }
+    if (!sameProof(proof, inspectOwnedAccountStorage(expected).proof)) throw new JournalConflict();
     if (!validAccountCredential(session) || session.user.id !== expected.accountId) {
       // Scope changes BEFORE any reauthentication UI is visible. The cache
       // remains intact and cannot be read, exported or synced while locked.
@@ -225,12 +255,21 @@ export function restoreScopeSession(expected: Scope): Promise<ScopeRestoration> 
     return {scope:expected,session};
   });
 }
-export function reauthenticateScope(expected: Scope, session: CarySession, guard: () => boolean): Promise<Scope> {
+export function prepareLockedReauthentication(expected: Scope, guard: () => boolean): Promise<AccountStorageProof> {
+  return withJournalLock(() => {
+    if (!guard() || expected.mode !== 'locked-account') throw new JournalConflict();
+    const {proof} = inspectOwnedAccountStorage(expected);
+    if (!guard()) throw new JournalConflict();
+    return proof;
+  });
+}
+export function reauthenticateScope(expected: Scope, session: CarySession, guard: () => boolean, proof: AccountStorageProof): Promise<Scope> {
   return withJournalLock(() => {
     const current=getScope();
     if (!guard() || expected.mode!=='locked-account' || current?.mode!=='locked-account' ||
         expected.generation!==current.generation || !expected.accountId ||
         current.accountId!==expected.accountId || !validAccountCredential(session) || session.user.id!==expected.accountId) throw new JournalConflict();
+    if (!sameProof(proof, inspectOwnedAccountStorage(expected).proof) || !guard()) throw new JournalConflict();
     const next=JSON.stringify(session);
     localStorage.setItem(SESSION_KEY,next);
     localStorage.setItem(MODE_KEY,'account');
