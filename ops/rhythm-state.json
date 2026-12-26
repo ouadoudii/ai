@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 593,
   "head": "e408e546e4c2705d043bf1058fc21fdffa16601a",
   "base": "7b72ab11881b47e0372365c7633d9139361763f7",
   "tree": "51d6fe92b64914d407eea07d23455ca17a08fac9",
   "branch": "feat/549-account-journey-focus",
-  "owner": "271e79d5-f794-47d6-83b6-06dc9b3b3cfb",
+  "owner": "5a9c311d-3fcf-4f23-b0a0-38cabcacf773",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-JOURNEY-FOCUS-01"
@@ -17,5 +17,15 @@
     "run": "qa-593-account-focus-independent-20261226T005747Z",
     "unit": 2070,
     "browser": 166
+  },
+  "ci": {
+    "run": 51872186494,
+    "conclusion": "success",
+    "jobs": [
+      160371778599,
+      160371778914,
+      160372038011,
+      160384061151
+    ]
   }
 }
