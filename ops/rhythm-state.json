@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-JOURNAL-OPTIONAL-TAGS-SAFETY-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-597-optional-tags-independent-20261226T191711Z",
+    "unit": 2173,
+    "browser": 132
   }
 }
