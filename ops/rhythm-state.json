@@ -3,19 +3,13 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 595,
-  "head": "ace16df80d4f2a9eb91beb1f6a23d09deb5601c7",
+  "head": "21d8b4f9057539ad77dc434b74153023737c2276",
   "base": "758d464b967730e0065cee6eb4da0a0452ee44cb",
-  "tree": "2fbdf010ed1fc2b647488bdc0a14dd369c85aa77",
+  "tree": "1ef5c28c63f1c48f9fc816dc138e2d17ad398f0f",
   "branch": "fix/549-account-legacy-logout-recovery",
   "owner": "d8836912-72b9-471b-828a-20cdcde9a14d",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-LEGACY-LOGOUT-RECOVERY-01"
-  },
-  "qa": {
-    "verdict": "HOLD",
-    "run": "qa-595-partial-retry-preimage-hold-20261226T094053Z",
-    "unit": 2115,
-    "browser": 0
   }
 }
