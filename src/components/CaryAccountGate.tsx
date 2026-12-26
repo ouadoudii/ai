@@ -13,6 +13,13 @@ const message=accountFeedbackText(c,messageKey);const error=accountFeedbackText(
 const emailInput=React.useRef<HTMLInputElement>(null);const passwordInput=React.useRef<HTMLInputElement>(null);
 React.useEffect(()=>{emailInput.current?.setCustomValidity(emailError);passwordInput.current?.setCustomValidity(passwordError)},[emailError,passwordError,screen]);
 const activeSubmission = React.useRef<symbol | null>(null);
+// Every gate mode can submit authentication. Invalidate synchronously on
+// unmount (including terminal startup/runtime recovery), not just account
+// restoration cleanup. A delayed response must not publish credentials
+// after this gate has lost authority. StrictMode's initial cleanup is safe:
+// no user submission exists until the mounted gate is interactive.
+React.useLayoutEffect(() => () => { activeSubmission.current = null; }, []);
+
 const invalidateSubmission = () => {
   activeSubmission.current = null;
   setBusy(false);

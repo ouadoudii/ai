@@ -85,6 +85,49 @@ for(const language of ['ar','en'] as const){
   const after=await bytes();expect(after.slice(2)).toEqual(changed.slice(2));
   expect(authBodies.map(body=>JSON.parse(body))).toEqual(Array(3).fill({email:'synthetic@example.invalid',password:'synthetic-pass'}));
  });
+ test(`${language} terminal unmount cancels pending same-owner login without publishing credentials`,async({page,context,baseURL})=>{
+  const origin=new URL(baseURL!).origin;let release:(()=>void)|undefined;let auth=0,cloud=0;
+  await context.route(url=>url.origin!==origin,async route=>{
+   const url=route.request().url();
+   if(url.includes('/auth/v1/token')){
+    auth++;await new Promise<void>(resolve=>{release=resolve});
+    return route.fulfill({status:200,json:session});
+   }
+   if(url.includes('/rest/v1/cary_memory'))cloud++;
+   return route.abort();
+  });
+  await context.addInitScript(({S,M,A,J,C,B,P,owner,raw,profile,language})=>{
+   if(localStorage.getItem(S)!==null)return;
+   localStorage.setItem(S,JSON.stringify({generation:'synthetic-g1',mode:'locked-account',accountId:owner}));
+   localStorage.setItem(M,'account');localStorage.setItem(A,'{broken');localStorage.setItem(J,raw);localStorage.setItem(C,'[]');localStorage.setItem(B,'{"moments":[],"checkIns":[]}');localStorage.setItem(P,profile);
+   localStorage.setItem('rhythm_ui_language_v2',language);
+   // Observe actual auth JSON consumption, then a later task after its
+   // promise continuations, rather than assuming a network response is enough.
+   const json=Response.prototype.json;
+   Response.prototype.json=async function(){
+    const result=await json.call(this);
+    if(this.url.includes('/auth/v1/token'))setTimeout(()=>{document.documentElement.dataset.syntheticAuthConsumed='true'},0);
+    return result;
+   };
+  },{S,M,A,J,C,B,P,owner,raw,profile,language});
+  await page.goto('/');await expect(page.getByRole('heading',{name:welcome})).toBeVisible();
+  const bytes=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),[S,...keys]);
+  const before=await bytes();
+  await page.getByLabel(ar?'البريد الإلكتروني':'Email address').fill('synthetic@example.invalid');
+  await page.getByLabel(ar?'كلمة المرور':'Password').fill('synthetic-pass');
+  await page.getByRole('button',{name:signin,exact:true}).click();
+  await expect.poll(()=>Boolean(release)).toBe(true);
+  await page.evaluate(()=>window.dispatchEvent(new ErrorEvent('error',{error:new Error('synthetic terminal error')})));
+  await expect(page.locator('#rhythm-fatal')).toBeVisible();
+  await expect(page.locator('#root')).toHaveAttribute('aria-hidden','true');
+  await expect(page.locator('#root')).toBeEmpty();
+  release!();
+  await expect(page.locator('html')).toHaveAttribute('data-synthetic-auth-consumed','true');
+  await page.evaluate(()=>navigator.locks.request('rhythm-device-journal-v1',()=>undefined));
+  expect(await bytes()).toEqual(before);
+  expect(auth).toBe(1);expect(cloud).toBe(0);
+  await expect(page.getByTestId('account-day-hub')).toHaveCount(0);
+ });
  test(`${language} conflicting owner, bad mode, corrupt journal, and denied read remain terminal`,async({page,context,baseURL})=>{
   const origin=new URL(baseURL!).origin;let remote=0;
   await context.route(url=>url.origin!==origin,route=>{if(/\/auth\/v1\/|\/rest\/v1\/cary_memory/.test(route.request().url()))remote++;return route.abort()});
