@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-JOURNEY-FOCUS-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-593-account-focus-independent-20261226T005747Z",
+    "unit": 2070,
+    "browser": 166
   }
 }
