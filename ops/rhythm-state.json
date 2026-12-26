@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "release",
-  "status": "RELEASE_CLAIMED",
+  "status": "MERGE_ATTEMPTED",
   "pr": 596,
   "head": "8b5b5c486bac3c4a5a6002caddfecfb5c8a1d27a",
   "base": "94768012325be7c4e090fa9cac63b7c9ebea9250",
