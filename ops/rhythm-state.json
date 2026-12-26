@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-LEGACY-SESSION-RECOVERY-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-596-retained-legacy-session-independent-20261226T174019Z",
+    "unit": 2155,
+    "browser": 192
   }
 }
