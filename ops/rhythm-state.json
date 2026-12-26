@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-LEGACY-LOGOUT-RECOVERY-01"
+  },
+  "qa": {
+    "verdict": "HOLD",
+    "run": "qa-595-partial-retry-preimage-hold-20261226T094053Z",
+    "unit": 2115,
+    "browser": 0
   }
 }
