@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-LEGACY-LOGOUT-RECOVERY-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-595-unified-locked-publication-independent-20261226T100125Z",
+    "unit": 2124,
+    "browser": 200
   }
 }
