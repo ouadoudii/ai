@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 596,
   "head": "8b5b5c486bac3c4a5a6002caddfecfb5c8a1d27a",
   "base": "94768012325be7c4e090fa9cac63b7c9ebea9250",
   "tree": "8905f81f65ea4caabb3e9f9fc54c8d4869f58f6a",
   "branch": "fix/549-account-legacy-session-recovery",
-  "owner": "451c4d70-bab5-4f13-8989-f08927a730d2",
+  "owner": "d76c8513-4015-4652-845d-ba942312cde3",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-LEGACY-SESSION-RECOVERY-01"
@@ -17,5 +17,15 @@
     "run": "qa-596-retained-legacy-session-independent-20261226T174019Z",
     "unit": 2155,
     "browser": 192
+  },
+  "ci": {
+    "run": 51983338921,
+    "conclusion": "success",
+    "jobs": [
+      160724661394,
+      160724661096,
+      160724965947,
+      160737914647
+    ]
   }
 }
