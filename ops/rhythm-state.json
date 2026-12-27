@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 598,
-  "head": "3b64a26e3f69aac9a96a59d3f96cf8f50566441f",
-  "base": "0b061d9d680d4fb8bdf0d572606c654a70f4ee24",
-  "tree": "8249fd3bd4f661dbc54734f7e62f76dd3a27a345",
-  "branch": "fix/549-journal-startup-diagnostics",
-  "owner": "bcdac673-d721-4c54-b48c-90e169859464",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "1105a8b9b7f37a05c66b6481cb331c854cf5bd38",
+  "tree": null,
+  "branch": "fix/549-guest-legacy-migration-safety",
+  "owner": "471e3e18-a203-4b4d-a0cd-c9fc7c940750",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-JOURNAL-STARTUP-DIAGNOSTICS-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-598-readonly-approval-3b64a26e-ci52009455211",
-    "unit": 2178,
-    "browser": 180
-  },
-  "ci": {
-    "run": 52009455211,
-    "conclusion": "success",
-    "jobs": [
-      160808147648,
-      160808147887,
-      160808469329,
-      160817392412
-    ]
-  },
-  "merge": "1105a8b9b7f37a05c66b6481cb331c854cf5bd38",
-  "deployment": "dpl_EWKK6nDofz7xP7kJbiDQYsFhNSak",
-  "smoke": 52013600601,
-  "mainCi": 52013381247
+    "backlog": "RHY-549-GUEST-LEGACY-MIGRATION-SAFETY-01"
+  }
 }
