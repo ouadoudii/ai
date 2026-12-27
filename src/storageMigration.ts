@@ -140,3 +140,148 @@ export function migrateLegacyStorage(includeUnscoped = true): boolean {
     return false;
   }
 }
+
+/** Only unscoped, explicitly proven guest startup uses this stricter path.
+ * Never activate with unrecognized legacy bytes, an incomplete copy or an
+ * ambiguous ownership proof. Existing scoped migration stays unchanged. */
+export type LegacyGuestMigrationReason =
+  'storage-unreadable' | 'storage-changed' | 'legacy-source-invalid' |
+  'legacy-target-invalid' | 'legacy-id-conflict' | 'legacy-copy-unverified' |
+  'legacy-removal-unverified' | 'legacy-finalization-unverified';
+
+export class LegacyGuestMigrationFailure extends Error {
+  constructor(readonly reason: LegacyGuestMigrationReason) { super(); }
+}
+
+function legacyFailure(reason: LegacyGuestMigrationReason): never {
+  throw new LegacyGuestMigrationFailure(reason);
+}
+
+function legacyRead(key: string): string | null {
+  try { return localStorage.getItem(key); }
+  catch { return legacyFailure('storage-unreadable'); }
+}
+
+// Compare the raw representation without insignificant JSON whitespace.
+// Parsing alone loses oversized numeric lexemes and duplicate property names.
+// A generated JSON.stringify payload round-trips exactly; an opaque or
+// ambiguous representation must remain untouched, even if its parsed shape
+// happens to satisfy the journal validator.
+function compactJsonWhitespace(raw: string): string {
+  let quoted = false, escaped = false, compact = '';
+  for (const char of raw) {
+    if (quoted) {
+      compact += char;
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') quoted = false;
+    } else if (char === '"') {
+      quoted = true;
+      compact += char;
+    } else if (char !== ' ' && char !== '\t' && char !== '\n' && char !== '\r') compact += char;
+  }
+  return compact;
+}
+
+type LegacyRow = { id: string };
+function parseLegacyRows<T extends LegacyRow>(
+  raw: string | null, valid: (row: unknown) => row is T,
+  reason: 'legacy-source-invalid' | 'legacy-target-invalid',
+): T[] {
+  if (raw === null) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed) || !parsed.every(valid) ||
+        compactJsonWhitespace(raw) !== JSON.stringify(parsed)) return legacyFailure(reason);
+    return parsed;
+  } catch { return legacyFailure(reason); }
+}
+
+type LegacyTransfer = { source: string; target: string; serialized: string };
+
+/** Precompute all transfers before the first write. An identical ID on a
+ * verified already-copied target is idempotent; conflicting bytes are not. */
+function planLegacyTransfers<T extends LegacyRow>(
+  expected: Map<string, string | null>, target: string, sources: readonly string[],
+  valid: (row: unknown) => row is T,
+): { transfers: LegacyTransfer[]; finalRows: T[] } {
+  const merged = parseLegacyRows(expected.get(target)!, valid, 'legacy-target-invalid');
+  const seen = new Map<string, string>();
+  for (const row of merged) {
+    const bytes = JSON.stringify(row);
+    if (seen.has(row.id) && seen.get(row.id) !== bytes) legacyFailure('legacy-id-conflict');
+    seen.set(row.id, bytes);
+  }
+  const transfers: LegacyTransfer[] = [];
+  let current = expected.get(target)!;
+  for (const source of sources) {
+    const raw = expected.get(source)!;
+    if (raw === null) continue;
+    const rows = parseLegacyRows(raw, valid, 'legacy-source-invalid');
+    let appended = false;
+    for (const row of rows) {
+      const bytes = JSON.stringify(row);
+      if (seen.has(row.id)) {
+        if (seen.get(row.id) !== bytes) legacyFailure('legacy-id-conflict');
+      } else {
+        seen.set(row.id, bytes);
+        merged.push(row);
+        appended = true;
+      }
+    }
+    // Preserve exact target bytes for an already-copied retry. Even an empty
+    // legacy array requires an established, verified target before removal.
+    current = appended || current === null ? JSON.stringify(merged) : current;
+    transfers.push({ source, target, serialized: current });
+  }
+  return { transfers, finalRows: merged };
+}
+
+export function migrateUnscopedGuestStorage(verifyGuest: () => void): () => void {
+  const keys = [MOMENTS_KEY, CHECKINS_KEY, PRE_SCOPE_MOMENTS_KEY, PRE_SCOPE_CHECKINS_KEY,
+    LEGACY_MOMENTS_KEY, LEGACY_CHECKINS_KEY, MIGRATION_KEY];
+  verifyGuest();
+  const expected = new Map(keys.map(key => [key, legacyRead(key)]));
+  const assertUnchanged = () => {
+    verifyGuest();
+    for (const [key, raw] of expected) if (legacyRead(key) !== raw) legacyFailure('storage-changed');
+    verifyGuest();
+  };
+  // No irreversible operation may precede successful parsing of every source
+  // and target, including a later V1 key or a conflicted duplicate.
+  const meals = planLegacyTransfers(expected, MOMENTS_KEY, [PRE_SCOPE_MOMENTS_KEY, LEGACY_MOMENTS_KEY], validMoment);
+  const checks = planLegacyTransfers(expected, CHECKINS_KEY, [PRE_SCOPE_CHECKINS_KEY, LEGACY_CHECKINS_KEY], validCheckIn);
+  // Keep the historical transfer order. Linking occurs only after all V1
+  // sources have been verified absent, so a failed removal can retry an
+  // identical copied target without an intervening tag rewrite.
+  const transfers = [...meals.transfers, ...checks.transfers].sort((a,b) =>
+    keys.indexOf(a.source) - keys.indexOf(b.source));
+  const writeVerified = (key: string, raw: string, reason: 'legacy-copy-unverified' | 'legacy-finalization-unverified') => {
+    assertUnchanged();
+    try { localStorage.setItem(key, raw); }
+    catch { return legacyFailure(reason); }
+    if (legacyRead(key) !== raw) legacyFailure(reason);
+    expected.set(key, raw);
+    assertUnchanged();
+  };
+  assertUnchanged();
+  for (const {source,target,serialized} of transfers) {
+    if (expected.get(target) !== serialized) writeVerified(target, serialized, 'legacy-copy-unverified');
+    assertUnchanged();
+    // Some storage adapters commit the removal and then throw. Accept only
+    // exact absence plus the complete expected target, source and ownership
+    // proof. A failed/no-op removal leaves the source recoverable and blocks.
+    try { localStorage.removeItem(source); }
+    catch { /* inspect exact outcome below; never delete again here */ }
+    if (legacyRead(source) !== null) legacyFailure('legacy-removal-unverified');
+    expected.set(source, null);
+    assertUnchanged();
+  }
+  if (expected.get(MIGRATION_KEY) !== 'done') {
+    const linked = linkLegacyCheckInMeals(meals.finalRows, checks.finalRows);
+    if (linked !== meals.finalRows) writeVerified(MOMENTS_KEY, JSON.stringify(linked), 'legacy-finalization-unverified');
+    writeVerified(MIGRATION_KEY, 'done', 'legacy-finalization-unverified');
+  }
+  assertUnchanged();
+  return assertUnchanged;
+}
