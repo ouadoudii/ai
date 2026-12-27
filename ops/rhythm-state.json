@@ -11,5 +11,11 @@
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-LEGACY-MIGRATION-SAFETY-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-599-bounded-hosted-approval-b24473f3-ci52077399075",
+    "unit": 2217,
+    "browser": 109
   }
 }
