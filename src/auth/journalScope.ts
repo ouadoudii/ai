@@ -1,6 +1,6 @@
 import { clearUnscopedJournalStorage, JOURNAL_STORAGE_KEYS } from './journalStorageIsolation';
 import { refreshSession, type CarySession } from './supabaseAuth';
-import { loadPersistedCheckIns, loadPersistedMoments, migrateLegacyStorage } from '../storageMigration';
+import { loadPersistedCheckIns, loadPersistedMoments, migrateLegacyStorage, migrateUnscopedGuestStorage, LegacyGuestMigrationFailure, type LegacyGuestMigrationReason } from '../storageMigration';
 import type { CaryMemorySnapshot } from './caryCloudMemory';
 
 export const JOURNAL_SCOPE_KEY = 'nimmapp_journal_scope_v1';
@@ -18,7 +18,7 @@ export type JournalStartupFailureReason = 'lock-unavailable' | 'blocked' |
   'scope-invalid' | 'storage-unreadable' | 'identity-conflict' |
   'credential-unverified' | 'owner-mismatch' | 'journal-invalid' |
   'legacy-migration-unverified' | 'quarantine-unverified' |
-  'scope-publication-unverified' | 'storage-changed';
+  'scope-publication-unverified' | 'storage-changed' | LegacyGuestMigrationReason;
 export class JournalStartupFailure extends JournalConflict {
   constructor(readonly reason: JournalStartupFailureReason) { super(); }
 }
@@ -212,18 +212,41 @@ export function initializeScope(isActive: () => boolean = () => true): Promise<S
       return existing;
     }
     if (id.mode === 'blocked') throw new JournalStartupFailure('identity-conflict');
+    let verifyMigration: (() => void) | undefined;
     if (id.mode === 'guest') {
       // Only a returning unambiguous guest can carry device-local history.
       // A prior sync baseline is evidence the device-global history may
       // belong to an account even if an old app subsequently wrote guest mode.
       if (readStorage('nimmapp_cloud_sync_baseline_v1', true) !== null ||
           readStorage(BASELINE_KEY, true) !== null) startupBoundary(true, 'quarantine-unverified', () => quarantineUnclaimedJournal(true));
-      else if (!migrateLegacyStorage(true)) throw new JournalStartupFailure('legacy-migration-unverified');
+      else {
+        const verifyGuest = () => {
+          if (!isActive()) throw new JournalConflict();
+          if (readStorage(JOURNAL_SCOPE_KEY, true) !== null ||
+              readStorage(MODE_KEY, true) !== 'guest' ||
+              readStorage(SESSION_KEY, true) !== null ||
+              readStorage('nimmapp_cloud_sync_baseline_v1', true) !== null ||
+              readStorage(BASELINE_KEY, true) !== null ||
+              readStorage(JOURNAL_SCOPE_KEY, true) !== null) throw new JournalStartupFailure('storage-changed');
+          if (!isActive()) throw new JournalConflict();
+        };
+        try { verifyMigration = migrateUnscopedGuestStorage(verifyGuest); }
+        catch (error) {
+          if (error instanceof LegacyGuestMigrationFailure) throw new JournalStartupFailure(error.reason);
+          if (error instanceof JournalConflict) throw error;
+          throw new JournalStartupFailure('legacy-migration-unverified');
+        }
+      }
     } else {
       startupBoundary(true, 'quarantine-unverified', () => quarantineUnclaimedJournal(true));
     }
     const currentIdentity = identity(true);
     if (currentIdentity.mode !== id.mode || currentIdentity.accountId !== id.accountId) throw new JournalStartupFailure('storage-changed');
+    try { verifyMigration?.(); }
+    catch (error) {
+      if (error instanceof LegacyGuestMigrationFailure) throw new JournalStartupFailure(error.reason);
+      throw error;
+    }
     return startupBoundary(true, 'scope-publication-unverified', () => putScope(id.mode, id.accountId));
   });
 }

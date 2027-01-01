@@ -6,7 +6,8 @@ describe('startup diagnostic allowlist', () => {
   const reasons: JournalStartupFailureReason[] = [
     'lock-unavailable', 'blocked', 'scope-invalid', 'storage-unreadable',
     'identity-conflict', 'credential-unverified', 'owner-mismatch', 'journal-invalid',
-    'legacy-migration-unverified', 'quarantine-unverified', 'scope-publication-unverified', 'storage-changed',
+    'legacy-migration-unverified', 'legacy-source-invalid', 'legacy-target-invalid',
+    'legacy-id-conflict', 'legacy-copy-unverified', 'legacy-removal-unverified', 'legacy-finalization-unverified', 'quarantine-unverified', 'scope-publication-unverified', 'storage-changed',
   ];
   for (const language of ['ar', 'en'] as const) {
     it(`has distinct localized copy and stable codes in ${language}`, () => {
