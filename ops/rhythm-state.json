@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 601,
-  "head": "4b82be9156f31e23ee0474f75f7d4473bfff0156",
-  "base": "ced70c28c680e01560cfe0fc213491832fad6d73",
-  "tree": "75bc49d891ef68347a7870277a25b334c18883d7",
-  "branch": "fix/549-guest-activation-proof",
-  "owner": "510aeb3f-c650-4a9d-ad4e-32c905720221",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "d7b0df40324d9510312cd661d2be00308446bd37",
+  "tree": null,
+  "branch": "feat/549-account-mobile-navigation",
+  "owner": "c6430780-5ab0-4717-9db0-6f73312db695",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-GUEST-ACTIVATION-PROOF-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-601-hosted-activation-proof-4b82be91-20270101T225524Z",
-    "unit": 2246,
-    "browser": 1960
-  },
-  "ci": {
-    "run": 53209295271,
-    "conclusion": "success",
-    "jobs": [
-      164774172143,
-      164774172451,
-      164774592159,
-      164784007064
-    ]
-  },
-  "merge": "d7b0df40324d9510312cd661d2be00308446bd37",
-  "deployment": "dpl_AP6UyePeDzHKohjuzBFBM1Xkx19f",
-  "smoke": 53213222967,
-  "mainCi": 53212984329
+    "backlog": "RHY-549-ACCOUNT-MOBILE-NAV-01"
+  }
 }
