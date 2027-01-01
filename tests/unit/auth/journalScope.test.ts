@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeScope, transitionScope, restoreScopeSession, scopedJournal, readJournal, JOURNAL_SCOPE_KEY, MODE_KEY, JOURNAL_QUARANTINE_KEY, JournalConflict } from '../../../src/auth/journalScope';
 
+import { installGuestActivationReceiptFixture } from './guestActivationReceiptFixture';
+
 describe('journal-scope generation and locking', () => {
   let records: Map<string, string>;
   beforeEach(() => {
+    installGuestActivationReceiptFixture();
     records = new Map();
     const store = {
       getItem: (key: string) => records.get(key) ?? null,

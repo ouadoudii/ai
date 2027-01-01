@@ -7,7 +7,7 @@ describe('startup diagnostic allowlist', () => {
     'lock-unavailable', 'blocked', 'scope-invalid', 'storage-unreadable',
     'identity-conflict', 'credential-unverified', 'owner-mismatch', 'journal-invalid',
     'legacy-migration-unverified', 'legacy-source-invalid', 'legacy-target-invalid',
-    'legacy-id-conflict', 'legacy-copy-unverified', 'legacy-removal-unverified', 'legacy-finalization-unverified', 'quarantine-unverified', 'scope-publication-unverified', 'storage-changed',
+    'legacy-id-conflict', 'legacy-copy-unverified', 'legacy-removal-unverified', 'legacy-finalization-unverified', 'quarantine-unverified', 'scope-publication-unverified', 'storage-changed', 'activation-receipt-unverified', 'activation-proof-unverified',
   ];
   for (const language of ['ar', 'en'] as const) {
     it(`has distinct localized copy and stable codes in ${language}`, () => {

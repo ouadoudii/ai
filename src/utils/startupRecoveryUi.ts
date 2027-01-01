@@ -23,6 +23,8 @@ const messages: Record<UiLanguage, Record<JournalStartupFailureReason | 'unknown
     'quarantine-unverified': 'The app could not verify safe separation of previously unassigned journal data.',
     'scope-publication-unverified': 'The app could not verify that its journal access record was saved.',
     'storage-changed': 'The journal access information changed during verification. Reload the page to try again.',
+    'activation-receipt-unverified': 'The browser could not verify the journal upgrade receipt. Journal access remains closed until it can be verified.',
+    'activation-proof-unverified': 'The journal upgrade no longer matches its saved access proof. The app has stopped rather than risk changing the journal.',
     unknown: 'Journal storage is unavailable or could not be verified. Reload the page to try again.',
   },
   ar: {
@@ -44,6 +46,8 @@ const messages: Record<UiLanguage, Record<JournalStartupFailureReason | 'unknown
     'quarantine-unverified': 'تعذّر على التطبيق التحقق من الفصل الآمن لبيانات السجل التي لم يُحدد مالكها سابقًا.',
     'scope-publication-unverified': 'تعذّر على التطبيق التحقق من حفظ سجل صلاحية الوصول.',
     'storage-changed': 'تغيّرت معلومات الوصول إلى السجل أثناء التحقق. أعد تحميل الصفحة للمحاولة من جديد.',
+    'activation-receipt-unverified': 'تعذّر على المتصفح التحقق من إيصال ترقية السجل. سيظل الوصول إلى السجل مغلقًا حتى يتم التحقق منه.',
+    'activation-proof-unverified': 'لم تعد ترقية السجل متطابقة مع إثبات الوصول المحفوظ. توقف التطبيق تجنبًا لمخاطر تغيير السجل.',
     unknown: 'تخزين السجل غير متاح أو تعذّر التحقق منه. أعد تحميل الصفحة للمحاولة من جديد.',
   },
 };

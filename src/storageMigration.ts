@@ -237,11 +237,16 @@ function planLegacyTransfers<T extends LegacyRow>(
   return { transfers, finalRows: merged };
 }
 
-export function migrateUnscopedGuestStorage(verifyGuest: () => void): () => void {
-  const keys = [MOMENTS_KEY, CHECKINS_KEY, PRE_SCOPE_MOMENTS_KEY, PRE_SCOPE_CHECKINS_KEY,
-    LEGACY_MOMENTS_KEY, LEGACY_CHECKINS_KEY, MIGRATION_KEY];
+export const GUEST_MIGRATION_PROOF_KEYS = [MOMENTS_KEY, CHECKINS_KEY, PRE_SCOPE_MOMENTS_KEY, PRE_SCOPE_CHECKINS_KEY,
+  LEGACY_MOMENTS_KEY, LEGACY_CHECKINS_KEY, MIGRATION_KEY] as const;
+
+/** Separate read-only preflight from migration writes so the caller can
+ * inspect the independent activation witness before consuming any source. */
+export function prepareUnscopedGuestStorage(verifyGuest: () => void): { material: boolean; apply: () => () => void } {
+  const keys = GUEST_MIGRATION_PROOF_KEYS;
   verifyGuest();
-  const expected = new Map(keys.map(key => [key, legacyRead(key)]));
+  const expected = new Map<string, string | null>(keys.map(key => [key, legacyRead(key)]));
+  const material = [...expected.values()].some(raw => raw !== null);
   const assertUnchanged = () => {
     verifyGuest();
     for (const [key, raw] of expected) if (legacyRead(key) !== raw) legacyFailure('storage-changed');
@@ -255,7 +260,7 @@ export function migrateUnscopedGuestStorage(verifyGuest: () => void): () => void
   // sources have been verified absent, so a failed removal can retry an
   // identical copied target without an intervening tag rewrite.
   const transfers = [...meals.transfers, ...checks.transfers].sort((a,b) =>
-    keys.indexOf(a.source) - keys.indexOf(b.source));
+    (keys as readonly string[]).indexOf(a.source) - (keys as readonly string[]).indexOf(b.source));
   const writeVerified = (key: string, raw: string, reason: 'legacy-copy-unverified' | 'legacy-finalization-unverified') => {
     assertUnchanged();
     try { localStorage.setItem(key, raw); }
@@ -264,24 +269,26 @@ export function migrateUnscopedGuestStorage(verifyGuest: () => void): () => void
     expected.set(key, raw);
     assertUnchanged();
   };
-  assertUnchanged();
-  for (const {source,target,serialized} of transfers) {
-    if (expected.get(target) !== serialized) writeVerified(target, serialized, 'legacy-copy-unverified');
+  return { material, apply: () => {
     assertUnchanged();
-    // Some storage adapters commit the removal and then throw. Accept only
-    // exact absence plus the complete expected target, source and ownership
-    // proof. A failed/no-op removal leaves the source recoverable and blocks.
-    try { localStorage.removeItem(source); }
-    catch { /* inspect exact outcome below; never delete again here */ }
-    if (legacyRead(source) !== null) legacyFailure('legacy-removal-unverified');
-    expected.set(source, null);
+    for (const {source,target,serialized} of transfers) {
+      if (expected.get(target) !== serialized) writeVerified(target, serialized, 'legacy-copy-unverified');
+      assertUnchanged();
+      // Some storage adapters commit the removal and then throw. Accept only
+      // exact absence plus the complete expected target, source and ownership
+      // proof. A failed/no-op removal leaves the source recoverable and blocks.
+      try { localStorage.removeItem(source); }
+      catch { /* inspect exact outcome below; never delete again here */ }
+      if (legacyRead(source) !== null) legacyFailure('legacy-removal-unverified');
+      expected.set(source, null);
+      assertUnchanged();
+    }
+    if (expected.get(MIGRATION_KEY) !== 'done') {
+      const linked = linkLegacyCheckInMeals(meals.finalRows, checks.finalRows);
+      if (linked !== meals.finalRows) writeVerified(MOMENTS_KEY, JSON.stringify(linked), 'legacy-finalization-unverified');
+      writeVerified(MIGRATION_KEY, 'done', 'legacy-finalization-unverified');
+    }
     assertUnchanged();
-  }
-  if (expected.get(MIGRATION_KEY) !== 'done') {
-    const linked = linkLegacyCheckInMeals(meals.finalRows, checks.finalRows);
-    if (linked !== meals.finalRows) writeVerified(MOMENTS_KEY, JSON.stringify(linked), 'legacy-finalization-unverified');
-    writeVerified(MIGRATION_KEY, 'done', 'legacy-finalization-unverified');
-  }
-  assertUnchanged();
-  return assertUnchanged;
+    return assertUnchanged;
+  } };
 }

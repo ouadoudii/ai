@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initializeScope, JournalStartupFailure } from '../../../src/auth/journalScope';
+import { initializeScope, JournalStartupFailure, scopedJournal } from '../../../src/auth/journalScope';
 
+import { installGuestActivationReceiptFixture } from './guestActivationReceiptFixture';
+import { guestActivationPointer, guestActivationScope } from '../../../src/auth/guestActivationReceipt';
+
+const P='nimmapp_guest_migration_activation_v1';
 const S='nimmapp_journal_scope_v1', M='cary_access_mode_v1', A='cary_auth_session_v1';
 const J='nimmapp_moments_v2', C='nimmapp_checkins_v2', V1='nimmapp_moments_v1', CV1='nimmapp_checkins_v1';
 const OLDJ='food_journey_moments_v1', OLDC='getyourcoach_checkins_v1';
@@ -9,10 +13,12 @@ const meal={id:'synthetic-meal',title:'Soup',date:'2026-01-09',time:'08:15',crea
 const check={id:'synthetic-check',date:meal.date,time:meal.time,createdAt:1,timeOfDay:'morning',food:{mealTitle:meal.title,category:meal.category}};
 const raw=JSON.stringify([meal]), rawCheck=JSON.stringify([check]);
 let records: Map<string,string>, operations: string[][];
+let db: ReturnType<typeof installGuestActivationReceiptFixture>;
 let getFault:(key:string)=>string|null|undefined;
 let setFault:(key:string,value:string)=>boolean;
 let removeFault:(key:string)=>boolean;
 beforeEach(()=>{
+  db=installGuestActivationReceiptFixture();
   records=new Map([[M,'guest']]);
   operations=[];
   getFault=()=>undefined;setFault=()=>false;removeFault=()=>false;
@@ -133,7 +139,7 @@ describe('unscoped guest migration verified copy and removal',()=>{
     expect(scope.mode).toBe('guest');expect(records.has(V1)).toBe(false);expect(records.has(CV1)).toBe(false);
     expect(JSON.parse(records.get(J)!)).toEqual([{...meal,tags:['source-checkin:'+check.id]}]);
     expect(records.get(C)).toBe(rawCheck);expect(records.get(MARK)).toBe('done');
-    expect(operations).toEqual([['set',J],['remove',V1],['set',C],['remove',CV1],['set',J],['set',MARK],['set',S]]);
+    expect(operations).toEqual([['set',J],['remove',V1],['set',C],['remove',CV1],['set',J],['set',MARK],['set',P],['set',S]]);
     operations=[];expect(await initializeScope()).toEqual(scope);expect(operations).toEqual([]);
   });
   it('does not rewrite an exact already-copied destination before verified removal',async()=>{
@@ -141,7 +147,7 @@ describe('unscoped guest migration verified copy and removal',()=>{
     records.set(J,formatted);records.set(V1,raw);records.set(MARK,'done');
     const scope=await initializeScope();
     expect(scope.mode).toBe('guest');expect(records.get(J)).toBe(formatted);expect(records.has(V1)).toBe(false);
-    expect(operations).toEqual([['remove',V1],['set',S]]);
+    expect(operations).toEqual([['remove',V1],['set',P],['set',S]]);
   });
   it.each(['before-throw','no-op','after-throw'])('failed copy %s never deletes source; retry verifies copied target',async kind=>{
     records.set(V1,raw);
@@ -187,7 +193,7 @@ describe('unscoped guest migration verified copy and removal',()=>{
     expect(records.get(J)).toBe(raw);expect(records.has(V1)).toBe(false);expect(records.has(MARK)).toBe(false);
     setFault=()=>false;operations=[];
     expect((await initializeScope()).mode).toBe('guest');
-    expect(operations).toEqual([['set',MARK],['set',S]]);
+    expect(operations).toEqual([['set',MARK],['set',P],['set',S]]);
   });
   // The final scope publication remains the existing atomic single-key
   // operation. A failed write must never remove or corrupt verified journal
@@ -209,11 +215,117 @@ describe('unscoped guest migration verified copy and removal',()=>{
     expect(records.get(J)).toBe(raw);expect(records.has(V1)).toBe(false);
     expect(records.get(M)).toBe('guest');expect(records.has(A)).toBe(false);expect(records.has(B)).toBe(false);expect(records.has(OB)).toBe(false);
     if(kind==='scope-noop')expect(records.has(S)).toBe(false);
-    else expect(JSON.parse(records.get(S)!).mode).toBe('guest');
+    else expect(JSON.parse(records.get(S)!).mode).toBe('guest-activation-v1');
+    expect(db.record).toMatchObject({state:'pending'});
+    expect(records.get(P)).toBe(guestActivationPointer((db.record as {generation:string}).generation));
     expect(operations.filter(([,key])=>key===S)).toEqual([['set',S]]);
     setFault=()=>false;getFault=()=>undefined;operations=[];
     expect((await initializeScope()).mode).toBe('guest');
     expect(records.get(J)).toBe(raw);expect(records.has(V1)).toBe(false);
     expect(operations).toEqual(kind==='scope-noop'?[['set',S]]:[]);
+    expect(db.record).toEqual({version:1,state:'complete',generation:JSON.parse(records.get(S)!).generation});
   });
+});
+
+
+describe('durable guest activation proof',()=>{
+  it.each([J,B,OB])('blocks compound publication mutation of %s now and on restart',async changed=>{
+    records.set(V1,raw);
+    setFault=(key,value)=>{
+      if(key!==S)return false;
+      records.set(key,value);records.set(changed,changed===J?JSON.stringify([{...meal,title:'external replacement'}]):'external baseline');
+      throw new Error('SECRET_PUBLICATION');
+    };
+    await expect(initializeScope()).rejects.toMatchObject({reason:'scope-publication-unverified'});
+    expect(records.get(S)).toBe(guestActivationScope((db.record as {generation:string}).generation));
+    expect(db.record).toMatchObject({state:'pending'});expect(records.has(P)).toBe(true);
+    const after=[...records], receipt=structuredClone(db.record);operations=[];setFault=()=>false;
+    for(let i=0;i<2;i++){await expect(initializeScope()).rejects.toMatchObject({reason:'activation-proof-unverified'});expect([...records]).toEqual(after);expect(operations).toEqual([]);expect(db.record).toEqual(receipt);}
+  });
+  it.each(['pointer-noop','pointer-committed-throw','pointer-readback-denied'])('keeps pending proof across %s and exact retry',async kind=>{
+    records.set(V1,raw);let attempted=false;
+    setFault=(key,value)=>{if(key!==P)return false;attempted=true;if(kind==='pointer-noop')return true;if(kind==='pointer-committed-throw'){records.set(key,value);throw new Error('SECRET_POINTER');}return false;};
+    if(kind==='pointer-readback-denied')getFault=key=>{if(attempted&&key===P)throw new Error('SECRET_POINTER');return undefined;};
+    await expect(initializeScope()).rejects.toMatchObject({reason:'activation-proof-unverified'});
+    expect(records.get(J)).toBe(raw);expect(records.has(S)).toBe(false);expect(db.record).toMatchObject({state:'pending'});
+    setFault=()=>false;getFault=()=>undefined;operations=[];const scope=await initializeScope();
+    expect(scope.mode).toBe('guest');expect(records.get(S)).toBe(guestActivationScope(scope.generation));
+    expect(operations).toEqual(kind==='pointer-noop'?[['set',P],['set',S]]:[['set',S]]);
+    expect(db.record).toEqual({version:1,state:'complete',generation:scope.generation});
+  });
+  it('does not publish when pending IDB commit readback is denied, and exact retry uses the same generation',async()=>{
+    records.set(V1,raw);db.denyReadback='pending';
+    await expect(initializeScope()).rejects.toMatchObject({reason:'activation-receipt-unverified'});
+    expect(records.get(J)).toBe(raw);expect(records.has(S)).toBe(false);expect(records.has(P)).toBe(false);
+    const generation=(db.record as {generation:string}).generation;operations=[];db.denyReadback=null;
+    expect(await initializeScope()).toEqual({generation,mode:'guest',accountId:null});
+    expect(operations).toEqual([['set',P],['set',S]]);
+  });
+  it('prevents a mount on unverified completion, allows only native complete proof on reload',async()=>{
+    records.set(V1,raw);db.denyReadback='complete';
+    await expect(initializeScope()).rejects.toMatchObject({reason:'activation-receipt-unverified'});
+    const generation=(db.record as {generation:string}).generation;
+    expect(db.record).toEqual({version:1,state:'complete',generation});
+    const callback=vi.fn();await expect(scopedJournal({generation,mode:'guest',accountId:null},callback)).rejects.toThrow();expect(callback).not.toHaveBeenCalled();
+    operations=[];db.denyReadback=null;expect(await initializeScope()).toEqual({generation,mode:'guest',accountId:null});expect(operations).toEqual([]);
+  });
+  it('blocks stale, missing or foreign durable proof without writing',async()=>{
+    records.set(V1,raw);setFault=key=>key===S;
+    await expect(initializeScope()).rejects.toMatchObject({reason:'scope-publication-unverified'});
+    const saved=structuredClone(db.record);const generation=(saved as {generation:string}).generation;
+    setFault=()=>false;records.set(S,JSON.stringify({generation,mode:'guest',accountId:null}));operations=[];
+    await expect(initializeScope()).rejects.toMatchObject({reason:'activation-proof-unverified'});expect(operations).toEqual([]);
+    records.set(S,guestActivationScope(generation));records.delete(P);
+    await expect(initializeScope()).rejects.toMatchObject({reason:'activation-proof-unverified'});expect(operations).toEqual([]);
+    records.set(P,guestActivationPointer(generation));db.record=undefined;
+    await expect(initializeScope()).rejects.toMatchObject({reason:'activation-proof-unverified'});expect(operations).toEqual([]);
+  });
+  it('does not rely on the pending digest after admission and rejects a mutated marker',async()=>{
+    records.set(V1,raw);const scope=await initializeScope();const newRaw=JSON.stringify([{...meal,title:'legitimate edit'}]);records.set(J,newRaw);
+    operations=[];expect(await initializeScope()).toEqual(scope);expect(records.get(J)).toBe(newRaw);expect(operations).toEqual([]);
+    records.set(P,'malformed');const callback=vi.fn();await expect(scopedJournal(scope,callback)).rejects.toThrow();expect(callback).not.toHaveBeenCalled();
+  });
+  it('rejects same-generation downgrade of a mounted physical marker repeatedly',async()=>{
+    records.set(V1,raw);const scope=await initializeScope();records.set(S,JSON.stringify(scope));
+    const callback=vi.fn();for(let attempt=0;attempt<2;attempt++)await expect(scopedJournal(scope,callback)).rejects.toThrow();
+    expect(callback).not.toHaveBeenCalled();
+  });
+  it('fails closed without IDB for material legacy but keeps unrelated empty/scoped guest independent',async()=>{
+    records.set(V1,raw);db.denied=true;const original=[...records];
+    await expect(initializeScope()).rejects.toMatchObject({reason:'activation-receipt-unverified'});expect([...records]).toEqual(original);expect(operations).toEqual([]);
+    records.delete(V1);expect((await initializeScope()).mode).toBe('guest');expect(records.has(P)).toBe(false);
+    records.set(J,raw);operations=[];expect((await initializeScope()).mode).toBe('guest');expect(operations).toEqual([]);
+  });
+  it('keeps unrelated account, choice and prior-baseline quarantine independent of unavailable IDB',async()=>{
+    db.denied=true;records.set(M,'account');records.set(A,JSON.stringify({user:{id:'qa'},access_token:'synthetic',refresh_token:'synthetic'}));
+    const owned={generation:'known-account',mode:'account',accountId:'qa'};records.set(S,JSON.stringify(owned));records.set(J,raw);
+    const before=[...records];expect(await initializeScope()).toEqual(owned);expect([...records]).toEqual(before);expect(operations).toEqual([]);
+    records=new Map();operations=[];expect((await initializeScope()).mode).toBe('choice');expect(records.has(P)).toBe(false);
+    records=new Map([[M,'guest'],[V1,raw],[B,'prior baseline']]);operations=[];expect((await initializeScope()).mode).toBe('guest');
+    expect(records.get(V1)).toBe(raw);expect(records.has(P)).toBe(false);
+    expect(JSON.parse(records.get('nimmapp_unclaimed_journal_quarantine_v1')!)).toContainEqual({key:V1,raw});
+  });
+
+  it.each(['guest','account','choice'])('rejects an ordinary %s reserved generation with no pointer or IDB access',async mode=>{
+    db.denied=true;records.set(S,JSON.stringify({generation:'activation-v1:not-a-valid-uuid',mode,accountId:mode==='account'?'qa':null}));
+    if(mode==='choice')records.delete(M);else records.set(M,mode);
+    if(mode==='account')records.set(A,JSON.stringify({user:{id:'qa'},access_token:'synthetic',refresh_token:'synthetic'}));
+    const before=[...records];await expect(initializeScope()).rejects.toMatchObject({reason:'activation-proof-unverified'});
+    expect([...records]).toEqual(before);expect(operations).toEqual([]);
+  });
+  it('keeps pending proof blocked when scope publication substitutes ordinary same-generation guest and drops the pointer',async()=>{
+    records.set(V1,raw);setFault=(key,value)=>{
+      if(key!==S)return false;const physical=JSON.parse(value);records.set(S,JSON.stringify({...physical,mode:'guest'}));records.delete(P);records.set(J,JSON.stringify([{...meal,title:'external replacement'}]));return true;
+    };
+    await expect(initializeScope()).rejects.toMatchObject({reason:'scope-publication-unverified'});
+    expect(db.record).toMatchObject({state:'pending',generation:JSON.parse(records.get(S)!).generation});expect(records.has(P)).toBe(false);
+    const before=[...records], receipt=structuredClone(db.record);operations=[];setFault=()=>false;db.denied=true;
+    for(let i=0;i<2;i++){await expect(initializeScope()).rejects.toMatchObject({reason:'activation-proof-unverified'});expect([...records]).toEqual(before);expect(operations).toEqual([]);expect(db.record).toEqual(receipt);}
+  });
+
+  it('accepts a previously ordinary bare UUID guest without IDB',async()=>{
+    db.denied=true;const scope={generation:crypto.randomUUID(),mode:'guest',accountId:null};records.set(S,JSON.stringify(scope));records.set(J,raw);records.set(MARK,'done');
+    expect(await initializeScope()).toEqual(scope);expect(operations).toEqual([]);
+  });
+
 });
