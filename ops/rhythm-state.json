@@ -1,21 +1,31 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 599,
   "head": "b24473f3b9b00240700ecd98aa4445c725eda678",
   "base": "1105a8b9b7f37a05c66b6481cb331c854cf5bd38",
   "tree": "6bd210e74841ea829c735f5bf77d830304efed07",
   "branch": "fix/549-guest-legacy-migration-safety",
-  "owner": "471e3e18-a203-4b4d-a0cd-c9fc7c940750",
+  "owner": "05cddee2-3608-49da-ab42-b2d4dec5acb4",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-LEGACY-MIGRATION-SAFETY-01"
   },
   "qa": {
     "verdict": "APPROVE",
-    "run": "qa-599-bounded-hosted-approval-b24473f3-ci52077399075",
+    "run": "qa-599-internal-evidence-reassessment-b24473f3-20270101T202551Z",
     "unit": 2217,
     "browser": 109
+  },
+  "ci": {
+    "run": 52077399075,
+    "conclusion": "success",
+    "jobs": [
+      161025860643,
+      161025860958,
+      161026215904,
+      161036906575
+    ]
   }
 }
