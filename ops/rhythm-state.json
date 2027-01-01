@@ -1,15 +1,31 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 601,
   "head": "4b82be9156f31e23ee0474f75f7d4473bfff0156",
   "base": "ced70c28c680e01560cfe0fc213491832fad6d73",
   "tree": "75bc49d891ef68347a7870277a25b334c18883d7",
   "branch": "fix/549-guest-activation-proof",
-  "owner": "df776154-2645-4139-87c0-0b60bec3c6c1",
+  "owner": "510aeb3f-c650-4a9d-ad4e-32c905720221",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-GUEST-ACTIVATION-PROOF-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-601-hosted-activation-proof-4b82be91-20270101T225524Z",
+    "unit": 2246,
+    "browser": 1960
+  },
+  "ci": {
+    "run": 53209295271,
+    "conclusion": "success",
+    "jobs": [
+      164774172143,
+      164774172451,
+      164774592159,
+      164784007064
+    ]
   }
 }
