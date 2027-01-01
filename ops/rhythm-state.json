@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 600,
+  "head": "da0e2a68a05b44035459e69c8d1fcf443009cb57",
   "base": "127ccb99ef2d82217ee2f6f9595972054365b57d",
-  "tree": null,
+  "tree": "ea6267ff31de928e92aa4ef436c2370ae1900657",
   "branch": "fix/security-audit-dependencies-20270101",
   "owner": "2710a930-515e-4388-9ff6-c909fa8034d8",
   "source": {
