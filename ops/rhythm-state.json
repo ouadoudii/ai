@@ -1,15 +1,31 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 600,
   "head": "da0e2a68a05b44035459e69c8d1fcf443009cb57",
   "base": "127ccb99ef2d82217ee2f6f9595972054365b57d",
   "tree": "ea6267ff31de928e92aa4ef436c2370ae1900657",
   "branch": "fix/security-audit-dependencies-20270101",
-  "owner": "2710a930-515e-4388-9ff6-c909fa8034d8",
+  "owner": "3ec4e4ba-ca58-4194-a351-93941422050d",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-SECURITY-AUDIT-RECOVERY-20270101"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-600-hosted-dependency-recovery-da0e2a68-20270101T211312Z",
+    "unit": 2217,
+    "browser": 1840
+  },
+  "ci": {
+    "run": 53196906955,
+    "conclusion": "success",
+    "jobs": [
+      164734906034,
+      164734906362,
+      164735290880,
+      164745483253
+    ]
   }
 }
