@@ -1,32 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "MERGED_AWAITING_PRODUCTION",
-  "pr": 599,
-  "head": "b24473f3b9b00240700ecd98aa4445c725eda678",
-  "base": "1105a8b9b7f37a05c66b6481cb331c854cf5bd38",
-  "tree": "6bd210e74841ea829c735f5bf77d830304efed07",
-  "branch": "fix/549-guest-legacy-migration-safety",
-  "owner": "05cddee2-3608-49da-ab42-b2d4dec5acb4",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "127ccb99ef2d82217ee2f6f9595972054365b57d",
+  "tree": null,
+  "branch": "fix/security-audit-dependencies-20270101",
+  "owner": "2710a930-515e-4388-9ff6-c909fa8034d8",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-GUEST-LEGACY-MIGRATION-SAFETY-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-599-internal-evidence-reassessment-b24473f3-20270101T202551Z",
-    "unit": 2217,
-    "browser": 109
-  },
-  "ci": {
-    "run": 52077399075,
-    "conclusion": "success",
-    "jobs": [
-      161025860643,
-      161025860958,
-      161026215904,
-      161036906575
-    ]
-  },
-  "merge": "127ccb99ef2d82217ee2f6f9595972054365b57d"
+    "backlog": "RHY-549-SECURITY-AUDIT-RECOVERY-20270101"
+  }
 }
