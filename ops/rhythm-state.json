@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 600,
-  "head": "da0e2a68a05b44035459e69c8d1fcf443009cb57",
-  "base": "127ccb99ef2d82217ee2f6f9595972054365b57d",
-  "tree": "ea6267ff31de928e92aa4ef436c2370ae1900657",
-  "branch": "fix/security-audit-dependencies-20270101",
-  "owner": "3ec4e4ba-ca58-4194-a351-93941422050d",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "ced70c28c680e01560cfe0fc213491832fad6d73",
+  "tree": null,
+  "branch": "fix/549-guest-activation-proof",
+  "owner": "df776154-2645-4139-87c0-0b60bec3c6c1",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-SECURITY-AUDIT-RECOVERY-20270101"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-600-hosted-dependency-recovery-da0e2a68-20270101T211312Z",
-    "unit": 2217,
-    "browser": 1840
-  },
-  "ci": {
-    "run": 53196906955,
-    "conclusion": "success",
-    "jobs": [
-      164734906034,
-      164734906362,
-      164735290880,
-      164745483253
-    ]
-  },
-  "merge": "ced70c28c680e01560cfe0fc213491832fad6d73",
-  "deployment": "dpl_G72PtL7mtAktJn6gUX5itVsuo78S",
-  "smoke": 53201275303,
-  "mainCi": 53201029236
+    "backlog": "RHY-549-GUEST-ACTIVATION-PROOF-01"
+  }
 }
