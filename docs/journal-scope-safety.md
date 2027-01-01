@@ -51,3 +51,57 @@ Writes compare the actual durable preimage under the same ownership lock.
 Profile draft generation additionally captures the preimage before the
 provider call and verifies it again before displaying or confirming a draft;
 a newer same-owner edit is not overwritten by an older draft.
+
+## Material unscoped guest activation witness
+
+A materially populated, explicitly unscoped guest (any of the two destination
+keys, four legacy source keys or migration marker present, and no session or
+previous cloud baseline) now uses an independent native IndexedDB v1 record
+under the journal Web Lock. Read-only preflight still verifies all source and
+destination representations before writing. Copy, removal and linking keep the
+existing lossless rules. The receipt is written only after that migration's
+complete final proof and before publishing guest access. A truly empty new guest,
+ordinary existing scopes, and the separate prior-account baseline quarantine
+path (without a pointer or physical marker) retain their original behavior.
+
+The single receipt has version/state, an opaque `activation-v1:<UUIDv4>` generation, and **only
+while pending** a local SHA-256 digest of ordered exact proof strings/nulls:
+all sources, both destinations, migration marker, mode/session, both absent
+baselines and the planned exact physical scope/pointer bytes. No journal content,
+credential, digest or generation is transmitted or logged. The app verifies the
+IDB transaction completion and independent readback before publishing the local
+pointer (`nimmapp_guest_migration_activation_v1`). It never removes or clears
+that pointer at startup. The physical journal scope is `guest-activation-v1`,
+not `guest`. Reserved `activation-v1:` generations are invalid in every ordinary
+scope even when the pointer was lost: this also rejects the observed faulty
+publication of the same generation as an ordinary guest. A malformed record
+(including an explicitly stored `undefined` value) is not an absent record. Only exact matching pending receipt, pointer, generation and proof
+allow retry (no rollback or rewriting mismatched bytes). After physical
+publication, exact scope readback and the full post-proof, a second atomic IDB
+transaction changes the receipt to complete, discarding the digest. There are
+no subsequent WebStorage publication or receipt-clear writes. The mounted
+logical guest requires confirmed completion and readback. An unadmitted or
+mutated physical marker cannot authorize journal read/write/export/sync.
+
+On normal reload, a completed marker is treated as an established guest after
+matching the receipt/pointer, validating current journal and identity, and
+checking that both baselines remain absent; legitimate edits no longer depend
+on a stale pending digest. Later explicit guest/account/choice transitions
+retain the historical opaque completed witness and use the existing blocked
+scope-generation transition. A pending witness or lost/mismatched pointer or
+scope never authorizes a different generation. IDB denial, abort, timeout or
+malformed witness fails closed where the witness is required.
+
+This protects the observed WebStorage publication faults (including a commit
+followed by exception/readback denial or collateral modification of a target or
+baseline) under a **cooperative Web Lock and transactional native IDB**. It is
+not a cross-store atomic transaction or a guarantee against arbitrary hostile
+simultaneous erasure/replacement of all durable witnesses (including arbitrary
+replacement of the reserved generation) or corruption of
+both storage systems. In particular, if no pointer or physical marker survives,
+a preexisting prior-account baseline remains the separate quarantine case, and
+an ordinary unrelated scope is not forced to access IDB. The older parser
+rejects a persisted `guest-activation-v1` marker; an already-loaded older client
+cannot be patched retroactively, and an older build cannot detect a witness if
+no physical marker was ever committed. Do not clear storage or imply automatic
+recovery of unproven history.

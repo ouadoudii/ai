@@ -1,7 +1,12 @@
 import { clearUnscopedJournalStorage, JOURNAL_STORAGE_KEYS } from './journalStorageIsolation';
 import { refreshSession, type CarySession } from './supabaseAuth';
-import { loadPersistedCheckIns, loadPersistedMoments, migrateLegacyStorage, migrateUnscopedGuestStorage, LegacyGuestMigrationFailure, type LegacyGuestMigrationReason } from '../storageMigration';
+import { loadPersistedCheckIns, loadPersistedMoments, migrateLegacyStorage, prepareUnscopedGuestStorage, GUEST_MIGRATION_PROOF_KEYS, LegacyGuestMigrationFailure, type LegacyGuestMigrationReason } from '../storageMigration';
 import type { CaryMemorySnapshot } from './caryCloudMemory';
+import { GUEST_ACTIVATION_KEY, GUEST_ACTIVATION_MODE, beginGuestActivation, completeGuestActivation,
+  decodeGuestActivationPointer, decodeGuestActivationScope, guestActivationDigest, guestActivationPointer,
+  isReservedGuestActivationGeneration, newGuestActivationGeneration,
+  guestActivationScope, readGuestActivationReceipt, GuestActivationReceiptFailure,
+  type GuestActivationReceipt, type PendingGuestActivation } from './guestActivationReceipt';
 
 export const JOURNAL_SCOPE_KEY = 'nimmapp_journal_scope_v1';
 export const MODE_KEY = 'cary_access_mode_v1';
@@ -18,7 +23,7 @@ export type JournalStartupFailureReason = 'lock-unavailable' | 'blocked' |
   'scope-invalid' | 'storage-unreadable' | 'identity-conflict' |
   'credential-unverified' | 'owner-mismatch' | 'journal-invalid' |
   'legacy-migration-unverified' | 'quarantine-unverified' |
-  'scope-publication-unverified' | 'storage-changed' | LegacyGuestMigrationReason;
+  'scope-publication-unverified' | 'storage-changed' | 'activation-receipt-unverified' | 'activation-proof-unverified' | LegacyGuestMigrationReason;
 export class JournalStartupFailure extends JournalConflict {
   constructor(readonly reason: JournalStartupFailureReason) { super(); }
 }
@@ -41,15 +46,51 @@ function conflict(startup: boolean, reason: JournalStartupFailureReason): never 
 function readStorage(key: string, startup: boolean): string | null {
   return startupBoundary(startup, 'storage-unreadable', () => localStorage.getItem(key));
 }
-function getScope(startup = false): Scope | null {
-  const raw = readStorage(JOURNAL_SCOPE_KEY, startup);
+// A physical activation marker is never a logical guest until this document
+// has observed the independent complete witness and verified the exact marker.
+let admittedGuest: { raw: string; pointer: string; generation: string } | null = null;
+function parseScope(raw: string | null, startup = false): Scope | null {
   if (raw===null) return null;
   const scope = startupBoundary(startup, 'scope-invalid', () => JSON.parse(raw) as Scope);
   if (typeof scope?.generation!=='string' || !scope.generation ||
       !['guest', 'account', 'locked-account', 'choice', 'blocked'].includes(scope.mode) ||
       (scope.mode==='account'||scope.mode==='locked-account'
         ? typeof scope.accountId!=='string'||!scope.accountId : scope.accountId!==null)) conflict(startup, 'scope-invalid');
+  // A reserved activation generation is never an ordinary scope, even after
+  // a faulty publication substituted its mode and lost the local pointer.
+  if (isReservedGuestActivationGeneration(scope.generation)) conflict(startup, 'activation-proof-unverified');
   return scope;
+}
+function isPhysicalGuest(raw: string | null, startup = false): raw is string {
+  if (raw === null) return false;
+  const value = startupBoundary(startup, 'scope-invalid', () => JSON.parse(raw) as { mode?: unknown } | null);
+  return value?.mode === GUEST_ACTIVATION_MODE;
+}
+function getScope(startup = false): Scope | null {
+  const raw = readStorage(JOURNAL_SCOPE_KEY, startup);
+  if (!isPhysicalGuest(raw, startup)) {
+    const ordinary = parseScope(raw, startup);
+    // Reject a downgrade of an admitted physical marker to an ordinary scope
+    // carrying its generation, even if the pointer was modified at runtime.
+    if (admittedGuest && ordinary?.generation === admittedGuest.generation) conflict(startup, 'activation-proof-unverified');
+    admittedGuest = null;
+    if (ordinary?.mode === 'guest') {
+      const pointer = readStorage(GUEST_ACTIVATION_KEY, startup);
+      if (pointer !== null) {
+        let pointerGeneration: string;
+        try { pointerGeneration = decodeGuestActivationPointer(pointer); } catch { return conflict(startup, 'activation-proof-unverified'); }
+        if (ordinary.generation === pointerGeneration) conflict(startup, 'activation-proof-unverified');
+      }
+    }
+    return ordinary;
+  }
+  const pointer = readStorage(GUEST_ACTIVATION_KEY, startup);
+  if (!admittedGuest || admittedGuest.raw !== raw || admittedGuest.pointer !== pointer ||
+      readStorage(BASELINE_KEY, startup) !== null || readStorage('nimmapp_cloud_sync_baseline_v1', startup) !== null) {
+    admittedGuest = null;
+    return conflict(startup, 'activation-proof-unverified');
+  }
+  return { generation: admittedGuest.generation, mode: 'guest', accountId: null };
 }
 function identity(startup = false): Pick<Scope, 'mode' | 'accountId'> {
   const mode = readStorage(MODE_KEY, startup);
@@ -67,6 +108,7 @@ function identity(startup = false): Pick<Scope, 'mode' | 'accountId'> {
   return { mode: 'blocked', accountId: null };
 }
 function putScope(mode: Scope['mode'], accountId: string | null): Scope {
+  admittedGuest = null;
   const scope = { generation: crypto.randomUUID(), mode, accountId };
   const raw=JSON.stringify(scope);
   localStorage.setItem(JOURNAL_SCOPE_KEY,raw);
@@ -175,7 +217,7 @@ function quarantineUnclaimedJournal(startup = false) {
 // Treat acquisition failures separately from failures inside the protected
 // callback. In particular, a storage/identity failure must not be reported as
 // missing browser support simply because the lock promise rejected.
-async function withStartupLock<T>(task: () => T): Promise<T> {
+async function withStartupLock<T>(task: () => T | Promise<T>): Promise<T> {
   let entered = false;
   try {
     return await withJournalLock(() => {
@@ -187,19 +229,141 @@ async function withStartupLock<T>(task: () => T): Promise<T> {
     throw error;
   }
 }
+// The digest binds the final exact physical scope and pointer bytes (planned
+// while absent) plus a fixed ordered snapshot of identity, absent baselines,
+// all four source keys, both destinations and the migration marker. Actual
+// scope/pointer preimages are verified separately at every publication stage.
+const ACTIVATION_DATA_KEYS = [MODE_KEY, SESSION_KEY, 'nimmapp_cloud_sync_baseline_v1', BASELINE_KEY,
+  ...GUEST_MIGRATION_PROOF_KEYS] as const;
+function activeStartup(isActive: () => boolean) { if (!isActive()) throw new JournalConflict(); }
+function activationMismatch(): never { throw new JournalStartupFailure('activation-proof-unverified'); }
+function readActivationData(isActive: () => boolean): (string | null)[] {
+  activeStartup(isActive);
+  const data = ACTIVATION_DATA_KEYS.map(key => readStorage(key, true));
+  if (data[0] !== 'guest' || data[1] !== null || data[2] !== null || data[3] !== null) activationMismatch();
+  activeStartup(isActive);
+  return data;
+}
+function verifyActivationProof(rawScope: string | null, rawPointer: string | null, data: readonly (string | null)[], isActive: () => boolean) {
+  activeStartup(isActive);
+  if (readStorage(JOURNAL_SCOPE_KEY, true) !== rawScope || readStorage(GUEST_ACTIVATION_KEY, true) !== rawPointer ||
+      !sameProof(data, readActivationData(isActive)) ||
+      readStorage(JOURNAL_SCOPE_KEY, true) !== rawScope || readStorage(GUEST_ACTIVATION_KEY, true) !== rawPointer) activationMismatch();
+  activeStartup(isActive);
+}
+async function activationReceiptOperation<T>(operation: () => Promise<T>): Promise<T> {
+  try { return await operation(); }
+  catch (error) {
+    if (error instanceof JournalConflict) throw error;
+    throw new JournalStartupFailure('activation-receipt-unverified');
+  }
+}
+function activationRecordValue<T>(operation: () => T): T {
+  try { return operation(); }
+  catch (error) {
+    if (error instanceof GuestActivationReceiptFailure) activationMismatch();
+    throw error;
+  }
+}
+function assertCompletedJournal(raw: string, pointer: string, isActive: () => boolean) {
+  // Established, admitted guests may edit the journal, so the discarded
+  // pending digest must not be used on reload. Preserve their current data,
+  // validate it without a rewrite, and prove that account baselines are absent.
+  const data = readActivationData(isActive);
+  if (data[ACTIVATION_DATA_KEYS.indexOf('cary_storage_schema_v3')] !== 'done') activationMismatch();
+  verifyActivationProof(raw, pointer, data, isActive);
+  readJournal(true);
+  verifyActivationProof(raw, pointer, data, isActive);
+}
+function admitGuest(generation: string, raw: string, pointer: string): Scope {
+  admittedGuest = { generation, raw, pointer };
+  return { generation, mode: 'guest', accountId: null };
+}
+async function finalizeGuestActivation(pending: PendingGuestActivation, rawScope: string | null,
+  rawPointer: string | null, data: readonly (string | null)[], isActive: () => boolean): Promise<Scope> {
+  const physical = guestActivationScope(pending.generation), pointer = guestActivationPointer(pending.generation);
+  if (rawScope !== null && rawScope !== physical || rawPointer !== null && rawPointer !== pointer ||
+      rawScope !== null && rawPointer === null) activationMismatch();
+  verifyActivationProof(rawScope, rawPointer, data, isActive);
+  const digest = await activationReceiptOperation(() => guestActivationDigest([physical, pointer, ...data]));
+  verifyActivationProof(rawScope, rawPointer, data, isActive);
+  if (digest !== pending.digest) activationMismatch();
+  // Only an exact absent preimage may be written. A throw/no-op/readback
+  // failure leaves the pending IDB record in place; no retries or rollback.
+  if (rawPointer === null) {
+    startupBoundary(true, 'activation-proof-unverified', () => {
+      localStorage.setItem(GUEST_ACTIVATION_KEY, pointer);
+      if (localStorage.getItem(GUEST_ACTIVATION_KEY) !== pointer) activationMismatch();
+    });
+    rawPointer = pointer;
+    verifyActivationProof(rawScope, rawPointer, data, isActive);
+  }
+  if (rawScope === null) {
+    startupBoundary(true, 'scope-publication-unverified', () => {
+      localStorage.setItem(JOURNAL_SCOPE_KEY, physical);
+      if (localStorage.getItem(JOURNAL_SCOPE_KEY) !== physical) throw new JournalConflict();
+    });
+    rawScope = physical;
+  }
+  // All WebStorage publication is finished. Collateral mutations during
+  // either write are checked before atomically dropping the pending digest.
+  const verifyFinal = () => verifyActivationProof(physical, pointer, data, isActive);
+  verifyFinal();
+  await activationReceiptOperation(() => completeGuestActivation(pending, verifyFinal));
+  verifyFinal();
+  readJournal(true);
+  verifyFinal();
+  return admitGuest(pending.generation, physical, pointer);
+}
+async function resumeGuestActivation(receipt: GuestActivationReceipt, rawScope: string | null,
+  rawPointer: string | null, isActive: () => boolean): Promise<Scope> {
+  if (receipt.state !== 'pending') activationMismatch();
+  const data = readActivationData(isActive);
+  return finalizeGuestActivation(receipt, rawScope, rawPointer, data, isActive);
+}
+function migrationStartup<T>(operation: () => T): T {
+  try { return operation(); }
+  catch (error) {
+    if (error instanceof LegacyGuestMigrationFailure) throw new JournalStartupFailure(error.reason);
+    if (error instanceof JournalConflict) throw error;
+    throw new JournalStartupFailure('legacy-migration-unverified');
+  }
+}
 export function initializeScope(isActive: () => boolean = () => true): Promise<Scope> {
-  return withStartupLock(() => {
-    // A fatal startup can occur while waiting for the lock. Never start the
-    // migration after that point; the synchronous ownership check is unchanged.
-    if (!isActive()) throw new JournalConflict();
-    const existing = getScope(true);
-    // Only a structurally validated, persisted blocked generation proves this
-    // is a persistent lockout. Neither a malformed record nor ambiguous
-    // identity is enough to classify it that way.
+  return withStartupLock(async () => {
+    activeStartup(isActive);
+    admittedGuest = null;
+    const raw = readStorage(JOURNAL_SCOPE_KEY, true);
+    const physical = isPhysicalGuest(raw, true);
+    const existing = physical ? null : parseScope(raw, true);
     if (existing?.mode === 'blocked') throw new JournalStartupFailure('blocked');
+    const pointer = readStorage(GUEST_ACTIVATION_KEY, true);
+    if (physical || pointer !== null) {
+      // A persisted physical marker without its pointer is never admitted;
+      // stale/pending/foreign witnesses must not unlock an unrelated scope.
+      if (pointer === null) activationMismatch();
+      const generation = activationRecordValue(() => decodeGuestActivationPointer(pointer));
+      if (physical && activationRecordValue(() => decodeGuestActivationScope(raw)) !== generation) activationMismatch();
+      const receipt = await activationReceiptOperation(readGuestActivationReceipt);
+      activeStartup(isActive);
+      if (!receipt || receipt.generation !== generation || readStorage(JOURNAL_SCOPE_KEY, true) !== raw ||
+          readStorage(GUEST_ACTIVATION_KEY, true) !== pointer) activationMismatch();
+      if (receipt.state === 'pending') {
+        if (existing) activationMismatch();
+        return resumeGuestActivation(receipt, raw, pointer, isActive);
+      }
+      if (physical) {
+        assertCompletedJournal(raw, pointer, isActive);
+        return admitGuest(generation, raw, pointer);
+      }
+      // A legitimate later guest/account/choice transition installed a new
+      // ordinary generation under the existing lock. Keep the opaque completed
+      // witness but never mistake a missing or unmarked old scope for success.
+      if (!existing || existing.generation === generation) activationMismatch();
+    }
     if (existing?.mode === 'account' || existing?.mode === 'locked-account') {
       const {credential} = inspectOwnedAccountStorage(existing, true);
-      if (!isActive()) throw new JournalConflict();
+      activeStartup(isActive);
       if (existing.mode === 'account' && !credential) return startupBoundary(true, 'scope-publication-unverified', () => putScope('locked-account', existing.accountId));
       return existing;
     }
@@ -207,46 +371,56 @@ export function initializeScope(isActive: () => boolean = () => true): Promise<S
     if (existing) {
       if (existing.mode !== id.mode || existing.accountId !== id.accountId)
         throw new JournalStartupFailure('identity-conflict');
-      // Guest-only validation retains the prior local recovery semantics.
       migrateLegacyStorage(false);
       return existing;
     }
     if (id.mode === 'blocked') throw new JournalStartupFailure('identity-conflict');
     let verifyMigration: (() => void) | undefined;
     if (id.mode === 'guest') {
-      // Only a returning unambiguous guest can carry device-local history.
-      // A prior sync baseline is evidence the device-global history may
-      // belong to an account even if an old app subsequently wrote guest mode.
+      // A prior account baseline still follows the separate, unassigned-data
+      // quarantine path; do not burden that or ordinary scopes with new IDB.
       if (readStorage('nimmapp_cloud_sync_baseline_v1', true) !== null ||
           readStorage(BASELINE_KEY, true) !== null) startupBoundary(true, 'quarantine-unverified', () => quarantineUnclaimedJournal(true));
       else {
         const verifyGuest = () => {
-          if (!isActive()) throw new JournalConflict();
-          if (readStorage(JOURNAL_SCOPE_KEY, true) !== null ||
-              readStorage(MODE_KEY, true) !== 'guest' ||
-              readStorage(SESSION_KEY, true) !== null ||
-              readStorage('nimmapp_cloud_sync_baseline_v1', true) !== null ||
-              readStorage(BASELINE_KEY, true) !== null ||
-              readStorage(JOURNAL_SCOPE_KEY, true) !== null) throw new JournalStartupFailure('storage-changed');
-          if (!isActive()) throw new JournalConflict();
+          activeStartup(isActive);
+          if (readStorage(JOURNAL_SCOPE_KEY, true) !== null || readStorage(GUEST_ACTIVATION_KEY, true) !== null ||
+              readStorage(MODE_KEY, true) !== 'guest' || readStorage(SESSION_KEY, true) !== null ||
+              readStorage('nimmapp_cloud_sync_baseline_v1', true) !== null || readStorage(BASELINE_KEY, true) !== null ||
+              readStorage(JOURNAL_SCOPE_KEY, true) !== null || readStorage(GUEST_ACTIVATION_KEY, true) !== null)
+            throw new JournalStartupFailure('storage-changed');
+          activeStartup(isActive);
         };
-        try { verifyMigration = migrateUnscopedGuestStorage(verifyGuest); }
-        catch (error) {
-          if (error instanceof LegacyGuestMigrationFailure) throw new JournalStartupFailure(error.reason);
-          if (error instanceof JournalConflict) throw error;
-          throw new JournalStartupFailure('legacy-migration-unverified');
+        const migration = migrationStartup(() => prepareUnscopedGuestStorage(verifyGuest));
+        if (migration.material) {
+          // Even without a pointer, a pending witness may have survived an
+          // interrupted publication. Inspect it before any migration rewrite.
+          const receipt = await activationReceiptOperation(readGuestActivationReceipt);
+          verifyGuest();
+          if (receipt) return resumeGuestActivation(receipt, null, null, isActive);
+          verifyMigration = migrationStartup(migration.apply);
+          migrationStartup(verifyMigration);
+          const data = readActivationData(isActive);
+          const generation = startupBoundary(true, 'activation-receipt-unverified', newGuestActivationGeneration);
+          const plannedScope = activationRecordValue(() => guestActivationScope(generation)), plannedPointer = activationRecordValue(() => guestActivationPointer(generation));
+          const verify = () => { migrationStartup(verifyMigration!); verifyActivationProof(null, null, data, isActive); };
+          verify();
+          const digest = await activationReceiptOperation(() => guestActivationDigest([plannedScope, plannedPointer, ...data]));
+          verify();
+          const pending: PendingGuestActivation = { version: 1, state: 'pending', generation, digest };
+          await activationReceiptOperation(() => beginGuestActivation(pending, verify));
+          verify();
+          return finalizeGuestActivation(pending, null, null, data, isActive);
         }
+        // Truly empty new guest: keep the original lightweight path.
+        verifyMigration = migrationStartup(migration.apply);
       }
     } else {
       startupBoundary(true, 'quarantine-unverified', () => quarantineUnclaimedJournal(true));
     }
     const currentIdentity = identity(true);
     if (currentIdentity.mode !== id.mode || currentIdentity.accountId !== id.accountId) throw new JournalStartupFailure('storage-changed');
-    try { verifyMigration?.(); }
-    catch (error) {
-      if (error instanceof LegacyGuestMigrationFailure) throw new JournalStartupFailure(error.reason);
-      throw error;
-    }
+    if (verifyMigration) migrationStartup(verifyMigration);
     return startupBoundary(true, 'scope-publication-unverified', () => putScope(id.mode, id.accountId));
   });
 }

@@ -12,15 +12,26 @@ export async function installScopedFixtures(context: BrowserContext) {
       const introFixture='rhythm_e2e_intro_fixture';
       const coachFixture='rhythm_e2e_coach_fixture';
       const scopeKey='nimmapp_journal_scope_v1';
+      const pointerKey='nimmapp_guest_migration_activation_v1';
+      let completedPhysicalGeneration:string|null=null;
       const originalSet=Storage.prototype.setItem;
       const originalRemove=Storage.prototype.removeItem;
       const currentScope=()=>{
         try{
-          const scope=JSON.parse(localStorage.getItem(scopeKey)||'null');
+          const scopeRaw=localStorage.getItem(scopeKey);
+          const scope=JSON.parse(scopeRaw||'null');
           if(!scope?.generation)return null;
-          if(scope.mode==='guest'&&scope.accountId===null&&localStorage.getItem('cary_access_mode_v1')==='guest'&&!localStorage.getItem('cary_auth_session_v1'))return 'guest:'+encodeURIComponent(scope.generation);
+          if(scope.mode==='guest'&&!String(scope.generation).startsWith('activation-v1:')&&scope.accountId===null&&localStorage.getItem('cary_access_mode_v1')==='guest'&&!localStorage.getItem('cary_auth_session_v1'))return 'guest:'+encodeURIComponent(scope.generation);
+          // The test fixture cannot treat an unadmitted physical marker as
+          // a guest. Observe the actual native completed receipt readback.
+          if(scope.mode==='guest-activation-v1'&&completedPhysicalGeneration===scope.generation&&scope.accountId===null&&
+            scopeRaw===JSON.stringify({generation:scope.generation,mode:'guest-activation-v1',accountId:null})&&
+            localStorage.getItem(pointerKey)===JSON.stringify({version:1,generation:scope.generation})&&
+            localStorage.getItem('cary_access_mode_v1')==='guest'&&localStorage.getItem('cary_auth_session_v1')===null&&
+            localStorage.getItem('nimmapp_cloud_sync_baseline_v1')===null&&localStorage.getItem('nimmapp_cloud_sync_baseline_v2')===null)
+            return 'guest:'+encodeURIComponent(scope.generation);
           const session=JSON.parse(localStorage.getItem('cary_auth_session_v1')||'null');
-          if(scope.mode==='account'&&scope.accountId&&localStorage.getItem('cary_access_mode_v1')==='account'&&session?.user?.id===scope.accountId)return 'account:'+encodeURIComponent(scope.accountId);
+          if(scope.mode==='account'&&!String(scope.generation).startsWith('activation-v1:')&&scope.accountId&&localStorage.getItem('cary_access_mode_v1')==='account'&&session?.user?.id===scope.accountId)return 'account:'+encodeURIComponent(scope.accountId);
         }catch{/* no fixture assigned to ambiguous ownership */}
         return null;
       };
@@ -38,6 +49,24 @@ export async function installScopedFixtures(context: BrowserContext) {
         }
         const coach=localStorage.getItem(coachFixture);
         if(coach!==null){originalSet.call(localStorage,'moment.coach.session.v2:'+owner,coach);originalRemove.call(localStorage,coachFixture);}
+      };
+      // Preserve the established fixture contract for this new physical
+      // representation: no fabricated scope or receipt, no IDB writes, no
+      // pending fixture attachment. Only a genuine readonly transaction
+      // returning the exact complete record unlocks fixture attachment.
+      const originalIdbGet=IDBObjectStore.prototype.get;
+      IDBObjectStore.prototype.get=function(key){
+        const request=originalIdbGet.call(this,key);
+        if(this.transaction.db.name==='rhythm-guest-activation-v1'&&this.transaction.db.version===1&&
+           this.name==='activation'&&this.transaction.mode==='readonly'&&key==='current'){
+          const tx=this.transaction;
+          request.addEventListener('success',()=>{
+            const receipt=request.result;
+            if(receipt?.version!==1||receipt?.state!=='complete'||typeof receipt.generation!=='string'||!/^activation-v1:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(receipt.generation)||Object.keys(receipt).length!==3)return;
+            tx.addEventListener('complete',()=>{completedPhysicalGeneration=receipt.generation;attach();},{once:true});
+          },{once:true});
+        }
+        return request;
       };
       Storage.prototype.setItem=function(key,value){
         originalSet.call(this,key,value);

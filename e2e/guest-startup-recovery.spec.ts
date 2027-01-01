@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from './support/scopedTest';
 
 const S = 'nimmapp_journal_scope_v1';
+const P = 'nimmapp_guest_migration_activation_v1';
 const M = 'cary_access_mode_v1';
 const A = 'cary_auth_session_v1';
 const J = 'nimmapp_moments_v2';
@@ -9,7 +10,7 @@ const V1 = 'nimmapp_moments_v1';
 const BASE = 'nimmapp_cloud_sync_baseline_v2';
 const Q = 'nimmapp_unclaimed_journal_quarantine_v1';
 const LANG = 'rhythm_ui_language_v2';
-const keys = [S,M,A,J,C,V1,BASE,Q,'food_journey_moments_v1','nimmapp_checkins_v1','getyourcoach_checkins_v1','nimmapp_cloud_sync_baseline_v1','cary_storage_schema_v3'];
+const keys = [S,P,M,A,J,C,V1,BASE,Q,'food_journey_moments_v1','nimmapp_checkins_v1','getyourcoach_checkins_v1','nimmapp_cloud_sync_baseline_v1','cary_storage_schema_v3'];
 const scope = (mode: string, accountId: string|null = null) => JSON.stringify({ generation:'startup-recovery-synthetic', mode, accountId });
 const meal = JSON.stringify([{id:'startup-synthetic-meal',title:'SYNTHETIC_PRIVATE_JOURNAL',date:'2026-01-09',time:'08:15',createdAt:Date.parse('2026-01-09T08:15:00Z'),category:'breakfast',imageUrl:null}]);
 const auth = {access_token:'SECRET_SYNTHETIC_TOKEN',refresh_token:'SECRET_SYNTHETIC_REFRESH',expires_at:4102444800,user:{id:'startup-synthetic-account',email:'startup@example.invalid'}};
@@ -128,7 +129,7 @@ const cases:{label:string,seed:Record<string,string>,fault?:Fault,reason:Reason,
   {label:'unverified retained credential',seed:{...accountWithoutMode,[A]:'{bad'},reason:'credential-unverified'},
   {label:'foreign owner',seed:{...accountSeed,[A]:JSON.stringify({...auth,user:{id:'SECRET_FOREIGN_OWNER'}})},reason:'owner-mismatch'},
   {label:'account mode conflict',seed:{...accountSeed,[M]:'guest'},reason:'identity-conflict'},
-  {label:'scope publication no-op',seed:{[M]:'guest',[J]:meal,[C]:'[]','cary_storage_schema_v3':'done'},fault:'scope-write-noop',reason:'scope-publication-unverified',expectedWrites:[['set',S]]},
+  {label:'scope publication no-op',seed:{[M]:'guest',[J]:meal,[C]:'[]','cary_storage_schema_v3':'done'},fault:'scope-write-noop',reason:'scope-publication-unverified',expectedWrites:[['set',P],['set',S]]},
   {label:'scope publication throws',seed:{...accountSeed,[A]:'{bad'},fault:'scope-write-throw',reason:'scope-publication-unverified',expectedWrites:[['set',S]]},
   {label:'account proof drift',seed:accountSeed,fault:'proof-drift',reason:'storage-changed'},
 ];
@@ -139,7 +140,11 @@ for(const lang of ['en','ar'] as const){
       const before=await snapshot(page);
       await page.goto('/');
       await expectRecovery(page,lang,spec.reason);
-      expect(await snapshot(page)).toEqual(before);
+      const after=await snapshot(page);
+      if(spec.label==='scope publication no-op'){
+        expect(after[P]).not.toBeNull();expect(JSON.parse(after[P]!)).toMatchObject({version:1,generation:expect.any(String)});
+        expect({...after,[P]:null}).toEqual(before);
+      }else expect(after).toEqual(before);
       expect(await writes(page)).toEqual(spec.expectedWrites??[]);
       expect(requests).toEqual([]);
     });
@@ -208,7 +213,7 @@ for(const lang of ['en','ar'] as const){
     const current=await snapshot(page);
     expect(current[J]).toBe(meal);
     expect(current[V1]).toBeNull();
-    expect(JSON.parse(current[S]!).mode).toBe('guest');
+    expect(JSON.parse(current[S]!).mode).toBe('guest-activation-v1');
     expect(requests).toEqual([]);
     await expect(page.locator('#rhythm-startup-recovery')).toHaveCount(0);
   });
