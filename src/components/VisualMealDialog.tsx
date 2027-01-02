@@ -7,6 +7,7 @@ import { getMomentPersistenceMessage } from '../utils/momentPersistence';
 import { dishPhotos, getCatalogDish, mealFullnessLabels, photoMealTitle, unlistedMealTitle } from '../utils/visualMealCatalog';
 import { encodeLocalMealPhoto } from '../utils/localMealPhoto';
 import { getMomentCategoryLabel } from '../utils/momentCardCopy';
+import { hasMalformedMomentNote, readMomentNote } from '../utils/momentTags';
 
 type SaveResult = true | 'quota' | 'storage' | 'partial' | 'conflict';
 type Props = {
@@ -25,6 +26,12 @@ const text = {
     photoAccount: 'تُحفظ صورتك في يومياتك وقد تتم مزامنتها مع حسابك. ولا تُحلَّل تلقائياً.',
     replacePhoto: 'استبدل الصورة', removePhoto: 'أزل الصورة', preview: 'معاينة صورتك',
     readingPhoto: 'جارٍ تجهيز الصورة…', photoError: 'تعذر فتح الصورة. جرّب صورة أخرى (مثل JPEG أو PNG) أو تابع بدونها.',
+    note: 'ملاحظة (اختيارية)', clearNote: 'امسح الملاحظة',
+    noteLocal: 'تبقى ملاحظتك في يومياتك على هذا الجهاز ولا تُحلَّل تلقائياً.',
+    noteAccount: 'تُحفظ ملاحظتك في يومياتك وقد تتم مزامنتها مع حسابك. ولا تُحلَّل تلقائياً.',
+    noteLimit: 'اجعل الملاحظة الجديدة أو المعدَّلة ضمن 600 حرف (قد يُحسب بعض الرموز التعبيرية بحرفين).',
+    noteTooLong: 'الملاحظة المعدَّلة تتجاوز 600 حرف. اختصرها قبل الحفظ.',
+    notePreserved: 'تم الاحتفاظ بالملاحظة القديمة، ولا يمكن تعديلها بأمان هنا.',
     fullness: 'كيف كان شعورك بالشبع؟ (اختياري)', skip: 'تخطَّ', close: 'إغلاق', cancel: 'إلغاء', save: 'احفظ الوجبة',
   },
   en: {
@@ -34,6 +41,12 @@ const text = {
     photoAccount: 'Your photo is saved in your journal and may sync to your account. It is not automatically analyzed.',
     replacePhoto: 'Replace photo', removePhoto: 'Remove photo', preview: 'Preview of your photo',
     readingPhoto: 'Preparing photo…', photoError: 'Could not open this photo. Try a different image (such as JPEG or PNG) or continue without it.',
+    note: 'Note (optional)', clearNote: 'Clear note',
+    noteLocal: 'Your note stays in your journal on this device and is not automatically analyzed.',
+    noteAccount: 'Your note is saved in your journal and may sync to your account. It is not automatically analyzed.',
+    noteLimit: 'Keep new or changed notes within 600 characters (some emoji count as two).',
+    noteTooLong: 'The changed note exceeds 600 characters. Shorten it before saving.',
+    notePreserved: 'The older note is preserved and cannot be safely edited here.',
     fullness: 'How full did you feel? (optional)', skip: 'Skip', close: 'Close', cancel: 'Cancel', save: 'Save meal',
   },
 };
@@ -48,6 +61,22 @@ const isLocalPhoto = (value: unknown): value is string =>
 const isMealChoice = (selection: MealSelection | undefined, photo: unknown) =>
   Boolean(getCatalogDish(selection)) || selection?.kind === 'unlisted' ||
   (selection?.kind === 'own-photo' && isLocalPhoto(photo));
+
+type VisualMealNoteDraft = { value: string; edited: boolean; cleared: boolean };
+type VisualMealNoteEdit = { kind: 'untouched' | 'clear' | 'too-long' } | { kind: 'replace'; value: string };
+
+// The DOM normalizes CRLF/CR to LF. Compare that presentation, not a coerced
+// durable value: merely opening, switching selection or reverting the draft
+// must never rewrite a legacy note.
+function visualMealNoteText(value: unknown): string {
+  return (readMomentNote(value) ?? '').replace(/\r\n?/g, '\n');
+}
+
+export function resolveVisualMealNote(original: unknown, draft: VisualMealNoteDraft): VisualMealNoteEdit {
+  if (hasMalformedMomentNote(original) || (!draft.cleared && (!draft.edited || draft.value === visualMealNoteText(original)))) return { kind: 'untouched' };
+  if (draft.value.length > 600) return { kind: 'too-long' };
+  return draft.value.trim() ? { kind: 'replace', value: draft.value } : { kind: 'clear' };
+}
 
 export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMoment, accountJournal = false, onClose, onSave }) => {
   const { language } = useLanguage();
@@ -65,6 +94,18 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
     !hasImportedPhoto && isMealChoice(initialMoment?.mealSelection, '') ? initialMoment?.mealSelection : undefined);
   const [category, setCategory] = React.useState<MomentCategory | undefined>(initialMoment?.category ?? initialCategory ?? undefined);
   const [fullness, setFullness] = React.useState<MealFullness | undefined>(initialMoment?.mealFullness);
+  const noteId = React.useId();
+  const noteHelp = React.useId();
+  const noteIssue = React.useId();
+  const malformedNote = hasMalformedMomentNote(initialMoment?.notes);
+  // A textarea presents CRLF/CR as LF. Keep the durable value untouched
+  // until the user actually changes that presentation or explicitly clears it.
+  const originalNote = visualMealNoteText(initialMoment?.notes);
+  const [noteDraft, setNoteDraft] = React.useState({ value: originalNote, edited: false, cleared: false });
+  const noteEdit = resolveVisualMealNote(initialMoment?.notes, noteDraft);
+  const noteTooLong = noteEdit.kind === 'too-long';
+  const hasStoredNote = Boolean(initialMoment && Object.prototype.hasOwnProperty.call(initialMoment, 'notes'));
+
   // Imported bytes are not a selection until the browser has actually decoded
   // them. A syntactically plausible data URL may contain no photograph at all.
   const [photo, setPhoto] = React.useState('');
@@ -153,7 +194,7 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
   const saving = React.useRef(false);
   const save = async () => {
     if (saving.current) return;
-    if (!selection || !isMealChoice(selection, photo) || readingPhoto) return;
+    if (!selection || !isMealChoice(selection, photo) || readingPhoto || noteTooLong) return;
     const dish = getCatalogDish(selection);
     // This records the day of the entry, not an inferred time of consumption.
     const now = new Date();
@@ -173,6 +214,8 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
     next.label = '';
     next.category = category ?? 'meal';
     next.imageUrl = selection.kind === 'own-photo' ? photo : '';
+    if (noteEdit.kind === 'replace') next.notes = noteEdit.value;
+    else if (noteEdit.kind === 'clear') delete next.notes;
     if (fullness === undefined) delete next.mealFullness;
     else next.mealFullness = fullness;
     saving.current = true;
@@ -185,7 +228,7 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
 
   return (
     <dialog ref={modal} aria-labelledby={heading} data-testid="visual-meal-dialog"
-      className="m-auto max-h-[calc(100dvh_-_1rem)] w-[min(calc(100%_-_1rem),38rem)] max-w-none overflow-auto rounded-[22px] border border-stone-200 bg-[#FFFDF8] p-0 text-[#1E2433] shadow-2xl backdrop:bg-stone-900/65"
+      className="m-auto max-h-[calc(100dvh_-_1rem)] w-[min(calc(100%_-_1rem),38rem)] max-w-none overflow-auto scroll-pb-24 rounded-[22px] border border-stone-200 bg-[#FFFDF8] p-0 text-[#1E2433] shadow-2xl backdrop:bg-stone-900/65"
       onCancel={event => { event.preventDefault(); onClose(); }}>
       <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-3 py-3 sm:px-5">
         <div>
@@ -248,13 +291,27 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
                 <button type="button" className={choiceStyle} aria-pressed={fullness === undefined} onClick={() => setFullness(undefined)}>{copy.skip}</button>
               </div>
             </fieldset>
+            <div className="rounded-xl border border-stone-200 bg-white/75 p-3">
+              <label htmlFor={noteId} className="block text-sm font-bold">{copy.note}</label>
+              <textarea id={noteId} data-testid="visual-meal-note" rows={3} dir="auto"
+                value={malformedNote ? '' : noteDraft.value} disabled={malformedNote}
+                aria-invalid={noteTooLong || undefined}
+                aria-describedby={malformedNote || noteTooLong ? `${noteHelp} ${noteIssue}` : noteHelp}
+                onChange={event => { if (!malformedNote) setNoteDraft({ value: event.target.value, edited: true, cleared: false }); }}
+                className="mt-2 block min-h-20 w-full min-w-0 resize-y rounded-xl border border-stone-300 bg-white p-3 text-sm text-[#1E2433] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E2433] disabled:bg-stone-100" />
+              <p id={noteHelp} className="mt-2 text-xs leading-relaxed text-stone-600">{accountJournal ? copy.noteAccount : copy.noteLocal} {!malformedNote && copy.noteLimit}</p>
+              {malformedNote && <p id={noteIssue} data-testid="visual-meal-note-preserved" className="mt-2 text-sm text-stone-700">{copy.notePreserved}</p>}
+              {noteTooLong && <p id={noteIssue} data-testid="visual-meal-note-limit" role="alert" className="mt-2 text-sm font-semibold text-amber-950">{copy.noteTooLong}</p>}
+              {!malformedNote && (hasStoredNote || noteDraft.value !== '') && <button type="button" className={`mt-2 ${choiceStyle}`}
+                onClick={() => setNoteDraft({ value: '', edited: true, cleared: true })}>{copy.clearNote}</button>}
+            </div>
           </>
         )}
         {saveError && <p role="alert" className="text-sm font-semibold text-amber-950">{getMomentPersistenceMessage(locale, saveError)}</p>}
       </div>
       <div className="sticky bottom-0 flex justify-end gap-3 border-t border-stone-200 bg-[#FFFDF8] px-4 py-3 sm:px-6">
         <button type="button" className={choiceStyle} onClick={onClose}>{copy.cancel}</button>
-        <button type="button" disabled={!isMealChoice(selection, photo) || readingPhoto} onClick={save}
+        <button type="button" disabled={!isMealChoice(selection, photo) || readingPhoto || noteTooLong} onClick={save}
           className="min-h-11 rounded-xl bg-[#1E2433] px-5 py-2 text-sm font-bold text-white disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E2433]">{copy.save}</button>
       </div>
     </dialog>

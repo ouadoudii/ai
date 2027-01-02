@@ -166,7 +166,7 @@ export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, canI
           {moment.mealFullness && <div><span className="text-[#8C8880]">{copy.fullness}</span><strong className="block mt-1">{mealFullnessLabels[ar ? 'ar' : 'en'][moment.mealFullness]}</strong></div>}
           {moment.energyAfter && <div><span className="text-[#8C8880]">{copy.energy}</span><strong className="block mt-1">{copy.energyValues[moment.energyAfter] || moment.energyAfter}</strong></div>}
         </div></div>}
-        {note && <div className="rounded-[22px] bg-[#EFE9DE] p-4"><span className="text-[10px] font-black">{copy.note}</span><p className="mt-2 text-sm"><bdi>{note}</bdi></p></div>}
+        {note && <div className="rounded-[22px] bg-[#EFE9DE] p-4"><span className="text-[10px] font-black">{copy.note}</span><p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm"><bdi>{note}</bdi></p></div>}
       </div>
       <footer className="p-4 border-t bg-white flex justify-between gap-3">
         <div className="flex gap-2">
