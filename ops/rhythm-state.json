@@ -1,15 +1,31 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 602,
   "head": "e0acbfdf9077a7b7a55b34e1671ae798eabf70b6",
   "base": "d7b0df40324d9510312cd661d2be00308446bd37",
   "tree": "6e69be8b6d7cfce0e6fafb7e461fa9c752acae36",
   "branch": "feat/549-account-mobile-navigation",
-  "owner": "c6430780-5ab0-4717-9db0-6f73312db695",
+  "owner": "339a7edc-50c8-4f50-bd17-868a6d046dd1",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-MOBILE-NAV-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-602-hosted-account-mobile-recovery-e0acbfdf-20270102T012546Z",
+    "unit": 2249,
+    "browser": 1996
+  },
+  "ci": {
+    "run": 53225551316,
+    "conclusion": "success",
+    "jobs": [
+      164826201128,
+      164826201288,
+      164826541450,
+      164837246833
+    ]
   }
 }
