@@ -35,7 +35,7 @@ function recordedFacts(day: RecordedDay, locale: 'ar' | 'en'): string[][] {
   ].filter((fact): fact is string[] => fact !== null);
 }
 
-export function GuestReviewCards({ days, onReview, cardRef }: { days: RecordedDay[]; onReview: (date: string) => void; cardRef: (date: string, button: HTMLButtonElement | null) => void }) {
+export function GuestReviewCards({ days, onReview, cardRef, selectedDate }: { days: RecordedDay[]; onReview: (date: string) => void; cardRef: (date: string, button: HTMLButtonElement | null) => void; selectedDate?: string|null }) {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const c = labels[locale];
@@ -44,7 +44,7 @@ export function GuestReviewCards({ days, onReview, cardRef }: { days: RecordedDa
     <h3 className="mb-3 flex items-center gap-2 font-display text-lg font-bold"><CalendarDays aria-hidden="true" className="h-5 w-5 shrink-0 text-amber-800" />{c.recent}</h3>
     <ul className="grid min-w-0 gap-2">
       {days.slice(0, 5).map(day => <li key={day.date} className="min-w-0">
-        <button type="button" ref={button => { cardRef(day.date, button); }} data-testid={`guest-history-card-${day.date}`} onClick={() => onReview(day.date)} className={`flex min-h-11 w-full min-w-0 items-center gap-2 rounded-2xl border border-[#E5DCCF] bg-white p-3 text-start hover:bg-amber-50 sm:p-4 ${focusStyle}`}>
+        <button type="button" ref={button => { cardRef(day.date, button); }} data-testid={`guest-history-card-${day.date}`} onClick={() => onReview(day.date)} aria-current={selectedDate===day.date?'date':undefined} className={`flex min-h-11 w-full min-w-0 items-center gap-2 rounded-2xl border ${selectedDate===day.date?'border-amber-700 bg-amber-50 ring-1 ring-amber-700':'border-[#E5DCCF] bg-white'} p-3 text-start hover:bg-amber-50 sm:p-4 ${focusStyle}`}>
           <span className="min-w-0 flex-1">
             <span className="block break-words font-display font-bold text-amber-800">{formatDate(day.date, locale)}</span>
             <span className="mt-1 block text-sm font-semibold">{c.meals}: <bdi>{new Intl.NumberFormat(locale).format(day.meals.length)}</bdi></span>
@@ -57,20 +57,21 @@ export function GuestReviewCards({ days, onReview, cardRef }: { days: RecordedDa
   </section>;
 }
 
-export function GuestReviewPicker({ days, initialChoice, onReview, triggerRef, selectRef, explicitChoice=false }: { days: RecordedDay[]; initialChoice: string|null; onReview: (date: string) => void; triggerRef: React.Ref<HTMLButtonElement>; selectRef?: React.Ref<HTMLSelectElement>; explicitChoice?:boolean }) {
+export function GuestReviewPicker({ days, initialChoice, onReview, triggerRef, selectRef, explicitChoice=false, accountChoice }: { days: RecordedDay[]; initialChoice: string|null; onReview: (date: string) => void; triggerRef: React.Ref<HTMLButtonElement>; selectRef?: React.Ref<HTMLSelectElement>; explicitChoice?:boolean; accountChoice?:{value:string; onChange:(date:string)=>void} }) {
   const { language } = useLanguage();
   const locale = language === 'ar' ? 'ar' : 'en';
   const c = labels[locale];
-  const [choice, setChoice] = React.useState(initialChoice ?? '');
+  const [uncontrolledChoice, setChoice] = React.useState(initialChoice ?? '');
+  const choice=accountChoice?.value??uncontrolledChoice;
   const validChoice=days.some(day=>day.date===choice);
-  if(explicitChoice&&choice&&!validChoice)setChoice('');
+  if(!accountChoice&&explicitChoice&&choice&&!validChoice)setChoice('');
   const date = validChoice ? choice : explicitChoice ? '' : days[0]?.date;
   if (!days.length || (!date&&!explicitChoice)) return null;
   return <section data-testid="guest-review-picker" className="mx-auto w-full max-w-2xl rounded-3xl border border-[#E5DCCF] bg-[#FAF7F2] p-4 text-[#1E2433] sm:p-5">
     <h3 className="flex items-center gap-2 font-display text-lg font-bold"><CalendarDays aria-hidden="true" className="h-5 w-5 shrink-0 text-amber-800" />{c.title}</h3>
     <p className="mt-1 text-sm text-stone-700">{c.intro}</p>
     <div className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
-      <label className="min-w-0 flex-1 text-sm font-semibold"><span className="block pb-1">{c.date}</span><select ref={selectRef} data-testid="guest-review-date" value={date} onChange={event => setChoice(event.target.value)} className={`block min-h-11 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm ${focusStyle}`}>{explicitChoice&&<option value="" disabled>{c.choose}</option>}{days.map(day => <option key={day.date} value={day.date}>{formatDate(day.date, locale)}</option>)}</select></label>
+      <label className="min-w-0 flex-1 text-sm font-semibold"><span className="block pb-1">{c.date}</span><select ref={selectRef} data-testid="guest-review-date" value={date} onChange={event => accountChoice?accountChoice.onChange(event.target.value):setChoice(event.target.value)} className={`block min-h-11 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm ${focusStyle}`}>{explicitChoice&&<option value="" disabled>{c.choose}</option>}{days.map(day => <option key={day.date} value={day.date}>{formatDate(day.date, locale)}</option>)}</select></label>
       <button ref={triggerRef} type="button" data-testid="guest-review-open" disabled={!date} onClick={() => {if(date)onReview(date)}} className={`min-h-11 rounded-xl bg-[#1E2433] px-4 py-2 text-sm font-bold text-white ${focusStyle}`}>{c.open}</button>
     </div>
   </section>;
@@ -81,7 +82,7 @@ export function GuestDayReview({ day, onBack, account = false, backToToday = fal
   const locale = language === 'ar' ? 'ar' : 'en';
   const c = labels[locale];
   const facts = recordedFacts(day, locale);
-  return <section data-testid={account?'account-day-report':'guest-day-review'} data-history-date={backToHistory?day.date:undefined} dir={locale === 'ar' ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-2xl space-y-4 rounded-3xl border border-[#E5DCCF] bg-[#FAF7F2] p-3 text-[#1E2433] sm:p-5">
+  return <section data-testid={account?'account-day-report':'guest-day-review'} data-history-date={backToHistory?day.date:undefined} dir={locale === 'ar' ? 'rtl' : 'ltr'} className={`mx-auto w-full ${backToHistory?'min-w-0 xl:max-w-none':'max-w-2xl'} space-y-4 rounded-3xl border border-[#E5DCCF] bg-[#FAF7F2] p-3 text-[#1E2433] sm:p-5`}>
     <header className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0"><p className="text-sm font-semibold text-amber-800">{c.title}</p><h2 ref={headingRef} tabIndex={-1} data-testid="guest-review-heading" className={`mt-1 break-words font-display text-xl font-bold ${focusStyle}`}>{formatDate(day.date, locale)}</h2></div>
       <button data-testid="guest-review-back" type="button" onClick={onBack} className={`min-h-11 max-w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-semibold ${focusStyle}`}>{backToHistory ? c.backHistory : backToToday ? c.backToday : c.back}</button>
