@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 602,
-  "head": "e0acbfdf9077a7b7a55b34e1671ae798eabf70b6",
-  "base": "d7b0df40324d9510312cd661d2be00308446bd37",
-  "tree": "6e69be8b6d7cfce0e6fafb7e461fa9c752acae36",
-  "branch": "feat/549-account-mobile-navigation",
-  "owner": "339a7edc-50c8-4f50-bd17-868a6d046dd1",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "1b59b23bbbaec8c348f76b6c705a35d9d3d9d5d2",
+  "tree": null,
+  "branch": "feat/549-account-insights-overview",
+  "owner": "ff085ca1-eb94-414b-91ef-fefbd8717f5b",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-ACCOUNT-MOBILE-NAV-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-602-hosted-account-mobile-recovery-e0acbfdf-20270102T012546Z",
-    "unit": 2249,
-    "browser": 1996
-  },
-  "ci": {
-    "run": 53225551316,
-    "conclusion": "success",
-    "jobs": [
-      164826201128,
-      164826201288,
-      164826541450,
-      164837246833
-    ]
-  },
-  "merge": "1b59b23bbbaec8c348f76b6c705a35d9d3d9d5d2",
-  "deployment": "dpl_EfMfyitnXqxiSmRiaVE5FhyXrg42",
-  "smoke": 53229853157,
-  "mainCi": 53229651048
+    "backlog": "RHY-549-ACCOUNT-INSIGHTS-01"
+  }
 }
