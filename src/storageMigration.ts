@@ -1,5 +1,6 @@
 import type { DailyCheckIn, FoodMoment } from './types';
 import { linkLegacyCheckInMeals } from './utils/legacyCheckInMealLinks';
+import { isLegacyCopyPreimage, isLegacyCopySourceIndex, sameLegacyCopyPreimage, type LegacyCopyPreimage, type LegacyCopySourceIndex } from './auth/guestLegacyCopyEscrow';
 
 const MOMENTS_KEY = 'nimmapp_moments_v2';
 const CHECKINS_KEY = 'nimmapp_checkins_v2';
@@ -147,10 +148,16 @@ export function migrateLegacyStorage(includeUnscoped = true): boolean {
 export type LegacyGuestMigrationReason =
   'storage-unreadable' | 'storage-changed' | 'legacy-source-invalid' |
   'legacy-target-invalid' | 'legacy-id-conflict' | 'legacy-copy-unverified' |
-  'legacy-removal-unverified' | 'legacy-finalization-unverified';
+  'legacy-removal-unverified' | 'legacy-finalization-unverified' | 'legacy-copy-recovery-unverified';
 
 export class LegacyGuestMigrationFailure extends Error {
   constructor(readonly reason: LegacyGuestMigrationReason) { super(); }
+}
+// Only a genuine native quota exception from an otherwise unchanged target
+// copy may request the independent local escrow path. Raw bytes never become
+// an error message or UI diagnostics.
+export class LegacyGuestCopyQuota extends LegacyGuestMigrationFailure {
+  constructor(readonly preimage:LegacyCopyPreimage,readonly sourceIndex:LegacyCopySourceIndex) { super('legacy-copy-unverified'); }
 }
 
 function legacyFailure(reason: LegacyGuestMigrationReason): never {
@@ -240,6 +247,75 @@ function planLegacyTransfers<T extends LegacyRow>(
 export const GUEST_MIGRATION_PROOF_KEYS = [MOMENTS_KEY, CHECKINS_KEY, PRE_SCOPE_MOMENTS_KEY, PRE_SCOPE_CHECKINS_KEY,
   LEGACY_MOMENTS_KEY, LEGACY_CHECKINS_KEY, MIGRATION_KEY] as const;
 
+export function readGuestMigrationPreimage():LegacyCopyPreimage {
+  const values=GUEST_MIGRATION_PROOF_KEYS.map(legacyRead);
+  if(!isLegacyCopyPreimage(values)) return legacyFailure('storage-unreadable');
+  return values;
+}
+function legacyTransferPlan(expected:Map<string,string|null>) {
+  const keys=GUEST_MIGRATION_PROOF_KEYS;
+  const meals=planLegacyTransfers(expected,MOMENTS_KEY,[PRE_SCOPE_MOMENTS_KEY,LEGACY_MOMENTS_KEY],validMoment);
+  const checks=planLegacyTransfers(expected,CHECKINS_KEY,[PRE_SCOPE_CHECKINS_KEY,LEGACY_CHECKINS_KEY],validCheckIn);
+  const transfers=[...meals.transfers,...checks.transfers].sort((a,b)=>
+    (keys as readonly string[]).indexOf(a.source)-(keys as readonly string[]).indexOf(b.source));
+  return {transfers,meals:meals.finalRows,checks:checks.finalRows};
+}
+type EscrowStep={kind:'set'|'remove';key:string;value:string|null};
+/** Deterministic exact phases derived only from the verified original escrow,
+ * not from an incomplete current journal. Reclaim ONLY the one failed source.
+ * All other transfers preserve original copy-before-remove ordering. */
+export function prepareEscrowGuestStorage(preimage:LegacyCopyPreimage,sourceIndex:LegacyCopySourceIndex) {
+  if(!isLegacyCopyPreimage(preimage)||!isLegacyCopySourceIndex(sourceIndex)||preimage[sourceIndex]===null)
+    return legacyFailure('legacy-copy-recovery-unverified');
+  const keys=GUEST_MIGRATION_PROOF_KEYS;
+  const expected=new Map<string,string|null>(keys.map((key,i)=>[key,preimage[i]]));
+  const {transfers,meals,checks}=legacyTransferPlan(expected);
+  if(transfers[0]?.source!==keys[sourceIndex]||expected.get(transfers[0].target)===transfers[0].serialized)
+    return legacyFailure('legacy-copy-recovery-unverified');
+  const states:LegacyCopyPreimage[]=[preimage],steps:EscrowStep[]=[];
+  const append=(kind:EscrowStep['kind'],key:string,value:string|null)=>{
+    if(expected.get(key)===value)return;
+    expected.set(key,value);
+    const next=keys.map(k=>expected.get(k)!);
+    if(!isLegacyCopyPreimage(next))return legacyFailure('legacy-copy-recovery-unverified');
+    steps.push({kind,key,value});states.push(next);
+  };
+  transfers.forEach(({source,target,serialized},i)=>{
+    if(i===0){append('remove',source,null);append('set',target,serialized);}
+    else{append('set',target,serialized);append('remove',source,null);}
+  });
+  if(expected.get(MIGRATION_KEY)!=='done'){
+    const linked=linkLegacyCheckInMeals(meals,checks);
+    if(linked!==meals)append('set',MOMENTS_KEY,JSON.stringify(linked));
+    append('set',MIGRATION_KEY,'done');
+  }
+  const position=(actual:readonly (string|null)[])=>{
+    // Every nontrivial operation updates one exact key. Refuse ambiguous
+    // positions rather than selecting a recovery branch heuristically.
+    const matches=states.flatMap((state,i)=>sameLegacyCopyPreimage(state,actual)?[i]:[]);
+    if(matches.length!==1)return legacyFailure('legacy-copy-recovery-unverified');
+    return matches[0];
+  };
+  const final=states[states.length-1];
+  return {position,final,apply:(start:number,verify:(expected:LegacyCopyPreimage)=>void)=>{
+    if(!Number.isInteger(start)||start<0||start>steps.length)return legacyFailure('legacy-copy-recovery-unverified');
+    verify(states[start]);
+    for(let i=start;i<steps.length;i++){
+      const {kind,key,value}=steps[i];verify(states[i]);
+      if(kind==='remove'){
+        try{localStorage.removeItem(key);}catch{/* exact absence + whole proof required below */}
+      }else{
+        // A second quota error or a committed-then-thrown write remains HOLD
+        // for this startup; the original escrow remains, no extra reclaim.
+        try{localStorage.setItem(key,value!);}catch{return legacyFailure('legacy-copy-recovery-unverified');}
+      }
+      if(legacyRead(key)!==value)return legacyFailure('legacy-copy-recovery-unverified');
+      verify(states[i+1]);
+    }
+    verify(final);
+  }};
+}
+
 /** Separate read-only preflight from migration writes so the caller can
  * inspect the independent activation witness before consuming any source. */
 export function prepareUnscopedGuestStorage(verifyGuest: () => void): { material: boolean; apply: () => () => void } {
@@ -254,17 +330,25 @@ export function prepareUnscopedGuestStorage(verifyGuest: () => void): { material
   };
   // No irreversible operation may precede successful parsing of every source
   // and target, including a later V1 key or a conflicted duplicate.
-  const meals = planLegacyTransfers(expected, MOMENTS_KEY, [PRE_SCOPE_MOMENTS_KEY, LEGACY_MOMENTS_KEY], validMoment);
-  const checks = planLegacyTransfers(expected, CHECKINS_KEY, [PRE_SCOPE_CHECKINS_KEY, LEGACY_CHECKINS_KEY], validCheckIn);
+  const {transfers,meals,checks}=legacyTransferPlan(expected);
   // Keep the historical transfer order. Linking occurs only after all V1
   // sources have been verified absent, so a failed removal can retry an
   // identical copied target without an intervening tag rewrite.
-  const transfers = [...meals.transfers, ...checks.transfers].sort((a,b) =>
-    (keys as readonly string[]).indexOf(a.source) - (keys as readonly string[]).indexOf(b.source));
-  const writeVerified = (key: string, raw: string, reason: 'legacy-copy-unverified' | 'legacy-finalization-unverified') => {
+  const writeVerified = (key: string, raw: string, reason: 'legacy-copy-unverified' | 'legacy-finalization-unverified', source?:string) => {
     assertUnchanged();
     try { localStorage.setItem(key, raw); }
-    catch { return legacyFailure(reason); }
+    catch (error) {
+      // Only a native quota exception on a source COPY is eligible. A
+      // committed-then-thrown or collateral mutation never enters escrow.
+      if(reason==='legacy-copy-unverified'&&source&&typeof DOMException!=='undefined'&&error instanceof DOMException&&error.name==='QuotaExceededError'){
+        try { assertUnchanged(); } catch { return legacyFailure(reason); }
+        const preimage=keys.map(k=>expected.get(k)!);
+        const sourceIndex=(keys as readonly string[]).indexOf(source);
+        if(isLegacyCopyPreimage(preimage)&&isLegacyCopySourceIndex(sourceIndex)&&preimage[sourceIndex]!==null)
+          throw new LegacyGuestCopyQuota(preimage,sourceIndex);
+      }
+      return legacyFailure(reason);
+    }
     if (legacyRead(key) !== raw) legacyFailure(reason);
     expected.set(key, raw);
     assertUnchanged();
@@ -272,7 +356,7 @@ export function prepareUnscopedGuestStorage(verifyGuest: () => void): { material
   return { material, apply: () => {
     assertUnchanged();
     for (const {source,target,serialized} of transfers) {
-      if (expected.get(target) !== serialized) writeVerified(target, serialized, 'legacy-copy-unverified');
+      if (expected.get(target) !== serialized) writeVerified(target, serialized, 'legacy-copy-unverified',source);
       assertUnchanged();
       // Some storage adapters commit the removal and then throw. Accept only
       // exact absence plus the complete expected target, source and ownership
@@ -284,8 +368,8 @@ export function prepareUnscopedGuestStorage(verifyGuest: () => void): { material
       assertUnchanged();
     }
     if (expected.get(MIGRATION_KEY) !== 'done') {
-      const linked = linkLegacyCheckInMeals(meals.finalRows, checks.finalRows);
-      if (linked !== meals.finalRows) writeVerified(MOMENTS_KEY, JSON.stringify(linked), 'legacy-finalization-unverified');
+      const linked = linkLegacyCheckInMeals(meals, checks);
+      if (linked !== meals) writeVerified(MOMENTS_KEY, JSON.stringify(linked), 'legacy-finalization-unverified');
       writeVerified(MIGRATION_KEY, 'done', 'legacy-finalization-unverified');
     }
     assertUnchanged();

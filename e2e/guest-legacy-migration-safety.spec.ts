@@ -399,8 +399,13 @@ for(const language of ['en','ar'] as const){
     ['ordinary established guest',{...guest,[S]:JSON.stringify({generation:'existing-guest',mode:'guest',accountId:null}),[J]:meal,[MARK]:'done'}],
     ['prior baseline quarantine',{...guest,[V1]:meal,[BASE]:'SYNTHETIC_OLD_BASELINE'}],
   ] as const){
-    test(`unrelated ${label} remains usable without IDB (${language})`,async({page,context,baseURL})=>{
-      const requests=await prepare(page,context,baseURL!,language,seed,'idb-denied');await page.goto('/');await expect(page.getByTestId('guest-day-hub')).toBeVisible();
+    test(`unscoped ${label} requires receipt absence; established guest remains usable without IDB (${language})`,async({page,context,baseURL})=>{
+      const requests=await prepare(page,context,baseURL!,language,seed,'idb-denied');const before=await snapshot(page);await page.goto('/');
+      if(label!=='ordinary established guest'){
+        await expectReason(page,'activation-receipt-unverified');expect(await snapshot(page)).toEqual(before);expect(await writes(page)).toEqual([]);
+        await page.evaluate(()=>sessionStorage.removeItem('legacy-migration-fault'));await page.reload();
+      }
+      await expect(page.getByTestId('guest-day-hub')).toBeVisible();
       const after=await snapshot(page);expect(after[P]).toBeNull();expect(JSON.parse(after[S]!).mode).toBe('guest');
       if(label==='ordinary established guest')expect(after[J]).toBe(meal);
       if(label==='prior baseline quarantine'){expect(after[V1]).toBe(meal);expect(after[J]).toBeNull();expect(await page.evaluate(()=>localStorage.getItem('nimmapp_unclaimed_journal_quarantine_v1'))).toContain('synthetic-legacy');}

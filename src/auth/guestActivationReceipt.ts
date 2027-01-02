@@ -1,5 +1,9 @@
+import { GUEST_LEGACY_ESCROW_MODE, isLegacyCopyPreimage, isLegacyCopySourceIndex, sameLegacyCopyPreimage,
+  type GuestLegacyEscrow, type GuestLegacyEscrowReceipt, type PendingGuestLegacyEscrow } from './guestLegacyCopyEscrow';
+
 /** Independent, origin-local witness for material unscoped guest activation.
- * Only an opaque generation and (while pending) a digest are persisted. */
+ * A quota-only protected escrow temporarily retains exact raw preimages, dropped
+ * atomically on completed admission. Ordinary pending/complete formats remain unchanged. */
 export const GUEST_ACTIVATION_KEY = 'nimmapp_guest_migration_activation_v1';
 export const GUEST_ACTIVATION_DB = 'rhythm-guest-activation-v1';
 export const GUEST_ACTIVATION_STORE = 'activation';
@@ -10,7 +14,7 @@ const TIMEOUT = 5000;
 
 export type PendingGuestActivation = { version: 1; state: 'pending'; generation: string; digest: string };
 export type CompleteGuestActivation = { version: 1; state: 'complete'; generation: string };
-export type GuestActivationReceipt = PendingGuestActivation | CompleteGuestActivation;
+export type GuestActivationReceipt = PendingGuestActivation | CompleteGuestActivation | GuestLegacyEscrowReceipt;
 export class GuestActivationReceiptFailure extends Error {}
 
 export function isReservedGuestActivationGeneration(value: unknown): boolean {
@@ -31,10 +35,14 @@ function isObject(value: unknown): value is Record<string, unknown> {
 function hasKeys(record: Record<string, unknown>, keys: readonly string[]): boolean {
   return Object.keys(record).length === keys.length && keys.every(key => Object.hasOwn(record, key));
 }
-function sameReceipt(a: GuestActivationReceipt | null, b: GuestActivationReceipt | null): boolean {
+export function sameGuestActivationReceipt(a: GuestActivationReceipt | null, b: GuestActivationReceipt | null): boolean {
   if (a === null || b === null) return a === b;
-  return a.version === b.version && a.generation === b.generation && a.state === b.state &&
-    (a.state === 'complete' || (b.state === 'pending' && a.digest === b.digest));
+  if (a.version !== b.version || a.generation !== b.generation || a.state !== b.state) return false;
+  if (a.state === 'complete') return true;
+  if (a.state === 'pending') return b.state === 'pending' && a.digest === b.digest;
+  if (b.state !== 'escrow' && b.state !== 'escrow-pending') return false;
+  return a.digest === b.digest && a.sourceIndex === b.sourceIndex && sameLegacyCopyPreimage(a.preimage,b.preimage) &&
+    (a.state === 'escrow' || b.state === 'escrow-pending' && a.activationDigest === b.activationDigest);
 }
 function decodeReceipt(value: unknown): GuestActivationReceipt | null {
   if (value === undefined) return null;
@@ -43,6 +51,15 @@ function decodeReceipt(value: unknown): GuestActivationReceipt | null {
     return { version: 1, state: 'pending', generation: value.generation, digest: value.digest };
   if (value.state === 'complete' && hasKeys(value, ['version','state','generation']))
     return { version: 1, state: 'complete', generation: value.generation };
+  if ((value.state === 'escrow' || value.state === 'escrow-pending') &&
+      isDigest(value.digest) && isLegacyCopySourceIndex(value.sourceIndex) && isLegacyCopyPreimage(value.preimage) &&
+      value.preimage[value.sourceIndex] !== null) {
+    const common = {version:1 as const,generation:value.generation,digest:value.digest,sourceIndex:value.sourceIndex,preimage:value.preimage};
+    if (value.state==='escrow' && hasKeys(value,['version','state','generation','digest','sourceIndex','preimage']))
+      return {...common,state:'escrow'};
+    if (value.state==='escrow-pending' && isDigest(value.activationDigest) && hasKeys(value,['version','state','generation','digest','sourceIndex','preimage','activationDigest']))
+      return {...common,state:'escrow-pending',activationDigest:value.activationDigest};
+  }
   throw failure();
 }
 export function guestActivationPointer(generation: string): string {
@@ -64,6 +81,17 @@ export function decodeGuestActivationScope(raw: string): string {
   try { value = JSON.parse(raw); } catch { throw failure(); }
   if (!isObject(value) || !isGeneration(value.generation) || guestActivationScope(value.generation) !== raw) throw failure();
   return value.generation;
+}
+
+export function guestLegacyEscrowScope(generation: string, digest: string): string {
+  if (!isGeneration(generation) || !isDigest(digest)) throw failure();
+  return JSON.stringify({ generation, mode: GUEST_LEGACY_ESCROW_MODE, accountId: null, digest });
+}
+export function decodeGuestLegacyEscrowScope(raw:string):{generation:string;digest:string} {
+  let value:unknown;
+  try { value=JSON.parse(raw); } catch { throw failure(); }
+  if (!isObject(value)||!isGeneration(value.generation)||!isDigest(value.digest)||guestLegacyEscrowScope(value.generation,value.digest)!==raw) throw failure();
+  return {generation:value.generation,digest:value.digest};
 }
 
 /** Fixed ordered strings/nulls only; JSON encoding preserves byte distinctions,
@@ -111,7 +139,7 @@ function openReceiptDb(): Promise<IDBDatabase> {
   });
 }
 
-type ReceiptChange = { expected: GuestActivationReceipt | null; next: GuestActivationReceipt; verify: () => void };
+type ReceiptChange = { expected: GuestActivationReceipt | null; next: GuestActivationReceipt; verify: () => void; verifyOnSuccess?:boolean };
 async function transact(change?: ReceiptChange): Promise<GuestActivationReceipt | null> {
   const db = await openReceiptDb();
   try {
@@ -143,14 +171,19 @@ async function transact(change?: ReceiptChange): Promise<GuestActivationReceipt 
           try { result = decodeReceipt(value); }
           catch { stop(failure()); return; }
           if (!change) { verified = true; return; }
-          if (!sameReceipt(result, change.expected)) { stop(failure()); return; }
+          if (!sameGuestActivationReceipt(result, change.expected)) { stop(failure()); return; }
           // Recheck local storage/liveness within this readwrite transaction
           // immediately before scheduling the change. Never compensate on failure.
           try { change.verify(); } catch (error) { stop(error); return; }
           try {
             const write = store.put(change.next, GUEST_ACTIVATION_RECORD);
             write.onerror = () => stop(failure());
-            write.onsuccess = () => { result = change.next; verified = true; };
+            write.onsuccess = () => {
+              // Escrow transitions (especially terminal raw cleanup) recheck
+              // while the native transaction is still abortable.
+              if (change.verifyOnSuccess) try { change.verify(); } catch (error) { stop(error); return; }
+              result = change.next; verified = true;
+            };
           } catch { stop(failure()); }
         };
         read.onsuccess = () => {
@@ -172,7 +205,7 @@ async function changeReceipt(change: ReceiptChange): Promise<void> {
   await transact(change);
   // Reopen/read after confirmed transaction completion; unresolved outcomes
   // never authorize publication, nor do we rewrite an uncertain witness.
-  if (!sameReceipt(await readGuestActivationReceipt(), change.next)) throw failure();
+  if (!sameGuestActivationReceipt(await readGuestActivationReceipt(), change.next)) throw failure();
 }
 export function beginGuestActivation(pending: PendingGuestActivation, verify: () => void): Promise<void> {
   if (!isGeneration(pending.generation) || !isDigest(pending.digest)) return Promise.reject(failure());
@@ -180,4 +213,18 @@ export function beginGuestActivation(pending: PendingGuestActivation, verify: ()
 }
 export function completeGuestActivation(pending: PendingGuestActivation, verify: () => void): Promise<void> {
   return changeReceipt({ expected: pending, next: { version: 1, state: 'complete', generation: pending.generation }, verify });
+}
+
+export function beginGuestLegacyEscrow(escrow:GuestLegacyEscrow,verify:()=>void):Promise<void> {
+  try { if(!sameGuestActivationReceipt(decodeReceipt(escrow),escrow)) throw failure(); }
+  catch { return Promise.reject(failure()); }
+  return changeReceipt({expected:null,next:escrow,verify,verifyOnSuccess:true});
+}
+export function prepareGuestLegacyEscrowActivation(escrow:GuestLegacyEscrow,activationDigest:string,verify:()=>void):Promise<void> {
+  if (!isDigest(activationDigest)) return Promise.reject(failure());
+  const next:PendingGuestLegacyEscrow={...escrow,state:'escrow-pending',activationDigest};
+  return changeReceipt({expected:escrow,next,verify,verifyOnSuccess:true});
+}
+export function completeGuestLegacyEscrow(escrow:PendingGuestLegacyEscrow,verify:()=>void):Promise<void> {
+  return changeReceipt({expected:escrow,next:{version:1,state:'complete',generation:escrow.generation},verify,verifyOnSuccess:true});
 }

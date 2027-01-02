@@ -3,7 +3,7 @@
 * The scope record is a random generation plus mode and account ID, never credentials. The origin-level Web Lock serializes scope transitions and all current journal mutations, cloud request/writeback and export. The mounted scope must match stored mode/account/generation, including guest→account→guest transitions. A failed clearance marks the generation blocked, rather than exposing the previous journal.
 * Operations read the latest durable snapshot while locked. They touch explicit entities or phase fields; a stale record edit/delete is rejected instead of replaying old arrays. Save errors retain the draft where applicable; queued cancelled capture is rejected.
 * A pre-upgrade tab itself cannot be made lock-aware retroactively: its former v1 local and network logic is still the previously deployed code until reload. It cannot consume v2 values from the new runtime or contaminate new v2 cloud sync through v1 writes. Do not claim that a previous app version is patched before reload. Already-corrupted cross-scope history cannot be automatically assigned provenance. Unknown account history is kept in local quarantine without an automatic ownership/recovery claim.
-* If browser storage cannot accommodate copying existing history into v2, migration leaves the source recoverable and does not activate a new scope. Browsers without Web Locks fail closed instead of silently performing unsafe writes.
+* If browser storage cannot accommodate copying existing history into v2, migration must preserve its last trustworthy representation. Only a verified native quota exception on a legacy target copy may enter protected local escrow (below); otherwise the regular source-preserving HOLD remains. Browsers without Web Locks fail closed instead of silently performing unsafe writes.
 * Existing E2E and unit seeds/observations of the *current* journal use v2 keys, mechanically renamed. Dedicated legacy tests continue seeding explicit v1 and historical keys and verify migration, isolation, and prior linked histories. Source-assertion changes for async capture guard, scoped deletion and empty initial state preserve behavior (plus pending-submit protection and durable snapshot checks); regression guard/CI are unchanged.
 * Failed or unavailable account token refresh is serialized within the same bounded lock. It advances the scope to a locked account generation before reauthentication; the existing owned v2 journal stays untouched and invisible, with no export or sync. The provider-returned user ID must match the locked owner to re-open it under a new generation. A different authenticated account cannot read, export, overwrite or upload it. The locked state intentionally offers same-account sign-in only; explicit logout from an active account remains separate.
 * A pre-v2 cloud baseline is evidence of prior account use even if the historical mode now says guest; quarantine such unclaimed history, never import it. A prior mode without such evidence does not cryptographically prove historical provenance; only a validated returning guest without contradictory evidence is migrated. Malformed old arrays block migration while retaining raw source bytes. Unknown quarantined content has no recovery/export/import UI: a neutral notice explains it remains local, neither visible nor synced. A legitimate older offline account's unidentified unsynced rows are retained but are not promised recoverable without a safe ownership proof. This is intentionally conservative.
@@ -60,11 +60,12 @@ previous cloud baseline) now uses an independent native IndexedDB v1 record
 under the journal Web Lock. Read-only preflight still verifies all source and
 destination representations before writing. Copy, removal and linking keep the
 existing lossless rules. The receipt is written only after that migration's
-complete final proof and before publishing guest access. A truly empty new guest,
-ordinary existing scopes, and the separate prior-account baseline quarantine
-path (without a pointer or physical marker) retain their original behavior.
+complete final proof and before publishing guest access. All unscoped explicit guests, including apparently empty or prior-baseline
+quarantine cases, must now verify the independent receipt before any mutation.
+With verified absence, the empty and quarantine paths keep their prior
+semantics. Ordinary established scopes remain independent.
 
-The single receipt has version/state, an opaque `activation-v1:<UUIDv4>` generation, and **only
+The ordinary activation receipt has version/state, an opaque `activation-v1:<UUIDv4>` generation, and **only
 while pending** a local SHA-256 digest of ordered exact proof strings/nulls:
 all sources, both destinations, migration marker, mode/session, both absent
 baselines and the planned exact physical scope/pointer bytes. No journal content,
@@ -98,10 +99,66 @@ baseline) under a **cooperative Web Lock and transactional native IDB**. It is
 not a cross-store atomic transaction or a guarantee against arbitrary hostile
 simultaneous erasure/replacement of all durable witnesses (including arbitrary
 replacement of the reserved generation) or corruption of
-both storage systems. In particular, if no pointer or physical marker survives,
-a preexisting prior-account baseline remains the separate quarantine case, and
-an ordinary unrelated scope is not forced to access IDB. The older parser
+both storage systems. If no pointer or physical marker survives, unscoped explicit guest startup
+checks the receipt before empty admission or prior-baseline quarantine; an
+orphan escrow cannot authorize either. An ordinary established scope is not
+forced to access IDB. The older parser
 rejects a persisted `guest-activation-v1` marker; an already-loaded older client
 cannot be patched retroactively, and an older build cannot detect a witness if
 no physical marker was ever committed. Do not clear storage or imply automatic
 recovery of unproven history.
+
+
+## Protected local legacy copy under storage quota
+
+Only an actual native QuotaExceededError from a legacy target copy, with its
+entire preimage and explicit unscoped guest provenance still exact, can start
+this recovery. Generic failures, no-ops, committed-then-thrown copies and
+ambiguous sources retain the original HOLD. Preflight validates all four
+sources and both targets, rejects conflicting IDs and lossful representations.
+
+The same version-1 native activation store can temporarily hold a discriminated
+escrow receipt: opaque generation, fixed preimage tuple (exact raw strings/nulls),
+the one failed source index and a domain-separated digest. Strict readwrite
+transaction completion and independent reopened readback must confirm every
+field. No raw bytes or digests go to a server, UI, log, analytics or export.
+A pointer and unsupported physical blocking mode `guest-migration-escrow-v1`
+bind the generation and original proof; both are verified before source reclaim.
+The previous parser rejects this physical mode. If either publication fails,
+no escrow-authorized removal may occur.
+
+Only the single failed source can be reclaimed before its target copy; the
+exact original bytes remain in escrow. Remaining transfers retain regular
+copy-before-remove order. All writes/removals have exact whole-vector and
+owner/liveness checks before/after. Resume accepts only a unique deterministic
+prefix of that precomputed plan. A marker/pointer-free orphan can restart only
+if the intact original preimage still matches. Loss of either marker after
+reclaim, foreign/unknown witness, unexpected drift, another quota failure,
+or unavailable IDB blocks without a compensating rewrite; the retained escrow
+is not an ordinary guest. No scope is admitted or exported while pending.
+
+Once exact final destinations, absent sources and migration marker are verified,
+the escrow transitions to escrow-pending retaining all raw bytes plus the
+ordinary final activation digest. It replaces only the exact blocking scope
+with the existing physical activation marker and verifies the whole final proof.
+The final strict IDB CAS checks every escrow field and checks final WebStorage
+and liveness before scheduling the write and again at request success while
+the transaction is still abortable. It atomically publishes the ordinary
+complete receipt and drops the escrow bytes and digests, then independently
+reopens/reads it and rechecks the exact final proof before admitting the guest.
+There are no later startup publication/removal writes. Established guest edits
+use existing semantics; the completed witness has neither raw bytes nor digest.
+
+This bounded model assumes the cooperative Web Lock and transactional native
+IDB. It is not a cross-store atomic transaction, does not retroactively control
+already-open older clients, and cannot guarantee recovery after arbitrary
+simultaneous erasure/replacement of all durable witnesses or corruption of
+both storage systems. If a mismatch is detected before cleanup commit, the
+raw escrow is retained; after commit, a detected mismatch still prevents
+admission in that startup. A later valid replacement of target bytes after
+confirmed completion is not distinguishable from legitimate established-guest
+edits on reload; the ordinary complete receipt intentionally has no content
+digest or raw backup. Persistent identity/baseline/marker disagreement still
+blocks reload.
+No claim is made that detected quota is the cause on any particular device.
+Do not reset or clear local storage to recover an unverified journal.
