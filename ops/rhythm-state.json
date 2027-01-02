@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 607,
+  "head": "0439533a3542d13c9953e4a955e1442e4fba91e1",
   "base": "beede66b7a6ecd23a6c16939c55de8caedff922c",
-  "tree": null,
+  "tree": "ff4bf0c334e615269cf977b470f111d07513547c",
   "branch": "feat/549-photo-meal-annotation",
   "owner": "4d1721e7-a998-47a2-bb69-932665a4b75b",
   "source": {
