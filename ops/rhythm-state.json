@@ -3,9 +3,9 @@
   "kind": "development",
   "status": "DRAFT_QA",
   "pr": 602,
-  "head": "21ad657ebf2cbf82fd44248cbfa49306aa9ee59f",
+  "head": "e0acbfdf9077a7b7a55b34e1671ae798eabf70b6",
   "base": "d7b0df40324d9510312cd661d2be00308446bd37",
-  "tree": "ec25b9a4a1e7ea7cb141bc0bf39fd823523d2b50",
+  "tree": "6e69be8b6d7cfce0e6fafb7e461fa9c752acae36",
   "branch": "feat/549-account-mobile-navigation",
   "owner": "c6430780-5ab0-4717-9db0-6f73312db695",
   "source": {
