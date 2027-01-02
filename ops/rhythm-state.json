@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 602,
+  "head": "21ad657ebf2cbf82fd44248cbfa49306aa9ee59f",
   "base": "d7b0df40324d9510312cd661d2be00308446bd37",
-  "tree": null,
+  "tree": "ec25b9a4a1e7ea7cb141bc0bf39fd823523d2b50",
   "branch": "feat/549-account-mobile-navigation",
   "owner": "c6430780-5ab0-4717-9db0-6f73312db695",
   "source": {
