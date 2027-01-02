@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 606,
-  "head": "6982735dad176d2a85bb9814b83746c9f3d8a9a3",
-  "base": "3354a86db03a889a984142839ac59902e9a8900b",
-  "tree": "5b2e7992fb5864509614d191a486436c414552e3",
-  "branch": "fix/549-journal-optional-notes-safety",
-  "owner": "eb72b859-73db-42a8-a43f-bff7ffd610c7",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "beede66b7a6ecd23a6c16939c55de8caedff922c",
+  "tree": null,
+  "branch": "feat/549-photo-meal-annotation",
+  "owner": "4d1721e7-a998-47a2-bb69-932665a4b75b",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-JOURNAL-OPTIONAL-NOTES-SAFETY-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-606-hosted-optional-notes-6982735d-20270102T102543Z",
-    "unit": 2308,
-    "browser": 2292
-  },
-  "ci": {
-    "run": 53280619082,
-    "conclusion": "success",
-    "jobs": [
-      165002261623,
-      165002261891,
-      165002626542,
-      165013833513
-    ]
-  },
-  "merge": "beede66b7a6ecd23a6c16939c55de8caedff922c",
-  "deployment": "dpl_29s64QVK83FN3rjRouXcf1Ntdshq",
-  "smoke": 53286309317,
-  "mainCi": 53286095707
+    "backlog": "RHY-549-PHOTO-MEAL-ANNOTATION-01"
+  }
 }
