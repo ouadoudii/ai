@@ -41,6 +41,7 @@ import { getLocalDateKey } from "./utils/dateKey";
 import { getLateNightEveningTarget } from "./utils/lateNightEveningCatchUp";
 import { useLocalNow } from "./utils/useLocalNow";
 import { AccountHistoryView } from "./components/AccountHistoryView";
+import { AccountInsightsOverview } from "./components/AccountInsightsOverview";
 import { accountHistoryAllowed, historyMealForSelection } from "./utils/accountHistory";
 import { currentAccountJourneyFocus, sameAccountJourneyFocus, type AccountJourneyFocus } from "./utils/accountJourneyFocus";
 import { AccountProfileReviewView } from "./components/AccountProfileReviewView";
@@ -191,6 +192,10 @@ export default function App({
   const accountFocusEpoch=React.useRef(0);
   const accountFocusRequest=React.useRef(0);
   const accountFocusReportOrigin=React.useRef(false);
+  const insightsRouteActive=React.useRef(false),insightsRouteEpoch=React.useRef(0);
+  const insightsRenderEpoch=insightsRouteEpoch.current;
+  const insightsRouteCurrent=React.useCallback(()=>insightsRouteActive.current&&insightsRouteEpoch.current===insightsRenderEpoch,[insightsRenderEpoch]);
+  const [initialHistoryDate,setInitialHistoryDate]=React.useState<string|null>(null);
   const historyRouteActive=React.useRef(false);
   const historyRouteEpoch=React.useRef(0);
   const historyRouteRenderEpoch=historyRouteEpoch.current;
@@ -777,10 +782,10 @@ export default function App({
     if(accountJourney&&!(tab==="timeline"&&fromGuestToday))accountFocusReportOrigin.current=false;
     if(tab==="calendar"){
       if(!accountPhotoAccess()||mealFirst||activeTab==="calendar")return;
-      ++historyRouteEpoch.current;historyRouteActive.current=true;
+      ++historyRouteEpoch.current;historyRouteActive.current=true;setInitialHistoryDate(reviewDate);
       pendingNavigationFocus.current="account-history-heading";
     }else if(historyRouteActive.current){
-      historyRouteActive.current=false;++historyRouteEpoch.current;
+      historyRouteActive.current=false;++historyRouteEpoch.current;setInitialHistoryDate(null);
       if(historyDetailOrigin.current){historyDetailOrigin.current=null;detailBaseline.current=null;setSelectedMomentDetail(null);}
       if(historyEditOrigin.current){historyEditOrigin.current=null;mealSaveEpoch.current++;setIsVisualMealOpen(false);setIsAddModalOpen(false);setEditingMoment(null);}
     }
@@ -792,6 +797,10 @@ export default function App({
     }else{
       profileRouteActive.current=false;
       if(activeTab==="profile"&&tab===profileReturnTab.current)pendingNavigationFocus.current="account-profile-entry";
+    }
+    if(accountJourney){
+      if(tab==="type_analysis"&&!insightsRouteActive.current){++insightsRouteEpoch.current;insightsRouteActive.current=true;}
+      else if(tab!=="type_analysis"&&insightsRouteActive.current){insightsRouteActive.current=false;++insightsRouteEpoch.current;}
     }
     setInitialGuestReviewDate(mealFirst && tab === "timeline" ? reviewDate : null);
     setGuestReviewFromToday(mealFirst && tab === "timeline" && reviewDate !== null && fromGuestToday);
@@ -823,11 +832,13 @@ export default function App({
     if (tab === "timeline") pendingNavigationFocus.current = "timeline-heading";
   };
   const askCoachFromDiscovery = (observation: string) => {
+    if(accountJourney&&!accountPhotoAccess())return;
     invalidateVoiceSubmission();
     const draft = buildDiscoveryCoachDraft(observation, language);
     if (!draft) return;
     setCoachDraft(draft);
     setInitialJournalReviewDate(null);
+    if(insightsRouteActive.current){insightsRouteActive.current=false;++insightsRouteEpoch.current;}
     setActiveTab("coach");
   };
 
@@ -942,9 +953,11 @@ export default function App({
   };
   const visualAccountSaveEpoch = mealSaveEpoch.current;
 
+  const accountInsightsOverview=scope?.mode==="account"&&personalScopeCurrent(scope)?<AccountInsightsOverview key={insightsRenderEpoch} scope={scope} journalReadable={journalReadable} moments={moments} checkIns={checkIns}
+    minute={Math.floor(accountRenderNow.getTime()/60000)} isCurrentRoute={insightsRouteCurrent} onOpenDate={date=>{if(insightsRouteCurrent()&&accountHistoryAllowed(scope,historyReadable.current))go("calendar",date);}}/>:null;
   const content =
     activeTab === "calendar" ? (
-      scope?.mode==="account"&&personalScopeCurrent(scope)?<AccountHistoryView key={historyRouteRenderEpoch} scope={scope} journalReadable={journalReadable} moments={moments} checkIns={checkIns}
+      scope?.mode==="account"&&personalScopeCurrent(scope)?<AccountHistoryView key={historyRouteRenderEpoch} scope={scope} initialDate={initialHistoryDate} journalReadable={journalReadable} moments={moments} checkIns={checkIns}
         minute={Math.floor(accountRenderNow.getTime()/60000)} isCurrentRoute={historyRouteCurrent} detailOpen={Boolean(selectedMomentDetail)}
         editorOpen={isVisualMealOpen||isAddModalOpen} onSelectMeal={selectHistoryMeal}/>:null
     ) : activeTab === "profile" ? (
@@ -962,7 +975,7 @@ export default function App({
         }}
       />
     ) : activeTab === "type_analysis" ? (
-      <NutritionTypeAnalysisView namespace={journeyNamespace}
+      accountJourney&&!accountPhotoAccess()?accountInsightsOverview:<NutritionTypeAnalysisView namespace={journeyNamespace} accountOverview={accountJourney?accountInsightsOverview:undefined}
         moments={localizedMoments}
         recordedMoments={moments}
         checkIns={checkIns}
