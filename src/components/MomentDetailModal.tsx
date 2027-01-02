@@ -1,3 +1,4 @@
+import { readMomentNote } from '../utils/momentTags';
 import { displayMealLocation } from '../utils/mealLocation';
 import React from 'react';
 import { Bookmark, Calendar, Check, Clock, Edit3, MapPin, Pin, Repeat2, Share2, Trash2, X } from 'lucide-react';
@@ -55,6 +56,7 @@ const repeatCopy = { en: 'Eat again', de: 'Nochmal essen', fr: 'Manger à nouvea
 export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, canInteract, retainEditOrigin, onClose, onEdit, onDelete, onToggleFavorite, onRepeat, onShare }) => {
   const { language } = useLanguage();
   const copy = getMomentDetailCopy(language);
+  const note = readMomentNote(moment?.notes);
   const ar = language === 'ar';
   const repeatLabel = repeatCopy[language as keyof typeof repeatCopy] ?? repeatCopy.en;
   const [copied, setCopied] = React.useState(false);
@@ -164,7 +166,7 @@ export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, canI
           {moment.mealFullness && <div><span className="text-[#8C8880]">{copy.fullness}</span><strong className="block mt-1">{mealFullnessLabels[ar ? 'ar' : 'en'][moment.mealFullness]}</strong></div>}
           {moment.energyAfter && <div><span className="text-[#8C8880]">{copy.energy}</span><strong className="block mt-1">{copy.energyValues[moment.energyAfter] || moment.energyAfter}</strong></div>}
         </div></div>}
-        {moment.notes && <div className="rounded-[22px] bg-[#EFE9DE] p-4"><span className="text-[10px] font-black">{copy.note}</span><p className="mt-2 text-sm"><bdi>{moment.notes}</bdi></p></div>}
+        {note && <div className="rounded-[22px] bg-[#EFE9DE] p-4"><span className="text-[10px] font-black">{copy.note}</span><p className="mt-2 text-sm"><bdi>{note}</bdi></p></div>}
       </div>
       <footer className="p-4 border-t bg-white flex justify-between gap-3">
         <div className="flex gap-2">

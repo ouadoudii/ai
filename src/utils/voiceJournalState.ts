@@ -1,4 +1,4 @@
-import { AmbiguousMomentTags, assertMomentIdentityWritable, hasMalformedMomentTags, preserveMomentTags, readMomentTags } from "./momentTags";
+import { AmbiguousMomentNotes, AmbiguousMomentTags, assertMomentIdentityWritable, hasMalformedMomentNote, hasMalformedMomentTags, preserveMomentTags, readMomentTags } from "./momentTags";
 import { DailyCheckIn, FoodMoment } from '../types';
 import { isJourneyObservationRow, isVisualCheckIn } from './visualObservation';
 import { normalizeVoiceExplicitFields } from './voiceFieldProvenance';
@@ -87,10 +87,13 @@ function sameMoment(a: FoodMoment, b: FoodMoment): boolean {
 export function mergeVoiceMoments(existing: FoodMoment[], incoming: FoodMoment[]): FoodMoment[] {
   const next = [...existing];
   for (const item of incoming) {
+    if (hasMalformedMomentNote(item.notes)) throw new AmbiguousMomentNotes();
     const index = next.findIndex(current => sameMoment(current, item));
+    if (index < 0 && next.some(current => current.id === item.id && hasMalformedMomentNote(current.notes))) throw new AmbiguousMomentNotes();
     if (index < 0) { next.unshift(item); continue; }
     const current = next[index];
     assertMomentIdentityWritable(next, current.id);
+    if (hasMalformedMomentNote(current.notes)) throw new AmbiguousMomentNotes();
     if (hasMalformedMomentTags(item.tags)) throw new AmbiguousMomentTags();
     const merged = { ...current, ...item, id: current.id, createdAt: current.createdAt, time: current.time || item.time, notes: mergeVoiceText(current.notes, item.notes) };
     // Voice merging can add valid tags to a normal meal, but cannot normalize

@@ -1,4 +1,4 @@
-import { AmbiguousMomentTags, assertMomentIdentityWritable, momentTagsForView, preserveMomentTags, readMomentTags } from "./utils/momentTags";
+import { AmbiguousMomentTags, assertMomentIdentityWritable, momentMetadataForView, preserveMalformedMomentNote, preserveMomentTags, readMomentTags } from "./utils/momentTags";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -179,8 +179,8 @@ export default function App({
   };
   const localizedMoments = React.useMemo(
     () => moments.map((moment) => moment.mealSelection
-      ? { ...momentTagsForView(moment), title: visualMealTitle(moment, language), imageUrl: visualMealImage(moment) }
-      : localizeCheckInMoment(moment, language)),
+      ? { ...momentMetadataForView(moment), title: visualMealTitle(moment, language), imageUrl: visualMealImage(moment) }
+      : momentMetadataForView(localizeCheckInMoment(moment, language))),
     [moments, language],
   );
 
@@ -320,7 +320,7 @@ export default function App({
     if(!historyRouteActive.current||!accountHistoryAllowed(scope,historyReadable.current))return false;
     historyDetailOrigin.current={routeEpoch:historyRouteEpoch.current,id:moment.id,date:moment.date};
     detailBaseline.current=moment;
-    setSelectedMomentDetail(moment.mealSelection?{...momentTagsForView(moment),title:visualMealTitle(moment,language),imageUrl:visualMealImage(moment)}:localizeCheckInMoment(moment,language));
+    setSelectedMomentDetail(moment.mealSelection?{...momentMetadataForView(moment),title:visualMealTitle(moment,language),imageUrl:visualMealImage(moment)}:momentMetadataForView(localizeCheckInMoment(moment,language)));
     return true;
   };
   const mealStartedAt = React.useRef<number | null>(null);
@@ -487,7 +487,7 @@ export default function App({
       id: editingMoment?.id ?? createEntityId("moment", Date.now()),
       createdAt: editingMoment?.createdAt ?? Date.now(),
     };
-    const editedMoment = editingMoment ? preserveMomentTags(candidate, editingMoment) : candidate;
+    const editedMoment = editingMoment ? preserveMalformedMomentNote(preserveMomentTags(candidate, editingMoment), editingMoment) : candidate;
     const persistence = await mutateJournal(durable => {
       if (editingMoment) {
         assertMomentIdentityWritable(durable.moments, editingMoment.id);
