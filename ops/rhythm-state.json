@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 604,
-  "head": "dd74b5e53a768747053af71b85474b8084c55462",
-  "base": "3e2f24a05db50916e9f1f04f9576ac2e18d43e9d",
-  "tree": "dbbdfa848bb40609d762ac8639eb5d797fd53d95",
-  "branch": "feat/549-account-history-inspector",
-  "owner": "f5538a28-7a72-4ccf-abfb-b8001d031f0f",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "17f9a2bd4efd1e5a865f85775765ccb625e175e6",
+  "tree": null,
+  "branch": "fix/549-legacy-copy-capacity-recovery",
+  "owner": "d1f80147-4b04-47e2-bd5c-53bfdc78f3d2",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-ACCOUNT-HISTORY-INSPECTOR-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-604-hosted-history-inspector-dd74b5e5-20270102T052537Z",
-    "unit": 2259,
-    "browser": 2064
-  },
-  "ci": {
-    "run": 53248643255,
-    "conclusion": "success",
-    "jobs": [
-      164900511389,
-      164900511170,
-      164900822795,
-      164913463885
-    ]
-  },
-  "merge": "17f9a2bd4efd1e5a865f85775765ccb625e175e6",
-  "deployment": "dpl_47n728pxhFg3qtKHPbnB2PpK8Wg6",
-  "smoke": 53254518321,
-  "mainCi": 53254318571
+    "backlog": "RHY-549-LEGACY-COPY-CAPACITY-01"
+  }
 }
