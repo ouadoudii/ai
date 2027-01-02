@@ -1,15 +1,31 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 603,
   "head": "00cfac9ac9d2b81b1dd76109df8e7a882638febd",
   "base": "1b59b23bbbaec8c348f76b6c705a35d9d3d9d5d2",
   "tree": "deaaa6dfff786324e2775130def9eeefae227170",
   "branch": "feat/549-account-insights-overview",
-  "owner": "ff085ca1-eb94-414b-91ef-fefbd8717f5b",
+  "owner": "954d9bc3-0475-4435-9ad7-091b9ba5baf4",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-INSIGHTS-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-603-hosted-account-insights-00cfac9a-20270102T032551Z",
+    "unit": 2253,
+    "browser": 2036
+  },
+  "ci": {
+    "run": 53237376632,
+    "conclusion": "success",
+    "jobs": [
+      164864436423,
+      164864436800,
+      164864797257,
+      164877506359
+    ]
   }
 }
