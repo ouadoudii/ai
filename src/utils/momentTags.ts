@@ -1,4 +1,5 @@
 import type { FoodMoment } from '../types';
+import { isLevelChoice } from './visualObservation';
 
 /** Persisted optional metadata is untrusted. Only actual string array entries
  * are evidence of a tag. Do not coerce, trim, deduplicate or rewrite the row. */
@@ -53,16 +54,26 @@ export class AmbiguousMomentTags extends Error {}
 /** Typed metadata conflict; existing persistence conflict handlers also apply. */
 export class AmbiguousMomentNotes extends AmbiguousMomentTags {}
 
+/** An opaque old visual hunger value is not a selectable answer. Nonvisual
+ * meals retain their historical semantics. */
+export function hasMalformedVisualMealHunger(moment: FoodMoment): boolean {
+  return Boolean(moment.mealSelection) && Object.prototype.hasOwnProperty.call(moment, 'hungerLevel') &&
+    moment.hungerLevel !== undefined && !isLevelChoice(moment.hungerLevel);
+}
+
+export class AmbiguousMomentHunger extends AmbiguousMomentTags {}
+
 /** ID-addressed writes must not replace/remove a malformed sibling while
  * operating on a different row that happens to share its persisted ID. */
 export function hasAmbiguousMomentIdentity(moments: readonly FoodMoment[], id: string): boolean {
   const matching = moments.filter(moment => moment.id === id);
-  return matching.length > 1 && matching.some(moment => hasMalformedMomentTags(moment.tags) || hasMalformedMomentNote(moment.notes));
+  return matching.length > 1 && matching.some(moment => hasMalformedMomentTags(moment.tags) || hasMalformedMomentNote(moment.notes) || hasMalformedVisualMealHunger(moment));
 }
 
 export function assertMomentIdentityWritable(moments: readonly FoodMoment[], id: string): void {
   if (!hasAmbiguousMomentIdentity(moments, id)) return;
   if (moments.some(moment => moment.id === id && hasMalformedMomentNote(moment.notes))) throw new AmbiguousMomentNotes();
+  if (moments.some(moment => moment.id === id && hasMalformedVisualMealHunger(moment))) throw new AmbiguousMomentHunger();
   throw new AmbiguousMomentTags();
 }
 
@@ -74,7 +85,7 @@ export function assertMomentSnapshotWritable(moments: readonly FoodMoment[]): vo
   const malformedIds = new Set<string>();
   for (const moment of moments) {
     counts.set(moment.id, (counts.get(moment.id) ?? 0) + 1);
-    if (hasMalformedMomentTags(moment.tags) || hasMalformedMomentNote(moment.notes)) malformedIds.add(moment.id);
+    if (hasMalformedMomentTags(moment.tags) || hasMalformedMomentNote(moment.notes) || hasMalformedVisualMealHunger(moment)) malformedIds.add(moment.id);
   }
   for (const id of malformedIds) if ((counts.get(id) ?? 0) > 1) assertMomentIdentityWritable(moments, id);
 }

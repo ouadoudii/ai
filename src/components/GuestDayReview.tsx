@@ -6,7 +6,8 @@ import type { GuestDayReview as RecordedDay } from '../utils/guestDayReview';
 import { guestReviewCategory, guestReviewImage, guestReviewTime } from '../utils/guestDayReview';
 import { getMomentCategoryLabel } from '../utils/momentCardCopy';
 import { journeyObservationLabels, journeyAnswerLabels } from '../utils/journeyObservationCopy';
-import { visualMealTitle } from '../utils/visualMealCatalog';
+import { visualMealTitle, mealHungerLabels, mealHungerBeforeLabel } from '../utils/visualMealCatalog';
+import { isLevelChoice } from '../utils/visualObservation';
 
 const labels = {
   en: { recent: 'Recent recorded days', title: 'Day review', intro: 'Look back at what you recorded on one day.', date: 'Recorded day', open: 'Review day', back: 'Back to journal', backToday: 'Back to Today', backHistory: 'Back to history', choose: 'Choose a recorded day', meals: 'Recorded meals', facts: 'Recorded sleep & energy', unknownCategory: 'Category unknown', unknownTime: 'Time unknown', noMeals: 'No recorded meals for this day.', noFacts: 'No explicit sleep or energy entries for this day.', sleep: 'Sleep duration', hours: 'hours', wake: 'Feeling on waking', midday: 'Midday energy', evening: 'Evening energy', refreshed: 'Refreshed', normal: 'Normal', tired: 'Tired', exhausted: 'Exhausted' },
@@ -92,7 +93,7 @@ export function GuestDayReview({ day, onBack, account = false, backToToday = fal
       {day.meals.length === 0 ? <p className="text-sm text-stone-700">{c.noMeals}</p> : <ul className="divide-y divide-stone-200">
         {day.meals.map(meal => { const category = guestReviewCategory(meal.category); const time = guestReviewTime(meal.time); return <li key={meal.id}>
           <button data-testid={`guest-review-meal-${meal.id}`} type="button" onClick={() => onSelectMeal(meal)} className={`flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg py-2 text-start ${focusStyle}`}>
-            <ReviewPhoto meal={meal} /><div className="min-w-0 flex-1"><p className="break-words font-semibold"><bdi>{visualMealTitle(meal, locale)}</bdi></p><p className="mt-1 flex flex-wrap gap-x-2 text-xs text-stone-700"><span>{category ? getMomentCategoryLabel(category, locale) : c.unknownCategory}</span><span>{time ? <bdi>{time}</bdi> : c.unknownTime}</span></p></div><ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 rtl:rotate-180" />
+            <ReviewPhoto meal={meal} /><div className="min-w-0 flex-1"><p className="break-words font-semibold"><bdi>{visualMealTitle(meal, locale)}</bdi></p><p className="mt-1 flex flex-wrap gap-x-2 text-xs text-stone-700"><span>{category ? getMomentCategoryLabel(category, locale) : c.unknownCategory}</span><span>{time ? <bdi>{time}</bdi> : c.unknownTime}</span></p>{meal.mealSelection && isLevelChoice(meal.hungerLevel) && <p data-testid="guest-review-meal-hunger" className="mt-1 break-words text-xs text-stone-700">{mealHungerBeforeLabel[locale]}: {mealHungerLabels[locale][meal.hungerLevel - 1]}</p>}</div><ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 rtl:rotate-180" />
           </button>
         </li>; })}
       </ul>}

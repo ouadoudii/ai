@@ -4,10 +4,11 @@ import type { FoodMoment, MealFullness, MealSelection, MomentCategory } from '..
 import { useLanguage } from '../i18n';
 import { getLocalDateKey } from '../utils/dateKey';
 import { getMomentPersistenceMessage } from '../utils/momentPersistence';
-import { dishPhotos, getCatalogDish, mealFullnessLabels, photoMealTitle, unlistedMealTitle } from '../utils/visualMealCatalog';
+import { dishPhotos, getCatalogDish, mealFullnessLabels, mealHungerLabels, mealHungerQuestion, mealHungerPreserved, photoMealTitle, unlistedMealTitle } from '../utils/visualMealCatalog';
 import { encodeLocalMealPhoto } from '../utils/localMealPhoto';
 import { getMomentCategoryLabel } from '../utils/momentCardCopy';
-import { hasMalformedMomentNote, readMomentNote } from '../utils/momentTags';
+import { hasMalformedMomentNote, hasMalformedVisualMealHunger, readMomentNote } from '../utils/momentTags';
+import { isLevelChoice } from '../utils/visualObservation';
 
 type SaveResult = true | 'quota' | 'storage' | 'partial' | 'conflict';
 type Props = {
@@ -32,6 +33,7 @@ const text = {
     noteLimit: 'اجعل الملاحظة الجديدة أو المعدَّلة ضمن 600 حرف (قد يُحسب بعض الرموز التعبيرية بحرفين).',
     noteTooLong: 'الملاحظة المعدَّلة تتجاوز 600 حرف. اختصرها قبل الحفظ.',
     notePreserved: 'تم الاحتفاظ بالملاحظة القديمة، ولا يمكن تعديلها بأمان هنا.',
+    hungerOptional: '(اختياري)', noHunger: 'بدون إجابة',
     fullness: 'كيف كان شعورك بالشبع؟ (اختياري)', skip: 'تخطَّ', close: 'إغلاق', cancel: 'إلغاء', save: 'احفظ الوجبة',
   },
   en: {
@@ -47,6 +49,7 @@ const text = {
     noteLimit: 'Keep new or changed notes within 600 characters (some emoji count as two).',
     noteTooLong: 'The changed note exceeds 600 characters. Shorten it before saving.',
     notePreserved: 'The older note is preserved and cannot be safely edited here.',
+    hungerOptional: '(optional)', noHunger: 'No answer',
     fullness: 'How full did you feel? (optional)', skip: 'Skip', close: 'Close', cancel: 'Cancel', save: 'Save meal',
   },
 };
@@ -94,6 +97,11 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
     !hasImportedPhoto && isMealChoice(initialMoment?.mealSelection, '') ? initialMoment?.mealSelection : undefined);
   const [category, setCategory] = React.useState<MomentCategory | undefined>(initialMoment?.category ?? initialCategory ?? undefined);
   const [fullness, setFullness] = React.useState<MealFullness | undefined>(initialMoment?.mealFullness);
+  const malformedHunger = Boolean(initialMoment && hasMalformedVisualMealHunger(initialMoment));
+  const initialHunger = isLevelChoice(initialMoment?.hungerLevel) ? initialMoment.hungerLevel : undefined;
+  // undefined = untouched, null = explicitly unanswered, 1–5 = chosen.
+  const [hungerEdit, setHungerEdit] = React.useState<number | null>();
+  const hunger = hungerEdit === undefined ? initialHunger : hungerEdit ?? undefined;
   const noteId = React.useId();
   const noteHelp = React.useId();
   const noteIssue = React.useId();
@@ -214,6 +222,8 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
     next.label = '';
     next.category = category ?? 'meal';
     next.imageUrl = selection.kind === 'own-photo' ? photo : '';
+    if (!malformedHunger && hungerEdit === null) delete next.hungerLevel;
+    else if (!malformedHunger && isLevelChoice(hungerEdit)) next.hungerLevel = hungerEdit;
     if (noteEdit.kind === 'replace') next.notes = noteEdit.value;
     else if (noteEdit.kind === 'clear') delete next.notes;
     if (fullness === undefined) delete next.mealFullness;
@@ -280,6 +290,19 @@ export const VisualMealDialog: React.FC<Props> = ({ initialCategory, initialMome
                 ))}
                 <button type="button" className={choiceStyle} aria-pressed={!category || category === 'meal'} onClick={() => setCategory(undefined)}>{copy.skip}</button>
               </div>
+            </fieldset>
+            <fieldset data-testid="visual-meal-hunger">
+              <legend className="mb-2 text-sm font-bold">{mealHungerQuestion[locale]} {copy.hungerOptional}</legend>
+              {malformedHunger
+                ? <p data-testid="visual-meal-hunger-preserved" className="text-sm text-stone-700">{mealHungerPreserved[locale]}</p>
+                : <div className="flex flex-wrap gap-2">
+                    {mealHungerLabels[locale].map((label, index) => {
+                      const level = index + 1;
+                      return <button key={level} type="button" className={choiceStyle} aria-pressed={hunger === level}
+                        onClick={() => setHungerEdit(level)}>{new Intl.NumberFormat(locale).format(level)} · {label}</button>;
+                    })}
+                    <button type="button" className={choiceStyle} aria-pressed={hunger === undefined} onClick={() => setHungerEdit(null)}>{copy.noHunger}</button>
+                  </div>}
             </fieldset>
             <fieldset>
               <legend className="mb-2 text-sm font-bold">{copy.fullness}</legend>

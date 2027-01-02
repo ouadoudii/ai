@@ -7,8 +7,9 @@ import { hasExplicitMealRating } from '../utils/mealRating';
 import { useLanguage } from '../i18n';
 import { isPinnableMeal, readPinnedMealIds, togglePinnedMealId, writePinnedMealIds } from '../pinnedMeals';
 import { isRepeatableDish } from '../utils/dishIdentity';
-import { mealFullnessLabels } from '../utils/visualMealCatalog';
+import { mealFullnessLabels, mealHungerLabels } from '../utils/visualMealCatalog';
 import { getMomentDetailCopy } from './momentDetailCopy';
+import { isLevelChoice } from '../utils/visualObservation';
 
 interface Props {
   moment: FoodMoment | null;
@@ -57,6 +58,7 @@ export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, canI
   const { language } = useLanguage();
   const copy = getMomentDetailCopy(language);
   const note = readMomentNote(moment?.notes);
+  const hunger = moment?.mealSelection && !isLevelChoice(moment.hungerLevel) ? undefined : moment?.hungerLevel;
   const ar = language === 'ar';
   const repeatLabel = repeatCopy[language as keyof typeof repeatCopy] ?? repeatCopy.en;
   const [copied, setCopied] = React.useState(false);
@@ -160,8 +162,8 @@ export const MomentDetailModal: React.FC<Props> = ({ moment, selectionOnly, canI
           <div className="rounded-[18px] bg-white border p-3"><span className="text-[10px] font-bold text-[#99958C]">{copy.location}</span><p data-testid="moment-detail-location" className="mt-1 flex gap-1 text-xs font-bold"><MapPin className="w-3.5 h-3.5" />{displayMealLocation(moment.location,language)}</p></div>
           <div className="rounded-[18px] bg-white border p-3"><span className="text-[10px] font-bold text-[#99958C]">{copy.rating}</span><p data-testid="moment-detail-rating" className="mt-1 text-xs font-bold">{hasExplicitMealRating(moment.rating) ? `${moment.rating}/5` : copy.unspecified}</p></div>
         </div>
-        {(moment.hungerLevel || moment.fullnessLevel || moment.mealFullness || moment.energyAfter) && <div className="rounded-[22px] bg-white border p-4"><h2 className="text-sm font-black">{copy.body}</h2><div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-          {moment.hungerLevel && <div><span className="text-[#8C8880]">{copy.hunger}</span><strong className="block mt-1">{moment.hungerLevel}/5</strong></div>}
+        {(hunger || moment.fullnessLevel || moment.mealFullness || moment.energyAfter) && <div className="rounded-[22px] bg-white border p-4"><h2 className="text-sm font-black">{copy.body}</h2><div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+          {hunger && <div><span className="text-[#8C8880]">{copy.hunger}</span><strong className="block mt-1">{moment.mealSelection && <>{mealHungerLabels[ar ? 'ar' : 'en'][hunger - 1]} <bdi>{hunger}/5</bdi></>}{!moment.mealSelection && <>{hunger}/5</>}</strong></div>}
           {moment.fullnessLevel && <div><span className="text-[#8C8880]">{copy.fullness}</span><strong className="block mt-1">{moment.fullnessLevel}/5</strong></div>}
           {moment.mealFullness && <div><span className="text-[#8C8880]">{copy.fullness}</span><strong className="block mt-1">{mealFullnessLabels[ar ? 'ar' : 'en'][moment.mealFullness]}</strong></div>}
           {moment.energyAfter && <div><span className="text-[#8C8880]">{copy.energy}</span><strong className="block mt-1">{copy.energyValues[moment.energyAfter] || moment.energyAfter}</strong></div>}
