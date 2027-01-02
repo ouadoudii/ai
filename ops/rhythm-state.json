@@ -1,15 +1,31 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 604,
   "head": "dd74b5e53a768747053af71b85474b8084c55462",
   "base": "3e2f24a05db50916e9f1f04f9576ac2e18d43e9d",
   "tree": "dbbdfa848bb40609d762ac8639eb5d797fd53d95",
   "branch": "feat/549-account-history-inspector",
-  "owner": "a51db2bb-8c2c-46c6-937e-7636aae903d6",
+  "owner": "f5538a28-7a72-4ccf-abfb-b8001d031f0f",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-ACCOUNT-HISTORY-INSPECTOR-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-604-hosted-history-inspector-dd74b5e5-20270102T052537Z",
+    "unit": 2259,
+    "browser": 2064
+  },
+  "ci": {
+    "run": 53248643255,
+    "conclusion": "success",
+    "jobs": [
+      164900511389,
+      164900511170,
+      164900822795,
+      164913463885
+    ]
   }
 }
