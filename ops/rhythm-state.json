@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "development",
-  "status": "DEV_CLAIMED",
-  "pr": null,
-  "head": null,
+  "status": "DRAFT_QA",
+  "pr": 605,
+  "head": "d74149dadf28b75446243cc01ff59cca60d80150",
   "base": "17f9a2bd4efd1e5a865f85775765ccb625e175e6",
-  "tree": null,
+  "tree": "86f525da4a8b90207c28ef4c3c4873e3f89cf458",
   "branch": "fix/549-legacy-copy-capacity-recovery",
   "owner": "d1f80147-4b04-47e2-bd5c-53bfdc78f3d2",
   "source": {
