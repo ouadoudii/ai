@@ -9,7 +9,7 @@ import type { GuestDayReview as RecordedDay } from '../utils/guestDayReview';
 import { GuestDayReview, GuestReviewCards, GuestReviewPicker } from './GuestDayReview';
 
 type Props={
-  scope:Scope; journalReadable:boolean; moments:FoodMoment[]; checkIns:DailyCheckIn[];
+  scope:Scope; initialDate?:string|null; journalReadable:boolean; moments:FoodMoment[]; checkIns:DailyCheckIn[];
   minute:number; isCurrentRoute:()=>boolean; detailOpen:boolean; editorOpen:boolean;
   onSelectMeal:(meal:FoodMoment)=>boolean;
 };
@@ -21,7 +21,7 @@ const copy={
   ar:{title:'السجل والتقويم',intro:'راجع الأيام التي سجّلتها، بما فيها الوجبات والملاحظات الاختيارية. لا نعرض أياماً بلا تسجيل.',empty:'لا توجد أيام مسجّلة بعد. سيظهر سجلك عند تسجيل شيء.',loading:'جارٍ فتح أيامك المسجّلة…',unavailable:'تعذر فتح سجلك بأمان. أعد تحميل الصفحة للمحاولة مجدداً.',reload:'إعادة تحميل الصفحة',gone:'لم تعد لهذا اليوم تسجيلات. اختر يوماً مسجّلاً آخر.',changed:'تغيّرت الوجبة أو تعذر التحقق منها. لم تُفتح تفاصيلها.'},
 } as const;
 
-export const AccountHistoryView:React.FC<Props> = function AccountHistoryView({scope,journalReadable,moments,checkIns,minute,isCurrentRoute,detailOpen,editorOpen,onSelectMeal}:Props){
+export const AccountHistoryView:React.FC<Props> = function AccountHistoryView({scope,initialDate,journalReadable,moments,checkIns,minute,isCurrentRoute,detailOpen,editorOpen,onSelectMeal}:Props){
   const {language}=useLanguage();
   const c=copy[language==='ar'?'ar':'en'];
   const [snapshot,setSnapshot]=React.useState<Snapshot|null>(null);
@@ -32,6 +32,7 @@ export const AccountHistoryView:React.FC<Props> = function AccountHistoryView({s
   const readable=React.useRef(journalReadable);readable.current=journalReadable;
   const latestJournal=React.useRef({moments,checkIns});latestJournal.current={moments,checkIns};
   const selection=React.useRef<string|null>(null), lastChoice=React.useRef<string|null>(null);
+  const initialSelection=React.useRef(initialDate??null);
   const originCard=React.useRef<string|null>(null), openedMeal=React.useRef<string|null>(null);
   const pendingFocus=React.useRef<Focus|null>(null);
   const heading=React.useRef<HTMLHeadingElement>(null), reportHeading=React.useRef<HTMLHeadingElement>(null);
@@ -41,7 +42,11 @@ export const AccountHistoryView:React.FC<Props> = function AccountHistoryView({s
   const current=React.useCallback(()=>mounted.current&&isCurrentRoute()&&accountHistoryAllowed(scope,readable.current),[scope,isCurrentRoute]);
 
   const accept=React.useCallback((days:RecordedDay[])=>{
-    if(selection.current&&!days.some(day=>day.date===selection.current)){
+    const initial=initialSelection.current;initialSelection.current=null;
+    if(initial){
+      if(days.some(day=>day.date===initial)){selection.current=initial;lastChoice.current=initial;setSelectedDate(initial);setNotice(null);pendingFocus.current='report';}
+      else{lastChoice.current=null;setNotice('gone');pendingFocus.current='origin';}
+    }else if(selection.current&&!days.some(day=>day.date===selection.current)){
       selection.current=null;setSelectedDate(null);setNotice('gone');pendingFocus.current='origin';
     }else if(selection.current&&openedMeal.current&&!days.find(day=>day.date===selection.current)?.meals.some(row=>row.id===openedMeal.current)){
       pendingFocus.current='report';
