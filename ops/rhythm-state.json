@@ -1,15 +1,31 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 607,
   "head": "0439533a3542d13c9953e4a955e1442e4fba91e1",
   "base": "beede66b7a6ecd23a6c16939c55de8caedff922c",
   "tree": "ff4bf0c334e615269cf977b470f111d07513547c",
   "branch": "feat/549-photo-meal-annotation",
-  "owner": "4d1721e7-a998-47a2-bb69-932665a4b75b",
+  "owner": "be562ab6-1dca-489b-899b-0b523af01f13",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-PHOTO-MEAL-ANNOTATION-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-607-hosted-photo-meal-annotation-0439533a-20270102T135528Z",
+    "unit": 2321,
+    "browser": 2364
+  },
+  "ci": {
+    "run": 53303293526,
+    "conclusion": "success",
+    "jobs": [
+      165073756631,
+      165073756432,
+      165074104089,
+      165084483302
+    ]
   }
 }
