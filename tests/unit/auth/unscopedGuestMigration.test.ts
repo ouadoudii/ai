@@ -290,18 +290,19 @@ describe('durable guest activation proof',()=>{
     const callback=vi.fn();for(let attempt=0;attempt<2;attempt++)await expect(scopedJournal(scope,callback)).rejects.toThrow();
     expect(callback).not.toHaveBeenCalled();
   });
-  it('fails closed without IDB for material legacy but keeps unrelated empty/scoped guest independent',async()=>{
+  it('fails closed without IDB for both material and apparently empty unscoped guest; established guest remains independent',async()=>{
     records.set(V1,raw);db.denied=true;const original=[...records];
     await expect(initializeScope()).rejects.toMatchObject({reason:'activation-receipt-unverified'});expect([...records]).toEqual(original);expect(operations).toEqual([]);
-    records.delete(V1);expect((await initializeScope()).mode).toBe('guest');expect(records.has(P)).toBe(false);
-    records.set(J,raw);operations=[];expect((await initializeScope()).mode).toBe('guest');expect(operations).toEqual([]);
+    records.delete(V1);const empty=[...records];await expect(initializeScope()).rejects.toMatchObject({reason:'activation-receipt-unverified'});expect([...records]).toEqual(empty);expect(operations).toEqual([]);
+    db.denied=false;expect((await initializeScope()).mode).toBe('guest');expect(records.has(P)).toBe(false);
+    db.denied=true;records.set(J,raw);operations=[];expect((await initializeScope()).mode).toBe('guest');expect(operations).toEqual([]);
   });
-  it('keeps unrelated account, choice and prior-baseline quarantine independent of unavailable IDB',async()=>{
+  it('keeps established account/choice independent of unavailable IDB; prior-baseline quarantine requires verified receipt absence',async()=>{
     db.denied=true;records.set(M,'account');records.set(A,JSON.stringify({user:{id:'qa'},access_token:'synthetic',refresh_token:'synthetic'}));
     const owned={generation:'known-account',mode:'account',accountId:'qa'};records.set(S,JSON.stringify(owned));records.set(J,raw);
     const before=[...records];expect(await initializeScope()).toEqual(owned);expect([...records]).toEqual(before);expect(operations).toEqual([]);
     records=new Map();operations=[];expect((await initializeScope()).mode).toBe('choice');expect(records.has(P)).toBe(false);
-    records=new Map([[M,'guest'],[V1,raw],[B,'prior baseline']]);operations=[];expect((await initializeScope()).mode).toBe('guest');
+    records=new Map([[M,'guest'],[V1,raw],[B,'prior baseline']]);operations=[];const preQuarantine=[...records];await expect(initializeScope()).rejects.toMatchObject({reason:'activation-receipt-unverified'});expect([...records]).toEqual(preQuarantine);expect(operations).toEqual([]);db.denied=false;expect((await initializeScope()).mode).toBe('guest');
     expect(records.get(V1)).toBe(raw);expect(records.has(P)).toBe(false);
     expect(JSON.parse(records.get('nimmapp_unclaimed_journal_quarantine_v1')!)).toContainEqual({key:V1,raw});
   });

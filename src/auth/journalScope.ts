@@ -1,12 +1,16 @@
 import { clearUnscopedJournalStorage, JOURNAL_STORAGE_KEYS } from './journalStorageIsolation';
 import { refreshSession, type CarySession } from './supabaseAuth';
-import { loadPersistedCheckIns, loadPersistedMoments, migrateLegacyStorage, prepareUnscopedGuestStorage, GUEST_MIGRATION_PROOF_KEYS, LegacyGuestMigrationFailure, type LegacyGuestMigrationReason } from '../storageMigration';
+import { loadPersistedCheckIns, loadPersistedMoments, migrateLegacyStorage, prepareUnscopedGuestStorage, prepareEscrowGuestStorage, GUEST_MIGRATION_PROOF_KEYS, LegacyGuestMigrationFailure, LegacyGuestCopyQuota, type LegacyGuestMigrationReason } from '../storageMigration';
 import type { CaryMemorySnapshot } from './caryCloudMemory';
 import { GUEST_ACTIVATION_KEY, GUEST_ACTIVATION_MODE, beginGuestActivation, completeGuestActivation,
   decodeGuestActivationPointer, decodeGuestActivationScope, guestActivationDigest, guestActivationPointer,
   isReservedGuestActivationGeneration, newGuestActivationGeneration,
   guestActivationScope, readGuestActivationReceipt, GuestActivationReceiptFailure,
+  beginGuestLegacyEscrow, prepareGuestLegacyEscrowActivation, completeGuestLegacyEscrow,
+  guestLegacyEscrowScope, decodeGuestLegacyEscrowScope, sameGuestActivationReceipt,
   type GuestActivationReceipt, type PendingGuestActivation } from './guestActivationReceipt';
+import { GUEST_LEGACY_ESCROW_MODE, legacyEscrowDigestInput, sameLegacyCopyPreimage,
+  type GuestLegacyEscrow, type GuestLegacyEscrowReceipt, type PendingGuestLegacyEscrow, type LegacyCopyPreimage } from './guestLegacyCopyEscrow';
 
 export const JOURNAL_SCOPE_KEY = 'nimmapp_journal_scope_v1';
 export const MODE_KEY = 'cary_access_mode_v1';
@@ -65,6 +69,11 @@ function isPhysicalGuest(raw: string | null, startup = false): raw is string {
   if (raw === null) return false;
   const value = startupBoundary(startup, 'scope-invalid', () => JSON.parse(raw) as { mode?: unknown } | null);
   return value?.mode === GUEST_ACTIVATION_MODE;
+}
+function isPhysicalEscrow(raw:string|null):raw is string {
+  if(raw===null)return false;
+  const value=startupBoundary(true,'scope-invalid',()=>JSON.parse(raw) as {mode?:unknown}|null);
+  return value?.mode===GUEST_LEGACY_ESCROW_MODE;
 }
 function getScope(startup = false): Scope | null {
   const raw = readStorage(JOURNAL_SCOPE_KEY, startup);
@@ -321,6 +330,124 @@ async function resumeGuestActivation(receipt: GuestActivationReceipt, rawScope: 
   const data = readActivationData(isActive);
   return finalizeGuestActivation(receipt, rawScope, rawPointer, data, isActive);
 }
+/** Data proof prefix is the existing fixed guest identity/baseline tuple. */
+const escrowData=(preimage:LegacyCopyPreimage):readonly (string|null)[]=>['guest',null,null,null,...preimage];
+function verifyEscrowSnapshot(rawScope:string|null,rawPointer:string|null,data:readonly (string|null)[],isActive:()=>boolean) {
+  verifyActivationProof(rawScope,rawPointer,data,isActive);
+  // Recheck identity after reading potentially very large journal strings.
+  // A read-side collateral baseline/session change must not authorize reclaim
+  // or terminal raw cleanup. Scope/pointer are checked on both sides too.
+  if(readStorage(MODE_KEY,true)!=='guest'||readStorage(SESSION_KEY,true)!==null||
+      readStorage('nimmapp_cloud_sync_baseline_v1',true)!==null||readStorage(BASELINE_KEY,true)!==null||
+      readStorage(JOURNAL_SCOPE_KEY,true)!==rawScope||readStorage(GUEST_ACTIVATION_KEY,true)!==rawPointer)activationMismatch();
+  activeStartup(isActive);
+}
+function verifyEscrowData(rawScope:string|null,rawPointer:string|null,preimage:LegacyCopyPreimage,isActive:()=>boolean) {
+  verifyEscrowSnapshot(rawScope,rawPointer,escrowData(preimage),isActive);
+}
+function escrowFailure():never {throw new JournalStartupFailure('legacy-copy-recovery-unverified');}
+async function verifyEscrowReceipt(receipt:GuestLegacyEscrowReceipt,verify:()=>void) {
+  verify();
+  const actual=await activationReceiptOperation(readGuestActivationReceipt);
+  verify();
+  if(!sameGuestActivationReceipt(actual,receipt))activationMismatch();
+}
+async function beginQuotaEscrow(quota:LegacyGuestCopyQuota,isActive:()=>boolean):Promise<Scope> {
+  const {preimage,sourceIndex}=quota;
+  const verify=()=>verifyEscrowData(null,null,preimage,isActive);
+  verify();
+  // Reconstruct/validate every planned phase before persisting any raw data.
+  const plan=migrationStartup(()=>prepareEscrowGuestStorage(preimage,sourceIndex));
+  const generation=startupBoundary(true,'activation-receipt-unverified',newGuestActivationGeneration);
+  const digest=await activationReceiptOperation(()=>guestActivationDigest(legacyEscrowDigestInput(generation,sourceIndex,preimage)));
+  verify();
+  const escrow:GuestLegacyEscrow={version:1,state:'escrow',generation,digest,sourceIndex,preimage};
+  await activationReceiptOperation(()=>beginGuestLegacyEscrow(escrow,verify));
+  verify();
+  return resumeQuotaEscrow(escrow,null,null,isActive,plan);
+}
+async function finalizeQuotaEscrow(receipt:PendingGuestLegacyEscrow,rawScope:string,rawPointer:string,
+  final:LegacyCopyPreimage,isActive:()=>boolean):Promise<Scope> {
+  const pointer=guestActivationPointer(receipt.generation),marker=guestLegacyEscrowScope(receipt.generation,receipt.digest),physical=guestActivationScope(receipt.generation);
+  if(rawPointer!==pointer||(rawScope!==marker&&rawScope!==physical))activationMismatch();
+  const data=escrowData(final);
+  const heldScope=rawScope;
+  const verify=()=>verifyEscrowSnapshot(heldScope,pointer,data,isActive);
+  verify();
+  const digest=await activationReceiptOperation(()=>guestActivationDigest([physical,pointer,...data]));
+  verify();
+  if(digest!==receipt.activationDigest)activationMismatch();
+  await verifyEscrowReceipt(receipt,verify);
+  if(rawScope===marker){
+    // No interim ordinary or unscoped publication. A write that commits and
+    // throws/readback denial holds for this startup, raw escrow remains.
+    startupBoundary(true,'scope-publication-unverified',()=>{
+      localStorage.setItem(JOURNAL_SCOPE_KEY,physical);
+      if(localStorage.getItem(JOURNAL_SCOPE_KEY)!==physical)throw new JournalConflict();
+    });
+  }
+  const verifyFinal=()=>verifyEscrowSnapshot(physical,pointer,data,isActive);
+  verifyFinal();
+  // Native strict CAS verifies proof before put AND at request success while
+  // abortable, then reopens to confirm raw escrow was atomically dropped.
+  await activationReceiptOperation(()=>completeGuestLegacyEscrow(receipt,verifyFinal));
+  verifyFinal();readJournal(true);verifyFinal();
+  return admitGuest(receipt.generation,physical,pointer);
+}
+async function resumeQuotaEscrow(receipt:GuestLegacyEscrowReceipt,rawScope:string|null,rawPointer:string|null,isActive:()=>boolean,initialPlan?:ReturnType<typeof prepareEscrowGuestStorage>):Promise<Scope> {
+  const pointer=activationRecordValue(()=>guestActivationPointer(receipt.generation));
+  const marker=activationRecordValue(()=>guestLegacyEscrowScope(receipt.generation,receipt.digest));
+  const physical=activationRecordValue(()=>guestActivationScope(receipt.generation));
+  if(rawPointer!==null&&rawPointer!==pointer||rawScope!==null&&rawScope!==marker&&rawScope!==physical||rawScope!==null&&rawPointer===null)activationMismatch();
+  const plan=initialPlan??migrationStartup(()=>prepareEscrowGuestStorage(receipt.preimage,receipt.sourceIndex));
+  const data=readActivationData(isActive);
+  verifyEscrowSnapshot(rawScope,rawPointer,data,isActive);
+  const position=migrationStartup(()=>plan.position(data.slice(4)));
+  // No destructive phase may resume without BOTH durable WebStorage
+  // witnesses. Orphan escrow can resume only the intact original preimage.
+  if(rawScope===null&&position!==0)activationMismatch();
+  if(receipt.state==='escrow-pending'){
+    if(rawScope===null||rawPointer===null||!sameLegacyCopyPreimage(plan.final,data.slice(4)))activationMismatch();
+  }else if(rawScope===physical)activationMismatch();
+  const initialScope=rawScope,initialPointer=rawPointer;
+  const verifyInitial=()=>verifyEscrowSnapshot(initialScope,initialPointer,data,isActive);
+  const digest=await activationReceiptOperation(()=>guestActivationDigest(legacyEscrowDigestInput(receipt.generation,receipt.sourceIndex,receipt.preimage)));
+  verifyInitial();
+  if(digest!==receipt.digest)activationMismatch();
+  await verifyEscrowReceipt(receipt,verifyInitial);
+  if(receipt.state==='escrow-pending')
+    return finalizeQuotaEscrow(receipt,rawScope!,rawPointer!,plan.final,isActive);
+  // Marker and pointer must be durably readable before removing even the
+  // backed source. If storage has no room for either, stop without removal.
+  if(rawPointer===null){
+    startupBoundary(true,'legacy-copy-recovery-unverified',()=>{
+      localStorage.setItem(GUEST_ACTIVATION_KEY,pointer);
+      if(localStorage.getItem(GUEST_ACTIVATION_KEY)!==pointer)escrowFailure();
+    });
+    rawPointer=pointer;
+    verifyEscrowSnapshot(rawScope,rawPointer,data,isActive);
+  }
+  if(rawScope===null){
+    startupBoundary(true,'legacy-copy-recovery-unverified',()=>{
+      localStorage.setItem(JOURNAL_SCOPE_KEY,marker);
+      if(localStorage.getItem(JOURNAL_SCOPE_KEY)!==marker)escrowFailure();
+    });
+    rawScope=marker;
+    verifyEscrowSnapshot(rawScope,pointer,data,isActive);
+  }
+  // Reopen/read after both publications, before any source reclaim.
+  const verifyStart=()=>verifyEscrowSnapshot(marker,pointer,data,isActive);
+  await verifyEscrowReceipt(receipt,verifyStart);
+  migrationStartup(()=>plan.apply(position,expected=>verifyEscrowData(marker,pointer,expected,isActive)));
+  const verifyFinal=()=>verifyEscrowData(marker,pointer,plan.final,isActive);
+  verifyFinal();
+  const activationDigest=await activationReceiptOperation(()=>guestActivationDigest([physical,pointer,...escrowData(plan.final)]));
+  verifyFinal();
+  await activationReceiptOperation(()=>prepareGuestLegacyEscrowActivation(receipt,activationDigest,verifyFinal));
+  verifyFinal();
+  const pending:PendingGuestLegacyEscrow={...receipt,state:'escrow-pending',activationDigest};
+  return finalizeQuotaEscrow(pending,marker,pointer,plan.final,isActive);
+}
 function migrationStartup<T>(operation: () => T): T {
   try { return operation(); }
   catch (error) {
@@ -335,19 +462,26 @@ export function initializeScope(isActive: () => boolean = () => true): Promise<S
     admittedGuest = null;
     const raw = readStorage(JOURNAL_SCOPE_KEY, true);
     const physical = isPhysicalGuest(raw, true);
-    const existing = physical ? null : parseScope(raw, true);
+    const escrowPhysical=isPhysicalEscrow(raw);
+    const existing = physical||escrowPhysical ? null : parseScope(raw, true);
     if (existing?.mode === 'blocked') throw new JournalStartupFailure('blocked');
     const pointer = readStorage(GUEST_ACTIVATION_KEY, true);
-    if (physical || pointer !== null) {
+    if (physical || escrowPhysical || pointer !== null) {
       // A persisted physical marker without its pointer is never admitted;
       // stale/pending/foreign witnesses must not unlock an unrelated scope.
       if (pointer === null) activationMismatch();
       const generation = activationRecordValue(() => decodeGuestActivationPointer(pointer));
       if (physical && activationRecordValue(() => decodeGuestActivationScope(raw)) !== generation) activationMismatch();
+      if(escrowPhysical && activationRecordValue(()=>decodeGuestLegacyEscrowScope(raw)).generation!==generation)activationMismatch();
       const receipt = await activationReceiptOperation(readGuestActivationReceipt);
       activeStartup(isActive);
       if (!receipt || receipt.generation !== generation || readStorage(JOURNAL_SCOPE_KEY, true) !== raw ||
           readStorage(GUEST_ACTIVATION_KEY, true) !== pointer) activationMismatch();
+      if(receipt.state==='escrow'||receipt.state==='escrow-pending'){
+        if(existing)activationMismatch();
+        return resumeQuotaEscrow(receipt,raw,pointer,isActive);
+      }
+      if(escrowPhysical)activationMismatch();
       if (receipt.state === 'pending') {
         if (existing) activationMismatch();
         return resumeGuestActivation(receipt, raw, pointer, isActive);
@@ -377,10 +511,28 @@ export function initializeScope(isActive: () => boolean = () => true): Promise<S
     if (id.mode === 'blocked') throw new JournalStartupFailure('identity-conflict');
     let verifyMigration: (() => void) | undefined;
     if (id.mode === 'guest') {
-      // A prior account baseline still follows the separate, unassigned-data
-      // quarantine path; do not burden that or ordinary scopes with new IDB.
-      if (readStorage('nimmapp_cloud_sync_baseline_v1', true) !== null ||
-          readStorage(BASELINE_KEY, true) !== null) startupBoundary(true, 'quarantine-unverified', () => quarantineUnclaimedJournal(true));
+      // Even apparently empty unscoped explicit guests (including prior
+      // baseline quarantine) must prove no orphan escrow exists before any
+      // mutation. Previously established ordinary scopes remain independent.
+      const priorBaselineKeys=['nimmapp_cloud_sync_baseline_v1',BASELINE_KEY];
+      const priorBaselines=priorBaselineKeys.map(key=>readStorage(key,true));
+      const initialMigrationData=GUEST_MIGRATION_PROOF_KEYS.map(key=>readStorage(key,true));
+      const sameUnscopedIdentity=()=>readStorage(JOURNAL_SCOPE_KEY,true)===null&&readStorage(GUEST_ACTIVATION_KEY,true)===null&&
+        readStorage(MODE_KEY,true)==='guest'&&readStorage(SESSION_KEY,true)===null&&sameProof(priorBaselines,priorBaselineKeys.map(key=>readStorage(key,true)));
+      const verifyUnscopedIdentity=()=>{
+        activeStartup(isActive);
+        if(!sameUnscopedIdentity()||!sameProof(initialMigrationData,GUEST_MIGRATION_PROOF_KEYS.map(key=>readStorage(key,true)))||!sameUnscopedIdentity())
+          throw new JournalStartupFailure('storage-changed');
+        activeStartup(isActive);
+      };
+      verifyUnscopedIdentity();
+      const receipt=await activationReceiptOperation(readGuestActivationReceipt);
+      verifyUnscopedIdentity();
+      if(receipt){
+        if(receipt.state==='escrow'||receipt.state==='escrow-pending')return resumeQuotaEscrow(receipt,null,null,isActive);
+        return resumeGuestActivation(receipt,null,null,isActive);
+      }
+      if (priorBaselines.some(value=>value!==null)) startupBoundary(true, 'quarantine-unverified', () => quarantineUnclaimedJournal(true));
       else {
         const verifyGuest = () => {
           activeStartup(isActive);
@@ -393,12 +545,12 @@ export function initializeScope(isActive: () => boolean = () => true): Promise<S
         };
         const migration = migrationStartup(() => prepareUnscopedGuestStorage(verifyGuest));
         if (migration.material) {
-          // Even without a pointer, a pending witness may have survived an
-          // interrupted publication. Inspect it before any migration rewrite.
-          const receipt = await activationReceiptOperation(readGuestActivationReceipt);
-          verifyGuest();
-          if (receipt) return resumeGuestActivation(receipt, null, null, isActive);
-          verifyMigration = migrationStartup(migration.apply);
+          const prepared=migrationStartup(()=>{
+            try{return {verify:migration.apply()};}
+            catch(error){if(error instanceof LegacyGuestCopyQuota)return {quota:error};throw error;}
+          });
+          if(prepared.quota)return beginQuotaEscrow(prepared.quota,isActive);
+          verifyMigration=prepared.verify;
           migrationStartup(verifyMigration);
           const data = readActivationData(isActive);
           const generation = startupBoundary(true, 'activation-receipt-unverified', newGuestActivationGeneration);
