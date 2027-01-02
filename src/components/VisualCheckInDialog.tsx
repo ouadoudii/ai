@@ -6,7 +6,8 @@ import { useLanguage } from '../i18n';
 import { isPicturedGuestMeal, visualMealFullnessChoices, type VisualCheckInDelta, type VisualCheckInSession } from '../utils/visualCheckIn';
 import { isLevelChoice, readVisualObservation, wakeFeelings, type WakeFeeling } from '../utils/visualObservation';
 import type { JourneyCheckInTarget } from '../utils/guestDayJourney';
-import { mealFullnessLabels } from '../utils/visualMealCatalog';
+import { mealFullnessLabels, mealHungerLabels, mealHungerQuestion, mealHungerPreserved } from '../utils/visualMealCatalog';
+import { hasMalformedVisualMealHunger } from '../utils/momentTags';
 
 const labels = {
   ar: {
@@ -19,7 +20,7 @@ const labels = {
     meal: 'عن إحدى وجبات اليوم (اختياري)', chooseMeal: 'اختر وجبة واحدة من الصور التي حفظتها اليوم.',
     noMeals: 'يمكنك الإجابة بعد حفظ وجبة بصورة اليوم.',
     energy: ['منخفضة جداً', 'منخفضة', 'متوسطة', 'مرتفعة', 'مرتفعة جداً'],
-    hunger: 'ما مستوى جوعك قبل هذه الوجبة؟', hungerChoices: ['غير جائع', 'جوع خفيف', 'جوع متوسط', 'جوع واضح', 'جوع شديد'],
+    hunger: mealHungerQuestion.ar, hungerChoices: mealHungerLabels.ar,
     fullness: 'كيف كان شعورك بالشبع بعدها؟', skip: 'بدون إجابة', undo: 'تراجع عن التغيير', remove: 'احذف إجابتي',
     inherited: 'إجابة سابقة محفوظة', save: 'احفظ الإجابات', cancel: 'إلغاء', close: 'إغلاق',
     expired: 'تغيّر الوقت أو اليوم. أغلق هذه النافذة وافتح تسجيل اليوم من جديد.',
@@ -38,7 +39,7 @@ const labels = {
     meal: 'About one of today’s meals (optional)', chooseMeal: 'Choose one of the pictured meals you saved today.',
     noMeals: 'Save a pictured meal today to add meal answers.',
     energy: ['Very low', 'Low', 'Medium', 'High', 'Very high'],
-    hunger: 'How hungry were you before this meal?', hungerChoices: ['Not hungry', 'A little hungry', 'Moderately hungry', 'Hungry', 'Very hungry'],
+    hunger: mealHungerQuestion.en, hungerChoices: mealHungerLabels.en,
     fullness: 'How full did you feel afterward?', skip: 'No answer', undo: 'Undo change', remove: 'Remove my answer',
     inherited: 'Earlier recorded answer', save: 'Save answers', cancel: 'Cancel', close: 'Close',
     expired: 'The time or date changed. Close this and open today’s check-in again.',
@@ -195,8 +196,10 @@ export const VisualCheckInDialog: React.FC<Props> = ({ session, namespace = 'gue
             </div>
           </fieldset> : <p className="text-sm text-stone-600">{copy.noMeals}</p>}
           {pickedMeal && <div key={pickedMeal.id} className="space-y-3">
-            <Answer caption={copy.hunger} choices={levelChoices(copy.hungerChoices)} previous={pickedMeal.hungerLevel}
-              own value={meal?.hunger} onChange={hunger => setMeal(current => ({ ...current!, hunger }))} copy={copy} />
+            {hasMalformedVisualMealHunger(pickedMeal)
+              ? <fieldset data-testid="visual-check-in-hunger-preserved"><legend className="text-sm font-bold text-[#344539]">{copy.hunger}</legend><p className="text-sm text-stone-700">{mealHungerPreserved[locale]}</p></fieldset>
+              : <Answer caption={copy.hunger} choices={levelChoices(copy.hungerChoices)} previous={pickedMeal.hungerLevel}
+                  own value={meal?.hunger} onChange={hunger => setMeal(current => ({ ...current!, hunger }))} copy={copy} />}
             <Answer caption={copy.fullness} choices={visualMealFullnessChoices.map(value => ({ value, name: mealFullnessLabels[locale][value] }))}
               previous={pickedMeal.mealFullness} own value={meal?.fullness} onChange={fullness => setMeal(current => ({ ...current!, fullness }))} copy={copy} />
           </div>}

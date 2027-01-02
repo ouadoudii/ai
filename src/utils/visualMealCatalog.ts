@@ -33,3 +33,18 @@ export const mealFullnessLabels = {
   ar: { 'not-full': 'لم أشبع', 'comfortably-full': 'شعرت بشبع مريح', 'very-full': 'شعرت بشبع شديد' },
   en: { 'not-full': 'Not full', 'comfortably-full': 'Comfortably full', 'very-full': 'Very full' },
 } satisfies Record<'ar' | 'en', Record<MealFullness, string>>;
+
+/** Shared language for the same explicit before-meal observation in both editors. */
+export const mealHungerLabels = {
+  ar: ['غير جائع', 'جوع خفيف', 'جوع متوسط', 'جوع واضح', 'جوع شديد'],
+  en: ['Not hungry', 'A little hungry', 'Moderately hungry', 'Hungry', 'Very hungry'],
+} as const;
+export const mealHungerQuestion = {
+  ar: 'ما مستوى جوعك قبل هذه الوجبة؟',
+  en: 'How hungry were you before this meal?',
+} as const;
+export const mealHungerBeforeLabel = { ar: 'الجوع قبل الأكل', en: 'Hunger before' } as const;
+export const mealHungerPreserved = {
+  ar: 'تم الاحتفاظ بإجابة الجوع القديمة، ولا يمكن تعديلها بأمان هنا.',
+  en: 'The earlier hunger answer is preserved and cannot be safely edited here.',
+} as const;
