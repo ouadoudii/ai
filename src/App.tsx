@@ -5,12 +5,12 @@ import { AmbiguousMomentTags, assertMomentIdentityWritable, momentTagsForView, p
  */
 import { arabicGeneratedCopy } from "./utils/momentCardCopy";
 import React from "react";
-import { Camera, CalendarDays, CalendarRange, Mic2, UserRound } from "lucide-react";
+import { Camera, CalendarDays, Mic2, MessageSquare, Plus } from "lucide-react";
 import { PersonalPlanHomeCard } from "./components/PersonalPlanHomeCard";
 import { shouldUseFullDayVoiceRecap, voiceHomePrompt } from "./utils/voiceHomePrompt";
 import { FoodMoment, ActiveTab, DailyCheckIn, TimeOfDayPhase } from "./types";
 import { Header } from "./components/Header";
-import { LanguageChoice } from "./components/LanguagePicker";
+import { LanguageChoice, PersonalDataExportButton } from "./components/LanguagePicker";
 import { VisualMealDialog } from "./components/VisualMealDialog";
 import { VisualSleepEnergyDiscoveries } from "./components/VisualSleepEnergyDiscoveries";
 import { eligibleGuestSleepEnergyCheckIns, getGuestSleepEnergy } from "./utils/guestSleepEnergy";
@@ -834,6 +834,14 @@ export default function App({
   // The account shortcut is an additive entry point, not guest mode or a
   // new save mechanism. Recheck actual authority at every click.
   const accountPhotoAccess = () => scope?.mode === "account" && journalReady && journalReadable && personalScopeCurrent(scope);
+  const goFromAccountMobileNavigation = (tab: ActiveTab) => {
+    if (!accountPhotoAccess() || tab === activeTab) return;
+    go(tab);
+    // A direct dock selection focuses the destination, unlike the in-page
+    // Profile Back action, which deliberately restores its profile opener.
+    if (tab === "timeline") pendingNavigationFocus.current = "timeline-heading";
+    else if (tab === "today" || tab === "type_analysis" || tab === "coach") pendingNavigationFocus.current = "rhythm-main";
+  };
   const reviewToday = (date: string) => {
     // Recheck at click time; a stale Today action must not review yesterday.
     if (date === getLocalDateKey() && countInsightsObservedDays(moments.filter(m => m.date === date)) > 0) {
@@ -1103,13 +1111,16 @@ export default function App({
           setIsProfileIntroOpen(true);
         }}
       />}
-      <div className={`md:hidden ${photoJourney ? "relative flex items-center px-4 py-3" : "fixed z-40 top-3 start-3"}`}>
-        <LanguageChoice />
-      </div>
-      {accountPhotoAccess()&&<div className="md:hidden flex flex-wrap gap-2 px-4 pb-2">
-        <button type="button" data-testid="mobile-history-nav" data-account-history-entry="" aria-current={activeTab==="calendar"?"page":undefined} onClick={()=>go("calendar")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#D8CFBE] bg-white px-3 py-2 text-sm font-bold text-[#34453C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48] aria-[current=page]:bg-[#34453C] aria-[current=page]:text-white"><CalendarRange size={17} aria-hidden="true"/>{language==="ar"?"السجل والتقويم":"History"}</button>
-        <button type="button" data-testid="mobile-profile-nav" data-account-profile-entry="" aria-current={activeTab==="profile"?"page":undefined} onClick={()=>go("profile")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#D8CFBE] bg-white px-3 py-2 text-sm font-bold text-[#34453C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B48] aria-[current=page]:bg-[#34453C] aria-[current=page]:text-white"><UserRound size={17} aria-hidden="true"/>{language==="ar"?"ملفي الشخصي":"My profile"}</button>
-      </div>}
+      {accountPhotoAccess() && <style>{`@media (max-width: 767px) { :root { scroll-padding-block-start: 8rem; scroll-padding-block-end: max(7rem, calc(env(safe-area-inset-bottom) + 6rem)); } }`}</style>}
+      {accountJourney ? accountPhotoAccess() && <header data-testid="account-mobile-utilities" className="sticky top-0 z-30 md:hidden bg-[#FFFCF7]/95 backdrop-blur-xl border-b border-[#E7D9C8] px-3 pt-2 pb-2">
+        {/* The first row leaves the logical end free for the existing fixed account badge. */}
+        <div className="flex min-h-12 items-center"><LanguageChoice /></div>
+        <div className="grid grid-cols-3 gap-1.5 pt-1.5 [&>span[role=alert]]:col-span-3">
+          <button type="button" data-testid="primary-capture-button" onClick={()=>{if(accountPhotoAccess())openCapture();}} aria-label={t("add")} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[#293D34] px-2 py-1 text-xs font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315F4F]"><Plus aria-hidden="true" className="h-5 w-5 shrink-0"/>{t("add")}</button>
+          <button type="button" data-testid="mobile-coach-nav" onClick={()=>goFromAccountMobileNavigation("coach")} aria-current={activeTab==="coach"?"page":undefined} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[#E7D9C8] bg-[#FFFCF7] px-2 py-1 text-xs font-bold text-[#34453C] aria-[current=page]:bg-[#F5DFB7] aria-[current=page]:border-[#D1A76B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315F4F]"><MessageSquare aria-hidden="true" className="h-5 w-5 shrink-0"/>{t("navCoach")}</button>
+          <PersonalDataExportButton scope={scope} surface="header" compact canExport={accountPhotoAccess} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[#E7D9C8] bg-[#FFFCF7] px-2 py-1 text-xs font-bold text-[#34453C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315F4F]" iconClassName="h-5 w-5 shrink-0" />
+        </div>
+      </header> : <div className={`md:hidden ${photoJourney ? "relative flex items-center px-4 py-3" : "fixed z-40 top-3 start-3"}`}><LanguageChoice /></div>}
       <div className="rhythm-workspace">
         <Header
           scope={scope}
@@ -1140,7 +1151,7 @@ export default function App({
           </main>
         </div>
       </div>
-      {!mealFirst && activeTab !== "coach" && (
+      {!accountJourney && !mealFirst && activeTab !== "coach" && (
         <button
           type="button"
           data-testid="mobile-coach-nav"
@@ -1158,6 +1169,8 @@ export default function App({
         favoriteCount={0}
         onGuestNavigate={goFromGuestNavigation}
         selectionOnly={mealFirst}
+        accountAccess={accountJourney ? accountPhotoAccess : undefined}
+        onAccountNavigate={accountJourney ? goFromAccountMobileNavigation : undefined}
       />
       <CaptureChoiceModal
         isOpen={isCaptureOpen}

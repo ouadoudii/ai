@@ -1,6 +1,6 @@
 import React from "react";
 import { Download } from "lucide-react";
-import { readJournal, scopedJournal, type Scope } from "../auth/journalScope";
+import { JournalConflict, readJournal, scopedJournal, type Scope } from "../auth/journalScope";
 import { downloadPersonalDataExport } from "../utils/personalDataExport";
 import { useLanguage } from "../i18n";
 import { trackUx } from "../utils/uxAnalytics";
@@ -12,6 +12,7 @@ interface Props {
   iconClassName?: string;
   compact?: boolean;
   trackAnalytics?: boolean;
+  canExport?: () => boolean;
 }
 
 export const PersonalDataExportButton: React.FC<Props> = ({
@@ -21,14 +22,18 @@ export const PersonalDataExportButton: React.FC<Props> = ({
   iconClassName = "h-4 w-4",
   compact = false,
   trackAnalytics = true,
+  canExport,
 }) => {
   const { language } = useLanguage();
   const ar = language === 'ar';
   const [exportError, setExportError] = React.useState(false);
   const exportData = async () => {
     try {
+      if (canExport && !canExport()) throw new JournalConflict();
       await scopedJournal(scope, () => {
+    if (canExport && !canExport()) throw new JournalConflict();
     const { moments, checkIns } = readJournal();
+    if (canExport && !canExport()) throw new JournalConflict();
     downloadPersonalDataExport(moments, checkIns);
     if (trackAnalytics) trackUx({
       eventName: "personal_data_exported",

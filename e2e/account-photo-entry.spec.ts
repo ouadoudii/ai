@@ -126,7 +126,7 @@ for (const locale of ['ar', 'en'] as const) {
     const generic=page.getByTestId('desktop-capture-button').or(page.getByTestId('primary-capture-button')).filter({visible:true});
     await generic.click();const choice=page.locator('[aria-labelledby="capture-choice-title"]');
     await expect(choice).toBeVisible();await choice.getByRole('button',{name:c.close,exact:true}).click();
-    const coach=page.getByTestId('desktop-coach-nav').or(page.getByTestId('mobile-bottom-coach-nav')).filter({visible:true});
+    const coach=page.getByTestId('desktop-coach-nav').or(page.getByTestId('mobile-coach-nav')).filter({visible:true});
     await coach.click();await expect(page.getByTestId('cary-chat-composer')).toBeVisible();await todayNav(page);
     expect(await snapshot(page)).toEqual(before);
     await direct(page).focus();await page.keyboard.press('Enter');
