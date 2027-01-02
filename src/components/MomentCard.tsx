@@ -1,4 +1,4 @@
-import { readMomentTags } from "../utils/momentTags";
+import { readMomentNote, readMomentTags } from "../utils/momentTags";
 import { displayMealLocation } from '../utils/mealLocation';
 import React from 'react';
 import { useLanguage } from '../i18n';
@@ -36,6 +36,7 @@ export const MomentCard: React.FC<MomentCardProps> = ({
 }) => {
   const { language } = useLanguage();
   const copy = momentCardCopy[language];
+  const note = readMomentNote(moment.notes);
   const [showMenu, setShowMenu] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement>(null);
 
@@ -184,9 +185,9 @@ export const MomentCard: React.FC<MomentCardProps> = ({
                 {feedbackMessage}
               </p>
             </div>
-          ) : moment.notes ? (
+          ) : note ? (
             <p className="text-xs text-stone-600 line-clamp-2 leading-relaxed italic">
-              "{moment.notes}"
+              "{note}"
             </p>
           ) : null}
 

@@ -1,4 +1,4 @@
-import { AmbiguousMomentTags, assertMomentIdentityWritable, hasMalformedMomentTags, readMomentTags } from "./momentTags";
+import { AmbiguousMomentTags, assertMomentIdentityWritable, hasMalformedMomentNote, hasMalformedMomentTags, readMomentTags } from "./momentTags";
 import { isJourneyObservationRow, isVisualCheckIn } from './visualObservation';
 import { DailyCheckIn, FoodMoment, TimeOfDayPhase } from '../types';
 
@@ -78,7 +78,7 @@ export function reconcileCheckInFromMomentEdit(
       wellbeing: {
         ...checkIn.wellbeing,
         mood: editedMoment.mood,
-        note: editedMoment.notes,
+        ...(!hasMalformedMomentNote(editedMoment.notes) ? { note: editedMoment.notes } : {}),
       },
     };
   });
