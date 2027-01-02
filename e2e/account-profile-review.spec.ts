@@ -80,8 +80,8 @@ for(const locale of ['ar','en'] as const){
     await expect(page.getByTestId('account-day-journey')).toHaveAttribute('data-journey-mode','standard');await page.getByTestId('journey-mode-express').click();await expect(page.getByTestId('account-day-journey')).toHaveAttribute('data-journey-mode','express');
     await page.getByTestId('voice-home-mic').click();await expect(page.locator('[aria-labelledby="voice-capture-title"]')).toBeVisible();await page.keyboard.press('Escape');
     await expect(page.getByTestId('personal-plan-home-card')).toBeVisible();await page.getByTestId('today-account-journal').click();await expect(page.getByTestId('timeline-heading')).toBeVisible();
-    await page.locator('[data-testid="desktop-coach-nav"]:visible,[data-testid="mobile-bottom-coach-nav"]:visible').click();await expect(screen(page)).toHaveCount(0);await expect(entry(page)).toBeVisible();
-    await (isMobile?page.getByRole('navigation').filter({visible:true}).getByRole('button',{name:locale==='ar'?'اكتشافاتك':'Discoveries',exact:true}):page.getByTestId('desktop-discoveries-nav')).click();
+    await page.locator('[data-testid="desktop-coach-nav"]:visible,[data-testid="mobile-coach-nav"]:visible').click();await expect(screen(page)).toHaveCount(0);await expect(entry(page)).toBeVisible();
+    await (isMobile?page.getByRole('navigation').filter({visible:true}).getByRole('button',{name:locale==='ar'?'اكتشافاتك':'Insights',exact:true}):page.getByTestId('desktop-discoveries-nav')).click();
     await expect(entry(page)).toBeVisible();noPersonalEgress(traffic,true);
   });
   test(`account profile ${locale}: exact cross-tab CAS, queued cancellation and actual A to guest to B to A`,async({page,context,baseURL})=>{

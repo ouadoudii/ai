@@ -1,6 +1,6 @@
 import React from "react";
 import type { Scope } from "../auth/journalScope";
-import { Activity, BookOpen, CalendarDays, Home, MessageSquare, Plus } from "lucide-react";
+import { Activity, BookOpen, CalendarDays, Home, MessageSquare, Plus, UserRound } from "lucide-react";
 import { ActiveTab } from "../types";
 import { useLanguage, type AppLanguage } from "../i18n";
 import { trackUx } from "../utils/uxAnalytics";
@@ -8,6 +8,8 @@ import { PersonalDataExportButton } from "./LanguagePicker";
 interface MobileBottomNavProps {
   scope?: Scope;
   selectionOnly?: boolean;
+  accountAccess?: () => boolean;
+  onAccountNavigate?: (tab: ActiveTab) => void;
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
   onCapture: () => void;
@@ -27,6 +29,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onCapture,
   selectionOnly,
   onGuestNavigate,
+  accountAccess,
+  onAccountNavigate,
 }) => {
   const { language, t } = useLanguage();
   const focusRing =
@@ -37,14 +41,14 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   const iconChip =
     "flex h-7 w-9 max-w-full items-center justify-center rounded-full border border-transparent group-aria-[current=page]:border-[#D1A76B] group-aria-[current=page]:bg-[#F5DFB7]";
   const icon = "h-5 w-5 group-aria-[current=page]:[stroke-width:2.75]";
-  const nav = (tab: ActiveTab, route: string) => {
+  const nav = (tab: ActiveTab, route: string, navigate?: (tab: ActiveTab) => void) => {
     if (!selectionOnly) trackUx({
       eventName: "nav_tapped",
       surface: "bottom_nav",
       language,
       metadata: { route },
     });
-    (selectionOnly && onGuestNavigate ? onGuestNavigate : setActiveTab)(tab);
+    (navigate ?? (selectionOnly && onGuestNavigate ? onGuestNavigate : setActiveTab))(tab);
   };
   const add = () => {
     if (!selectionOnly) trackUx({
@@ -56,6 +60,32 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     onCapture();
   };
   const copy = navCopy[language];
+  // The account dock has only destinations. The utilities live in the
+  // account header, so none compete with the five journal routes.
+  if (accountAccess || onAccountNavigate) {
+    if (!accountAccess || !onAccountNavigate || !accountAccess()) return null;
+    const ar = language === "ar";
+    const accountNavigate = onAccountNavigate;
+    const accountItem = `min-h-[58px] min-w-0 rounded-2xl flex flex-col items-center justify-center gap-1 text-center text-[10px] leading-tight font-bold text-[#62513A] group aria-[current=page]:text-[#1E2433] ${focusRing}`;
+    const destinations = [
+      { tab: "today", route: "today", id: "mobile-today-nav", label: t("today"), Icon: Home },
+      { tab: "timeline", route: "moments", id: "mobile-moments-nav", label: ar ? "لحظاتي" : "Moments", Icon: BookOpen },
+      { tab: "type_analysis", route: "discoveries", id: "mobile-discoveries-nav", label: ar ? copy.discoveries : "Insights", Icon: Activity },
+      { tab: "calendar", route: null, id: "mobile-history-nav", label: ar ? "التقويم" : "Calendar", name: ar ? "السجل والتقويم" : "Calendar and history", Icon: CalendarDays },
+      { tab: "profile", route: null, id: "mobile-profile-nav", label: ar ? "ملفي" : "Profile", name: ar ? "ملفي الشخصي" : "My profile", Icon: UserRound },
+    ] as const;
+    return <nav data-testid="account-mobile-navigation" aria-label={t("mainNav")}
+      className="fixed bottom-0 left-0 right-0 z-40 px-2 pt-3 pb-[max(.65rem,env(safe-area-inset-bottom))] md:hidden bg-gradient-to-t from-[#F7F3EC] via-[#F7F3EC]/96 to-transparent">
+      <div className="max-w-lg mx-auto grid grid-cols-5 items-center rounded-[24px] bg-[#FFFCF7] p-1 shadow-[0_10px_32px_rgba(48,38,28,.16)] border border-[#E7D9C8]">
+        {destinations.map(({tab, route, id, label, Icon, ...entry}) => <button key={tab} type="button" data-testid={id}
+          data-account-history-entry={tab === "calendar" ? "" : undefined} data-account-profile-entry={tab === "profile" ? "" : undefined}
+          aria-label={"name" in entry ? entry.name : undefined} aria-current={activeTab === tab ? "page" : undefined} className={accountItem}
+          onClick={() => { if (!accountAccess()) return; if (route) nav(tab, route, accountNavigate); else accountNavigate(tab); }}>
+          <span className={iconChip} aria-hidden="true"><Icon className={icon}/></span><span className="max-w-full whitespace-nowrap">{label}</span>
+        </button>)}
+      </div>
+    </nav>;
+  }
   if (selectionOnly) {
     const guestItem = `min-h-[58px] min-w-0 rounded-2xl flex flex-col items-center justify-center gap-1 text-center text-[10px] leading-tight font-bold text-[#62513A] ${focusRing}`;
     const guestDestination = `${guestItem} group aria-[current=page]:text-[#1E2433]`;

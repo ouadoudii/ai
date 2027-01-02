@@ -96,7 +96,7 @@ for(const locale of ['ar','en'] as const){
         await search.fill(token);await expect(page.getByTestId('timeline-search-empty')).toBeVisible();
       }
       await search.fill('');await expect(entry(page,'fake-source')).toBeVisible();
-      if(isMobile)await page.getByRole('navigation').filter({visible:true}).getByRole('button',{name:locale==='ar'?'اكتشافاتك':'Discoveries',exact:true}).click();
+      if(isMobile)await page.getByRole('navigation').filter({visible:true}).getByRole('button',{name:locale==='ar'?'اكتشافاتك':mode==='account'?'Insights':'Discoveries',exact:true}).click();
       else await nav(page,'discoveries').click();await expect(page.locator('#rhythm-fatal')).toHaveCount(0);
       expect(await bytes(page)).toEqual([raw,checkRaw]);
       expect(traffic.filter(x=>x.method!=='GET')).toEqual([]);
