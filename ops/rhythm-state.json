@@ -1,15 +1,31 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 606,
   "head": "6982735dad176d2a85bb9814b83746c9f3d8a9a3",
   "base": "3354a86db03a889a984142839ac59902e9a8900b",
   "tree": "5b2e7992fb5864509614d191a486436c414552e3",
   "branch": "fix/549-journal-optional-notes-safety",
-  "owner": "db972f53-23e1-410b-95b6-387c5d9b79fa",
+  "owner": "eb72b859-73db-42a8-a43f-bff7ffd610c7",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-JOURNAL-OPTIONAL-NOTES-SAFETY-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-606-hosted-optional-notes-6982735d-20270102T102543Z",
+    "unit": 2308,
+    "browser": 2292
+  },
+  "ci": {
+    "run": 53280619082,
+    "conclusion": "success",
+    "jobs": [
+      165002261623,
+      165002261891,
+      165002626542,
+      165013833513
+    ]
   }
 }
