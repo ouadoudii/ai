@@ -1081,9 +1081,17 @@ export default function App({
     );
 
   if(!journalReady)return <main role="status" className="p-6">{language==="ar"?"جارٍ فتح السجل…":"Opening your journal…"}</main>;
+  // The account badge is fixed above the app. Keep recovery below the
+  // utility row, or reserve that row on mobile if verified utilities cannot open.
+  const profileStorageAlert = activeTab!=="profile"&&introStorageError&&personalScopeCurrent(scope) ? (
+    <aside role="alert" data-testid="personal-profile-storage-error" className={`p-3 text-sm bg-amber-50 text-amber-950 ${accountJourney&&!accountPhotoAccess()?"max-md:pt-14":""}`}>
+      {language==="ar"?"تعذر فتح ملفك المحفوظ بأمان. لم تُحذف بياناتك. أعد تحميل الصفحة للمحاولة مجدداً.":"Your saved profile could not be opened safely. Your data has not been deleted. Reload the page to try again."}
+      <button type="button" className={`ms-2 underline ${accountJourney?"max-md:flex max-md:w-fit max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:mt-2 max-md:ms-0 max-md:rounded-lg max-md:border max-md:border-amber-400 max-md:px-3 max-md:focus-visible:outline max-md:focus-visible:outline-2 max-md:focus-visible:outline-offset-2 max-md:focus-visible:outline-amber-900":""}`} onClick={()=>window.location.reload()}>{language==="ar"?"إعادة التحميل":"Reload page"}</button>
+    </aside>
+  ) : null;
   return (
     <div className="min-h-screen bg-[#F4EEE4] text-stone-900 pb-28 md:pb-0">
-      {activeTab!=="profile"&&introStorageError&&personalScopeCurrent(scope)&&<aside role="alert" data-testid="personal-profile-storage-error" className="p-3 text-sm bg-amber-50 text-amber-950">{language==="ar"?"تعذر فتح ملفك المحفوظ بأمان. لم تُحذف بياناتك. أعد تحميل الصفحة للمحاولة مجدداً.":"Your saved profile could not be opened safely. Your data has not been deleted. Reload the page to try again."}<button type="button" className="ms-2 underline" onClick={()=>window.location.reload()}>{language==="ar"?"إعادة التحميل":"Reload page"}</button></aside>}
+      {!accountJourney && profileStorageAlert}
       {!mealFirst && activeTab!=="profile" && !introStorageError && personalScopeCurrent(scope) && <VoiceFirstEntryOverlay
         scope={scope}
         hasProfile={Boolean(introProfile)}
@@ -1121,6 +1129,7 @@ export default function App({
           <PersonalDataExportButton scope={scope} surface="header" compact canExport={accountPhotoAccess} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[#E7D9C8] bg-[#FFFCF7] px-2 py-1 text-xs font-bold text-[#34453C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315F4F]" iconClassName="h-5 w-5 shrink-0" />
         </div>
       </header> : <div className={`md:hidden ${photoJourney ? "relative flex items-center px-4 py-3" : "fixed z-40 top-3 start-3"}`}><LanguageChoice /></div>}
+      {accountJourney && profileStorageAlert}
       <div className="rhythm-workspace">
         <Header
           scope={scope}

@@ -90,6 +90,41 @@ for(const locale of ['ar','en'] as const){
     await expect(page.getByTestId('personal-profile-storage-error')).toBeVisible();
     expect(await getRaw(page,introKey)).toBe(raw);expect(posts).toHaveLength(0);
   });
+  for(const width of [320,390]){
+    test(`account mobile malformed profile recovery has unobstructed Reload at ${width}px (${locale})`,async({page,context,baseURL})=>{
+      const posts:any[]=[];await setup(context,baseURL!,locale,posts);await page.setViewportSize({width,height:800});await page.goto('/');await account(page);
+      const raw=JSON.stringify({rawIntro:'SYNTHETIC_RECOVERABLE_PROFILE',confirmedAt:'bad',other:'SYNTHETIC_EXTRA'});await setRaw(page,introKey,raw);await page.reload();await account(page);
+      const alert=page.getByTestId('personal-profile-storage-error'),reload=alert.getByRole('button',{name:/Reload page|إعادة التحميل/});
+      const assertRecovery=async()=>{
+        await expect(alert).toHaveCount(1);await expect(alert).toBeVisible();await expect(reload).toBeEnabled();await expect(page.getByTestId('account-mobile-utilities')).toBeVisible();
+        const geometry=await reload.evaluate(el=>{
+          const box=(node:Element)=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
+          const badge=document.querySelector('[aria-label="Open account"],[aria-label="فتح الحساب"]')!,header=document.querySelector('[data-testid="account-mobile-utilities"]')!,alert=el.closest('[role="alert"]')!;
+          const r=box(el),b=box(badge),a=box(alert),h=box(header);const hit=document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);
+          const overlaps=(x:typeof r,y:typeof r)=>x.left<y.right&&x.right>y.left&&x.top<y.bottom&&x.bottom>y.top;
+          return {reload:r,badge:b,alert:a,header:h,alertBadgeOverlap:overlaps(a,b),reloadBadgeOverlap:overlaps(r,b),reloadHit:el.contains(hit)};
+        });
+        expect(geometry.alertBadgeOverlap,JSON.stringify(geometry)).toBe(false);expect(geometry.reloadBadgeOverlap,JSON.stringify(geometry)).toBe(false);expect(geometry.reloadHit,JSON.stringify(geometry)).toBe(true);expect(geometry.alert.top).toBeGreaterThanOrEqual(geometry.header.bottom-1);
+        expect(geometry.reload.width).toBeGreaterThanOrEqual(44);expect(geometry.reload.height).toBeGreaterThanOrEqual(44);
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await expect(page.getByTestId('voice-first-entry-overlay')).toHaveCount(0);await expect(page.getByTestId('personal-plan-home-card')).toHaveCount(0);expect(await getRaw(page,introKey)).toBe(raw);expect(posts).toHaveLength(0);
+      };
+      await assertRecovery();
+      await Promise.all([page.waitForEvent('framenavigated',frame=>frame===page.mainFrame()),reload.click()]);await account(page);await assertRecovery();
+      await reload.focus();await page.keyboard.press('Tab');await page.keyboard.press('Shift+Tab');await expect(reload).toBeFocused();await expect(reload).toHaveCSS('outline-style','solid');
+      await Promise.all([page.waitForEvent('framenavigated',frame=>frame===page.mainFrame()),page.keyboard.press('Enter')]);await account(page);await assertRecovery();
+    });
+  }
+  test(`account mobile profile recovery without readable journal reserves badge row (${locale})`,async({page,context,baseURL})=>{
+    const posts:any[]=[];await setup(context,baseURL!,locale,posts);await page.setViewportSize({width:320,height:800});await page.goto('/');await account(page);await expect(page.getByTestId('account-mobile-utilities')).toBeVisible();
+    const raw=await getRaw(page,introKey),malformed='{synthetic-journal-corruption';
+    await page.evaluate(malformed=>{localStorage.setItem('nimmapp_moments_v2',malformed);window.dispatchEvent(new Event('rhythm-journal-updated'));},malformed);
+    const alert=page.getByTestId('personal-profile-storage-error'),reload=alert.getByRole('button',{name:/Reload page|إعادة التحميل/});
+    await expect(alert).toHaveCount(1);await expect(reload).toBeVisible();await expect(reload).toBeEnabled();await expect(page.getByTestId('account-mobile-utilities')).toHaveCount(0);await expect(page.getByTestId('account-mobile-navigation')).toHaveCount(0);
+    const geometry=await reload.evaluate(el=>{const box=el.getBoundingClientRect(),badge=document.querySelector('[aria-label="Open account"],[aria-label="فتح الحساب"]')!.getBoundingClientRect(),alert=el.closest('[role="alert"]')!;const range=document.createRange();range.selectNode(alert.firstChild!);const text=range.getBoundingClientRect();return {textTop:text.top,reloadTop:box.top,badgeBottom:badge.bottom,height:box.height,width:box.width,hit:el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))};});
+    expect(geometry.textTop,JSON.stringify(geometry)).toBeGreaterThanOrEqual(geometry.badgeBottom);expect(geometry.reloadTop).toBeGreaterThanOrEqual(geometry.badgeBottom);expect(geometry.height).toBeGreaterThanOrEqual(44);expect(geometry.width).toBeGreaterThanOrEqual(44);expect(geometry.hit).toBe(true);
+    await expect(page.getByTestId('voice-first-entry-overlay')).toHaveCount(0);await expect(page.getByTestId('personal-plan-home-card')).toHaveCount(0);expect(await getRaw(page,introKey)).toBe(raw);expect(await getRaw(page,'nimmapp_moments_v2')).toBe(malformed);expect(posts).toHaveLength(0);
+  });
   test(`transient owned profile read failure never opens overwrite onboarding (${locale})`,async({page,context,baseURL})=>{
     const posts:any[]=[];await setup(context,baseURL!,locale,posts);await page.goto('/');await account(page);
     const raw=await getRaw(page,introKey);expect(raw).toContain(validIntro(locale).rawIntro);
