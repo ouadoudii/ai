@@ -1,15 +1,31 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 605,
   "head": "d74149dadf28b75446243cc01ff59cca60d80150",
   "base": "17f9a2bd4efd1e5a865f85775765ccb625e175e6",
   "tree": "86f525da4a8b90207c28ef4c3c4873e3f89cf458",
   "branch": "fix/549-legacy-copy-capacity-recovery",
-  "owner": "d1f80147-4b04-47e2-bd5c-53bfdc78f3d2",
+  "owner": "869f8e2d-74db-4dae-8fd0-679ce68bd610",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-LEGACY-COPY-CAPACITY-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-605-hosted-legacy-capacity-escrow-d74149da-20270102T074044Z",
+    "unit": 2283,
+    "browser": 2236
+  },
+  "ci": {
+    "run": 53262963131,
+    "conclusion": "success",
+    "jobs": [
+      164945928623,
+      164945928487,
+      164946260141,
+      164959249204
+    ]
   }
 }
