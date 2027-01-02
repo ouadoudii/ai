@@ -1,15 +1,31 @@
 {
   "schema": 1,
-  "kind": "development",
-  "status": "DRAFT_QA",
+  "kind": "release",
+  "status": "RELEASE_CLAIMED",
   "pr": 608,
   "head": "5d45b297ba35bb593f57c20ea47ebd328f7ac474",
   "base": "4484616a6224cbfb737dd9c87281a28e38878613",
   "tree": "a87f5611a91a969cc2555f9899df7477a591d446",
   "branch": "feat/549-photo-meal-hunger",
-  "owner": "432390ed-a602-4c0f-8283-0d70bd76ee0a",
+  "owner": "4838b89b-4877-41bb-8df9-e63853f40278",
   "source": {
     "issue": 549,
     "backlog": "RHY-549-PHOTO-MEAL-HUNGER-01"
+  },
+  "qa": {
+    "verdict": "APPROVE",
+    "run": "qa-608-hosted-photo-meal-hunger-5d45b297-20270102T182551Z",
+    "unit": 2332,
+    "browser": 2464
+  },
+  "ci": {
+    "run": 53334282583,
+    "conclusion": "success",
+    "jobs": [
+      165171786937,
+      165171787233,
+      165172171638,
+      165184232226
+    ]
   }
 }
