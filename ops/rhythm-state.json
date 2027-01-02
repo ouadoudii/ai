@@ -1,35 +1,15 @@
 {
   "schema": 1,
-  "kind": "release",
-  "status": "VERIFIED",
-  "pr": 607,
-  "head": "0439533a3542d13c9953e4a955e1442e4fba91e1",
-  "base": "beede66b7a6ecd23a6c16939c55de8caedff922c",
-  "tree": "ff4bf0c334e615269cf977b470f111d07513547c",
-  "branch": "feat/549-photo-meal-annotation",
-  "owner": "be562ab6-1dca-489b-899b-0b523af01f13",
+  "kind": "development",
+  "status": "DEV_CLAIMED",
+  "pr": null,
+  "head": null,
+  "base": "4484616a6224cbfb737dd9c87281a28e38878613",
+  "tree": null,
+  "branch": "feat/549-photo-meal-hunger",
+  "owner": "432390ed-a602-4c0f-8283-0d70bd76ee0a",
   "source": {
     "issue": 549,
-    "backlog": "RHY-549-PHOTO-MEAL-ANNOTATION-01"
-  },
-  "qa": {
-    "verdict": "APPROVE",
-    "run": "qa-607-hosted-photo-meal-annotation-0439533a-20270102T135528Z",
-    "unit": 2321,
-    "browser": 2364
-  },
-  "ci": {
-    "run": 53303293526,
-    "conclusion": "success",
-    "jobs": [
-      165073756631,
-      165073756432,
-      165074104089,
-      165084483302
-    ]
-  },
-  "merge": "4484616a6224cbfb737dd9c87281a28e38878613",
-  "deployment": "dpl_eVAG4NQ9rwtu2q1e1rA3uCbRNgbs",
-  "smoke": 53309010425,
-  "mainCi": 53308758098
+    "backlog": "RHY-549-PHOTO-MEAL-HUNGER-01"
+  }
 }
